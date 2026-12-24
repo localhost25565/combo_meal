@@ -15,8 +15,6 @@ export type Build = {
   limb: string;
   leg: string;
   handSize: number;
-  /** Holds a stick, so the fists line up with it. */
-  grips?: boolean;
   shoe: string;
 };
 
@@ -28,6 +26,8 @@ export type Rig = {
   head: THREE.Group;
   arms: [Limb, Limb];
   legs: [Limb, Limb];
+  /** What each hand holds, if anything. It stands upright, with the place to grip it at its origin. */
+  held?: [THREE.Object3D, THREE.Object3D];
   build: Build;
 };
 

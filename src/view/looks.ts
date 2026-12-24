@@ -9,8 +9,9 @@ import { ball, box, lathe, mesh, pill, ribbon, repaint, softLathe, toon, tube } 
 /** Builds a fighter from simple shapes. All of them are food mascots. */
 export function makeLook(id: FighterId, skin: Skin | null = null, side: Side = 0): Rig {
   const rig = looks[id]();
-  repaint(rig.root, skin?.paint);
+  // Gloves put held things in the hands, which must happen before they are repainted.
   wearGloves(rig, side);
+  repaint(rig.root, skin?.paint);
   return rig;
 }
 
@@ -154,9 +155,9 @@ const looks: Record<FighterId, () => Rig> = {
   lakan() {
     const rig = makeRig({
       hip: 0.84, legRadius: 0.085, armLength: 0.8, armRadius: 0.075, shoulder: [0.32, 0.52], headY: 0.82,
-      limb: "#a8714a", leg: "#2c7a4b", handSize: 0.115, grips: true, shoe: "#5b2f1c",
+      limb: "#a8714a", leg: "#2c7a4b", handSize: 0.155, shoe: "#5b2f1c",
     });
-    const { torso, head, arms } = rig;
+    const { torso, head } = rig;
     torso.add(mesh(lathe([[0, -0.1], [0.2, -0.08], [0.22, 0.1], [0.29, 0.42], [0.25, 0.57], [0, 0.6]]), toon("#e3ab4f")));
     for (const [y, tilt] of [[0.12, 0.3], [0.3, 0.3], [0.46, 0.3]] as const) {
       const fold = mesh(new THREE.TorusGeometry(0.26, 0.018, 6, 32), toon("#b87a2b"), [0, y, 0], { inked: false });
@@ -171,14 +172,13 @@ const looks: Record<FighterId, () => Rig> = {
     head.add(mesh(lathe([[0, 0.12], [0.34, 0.07], [0.4, 0.06], [0.36, 0.1], [0.1, 0.28], [0, 0.34]]), toon("#e3ab4f"), [0, 0.02, 0]));
     head.add(mesh(ball(0.045), toon("#e2543f"), [0, 0.37, 0]));
     addFace(head, [0, -0.02, 0.18], { gap: 0.08, size: 0.052 });
-    for (const arm of arms) {
+    const lumpia = () => {
       const stick = new THREE.Group();
-      stick.add(mesh(pill(0.065, 0.62), toon("#d99a3c")));
-      stick.add(mesh(ribbon([[0.05, -0.3, 0.05], [-0.05, -0.1, 0.055], [0.05, 0.1, 0.055], [-0.05, 0.3, 0.05]], 0.012), toon("#a4651f"), [0, 0, 0], { inked: false }));
-      stick.rotation.x = Math.PI / 2 + 0.75;
-      stick.position.set(0, -0.12, 0.24);
-      arm.end.add(stick);
-    }
+      stick.add(mesh(pill(0.065, 0.72), toon("#d99a3c"), [0, 0.18, 0]));
+      stick.add(mesh(ribbon([[0.05, -0.12, 0.05], [-0.05, 0.08, 0.055], [0.05, 0.28, 0.055], [-0.05, 0.48, 0.05]], 0.012), toon("#a4651f"), [0, 0, 0], { inked: false }));
+      return stick;
+    };
+    rig.held = [lumpia(), lumpia()];
     return rig;
   },
 
@@ -211,9 +211,9 @@ const looks: Record<FighterId, () => Rig> = {
   dina() {
     const rig = makeRig({
       hip: 0.8, legRadius: 0.09, armLength: 0.78, armRadius: 0.08, shoulder: [0.35, 0.5], headY: 0.82,
-      limb: "#8f5b3d", leg: "#2b57a8", handSize: 0.12, grips: true, shoe: "#8fe3ff",
+      limb: "#8f5b3d", leg: "#2b57a8", handSize: 0.155, shoe: "#8fe3ff",
     });
-    const { torso, head, arms } = rig;
+    const { torso, head } = rig;
     torso.add(mesh(softLathe([[0, -0.1], [0.23, -0.08], [0.25, 0.1], [0.3, 0.34], [0.27, 0.54], [0.1, 0.62], [0, 0.62]]), toon("#d98a35")));
     crunch(torso, 30, (i) => {
       const a = i * 2.4;
@@ -231,16 +231,15 @@ const looks: Record<FighterId, () => Rig> = {
     }, 0.1);
     for (const s of [-1, 1]) head.add(mesh(ball(0.085), toon("#3f7fe0"), [s * 0.24, 0, 0]));
     addFace(head, [0, -0.03, 0.19], { gap: 0.08, size: 0.055 });
-    for (const arm of arms) {
+    const drumstick = () => {
       const stick = new THREE.Group();
-      stick.add(mesh(tube(0.035, 0.035, 0.34, 12), toon("#fff4e2"), [0, 0.05, 0]));
-      for (const s of [-1, 1]) stick.add(mesh(ball(0.05), toon("#fff4e2"), [s * 0.035, -0.13, 0]));
+      stick.add(mesh(tube(0.04, 0.04, 0.46, 12), toon("#fff4e2"), [0, 0, 0]));
+      for (const s of [-1, 1]) stick.add(mesh(ball(0.055), toon("#fff4e2"), [s * 0.04, -0.23, 0]));
       stick.add(mesh(softLathe([[0, 0.16], [0.07, 0.19], [0.16, 0.38], [0.13, 0.54], [0, 0.6]]), toon("#d98a35")));
       crunch(stick, 12, (i) => [Math.cos(i * 2.4) * 0.13, 0.28 + i * 0.022, Math.sin(i * 2.4) * 0.13], 0.045);
-      stick.rotation.x = Math.PI / 2 + 0.75;
-      stick.position.set(0, -0.02, 0.06);
-      arm.end.add(stick);
-    }
+      return stick;
+    };
+    rig.held = [drumstick(), drumstick()];
     return rig;
   },
 
