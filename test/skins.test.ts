@@ -36,20 +36,27 @@ describe("second flavors", () => {
     expect(skinFor(m, 1)).toBe(skins.cone);
   });
 
+  test("two burgers are cheese and bacon", () => {
+    const m = match("stack", "stack");
+    expect([dishName(m, 0), dishName(m, 1)]).toEqual(["Cheese Burger", "Bacon Burger"]);
+  });
+
   test("different fighters keep their usual look and name", () => {
     const m = match("cone", "stack");
     expect([skinFor(m, 0), skinFor(m, 1)]).toEqual([null, null]);
-    expect([dishName(m, 0), dishName(m, 1)]).toEqual(["Ice Cream", "Cheese Burger"]);
+    expect([dishName(m, 0), dishName(m, 1)]).toEqual(["Ice Cream", "Burger"]);
   });
 
-  test("only the Hawaiian pizza has pineapple on it", () => {
+  test("bacon and pineapple only show in the second flavor", () => {
     const shown = (root: THREE.Object3D) => {
       let count = 0;
       root.traverseVisible((node) => { if (node.userData.secondOnly) count++; });
       return count;
     };
-    expect(shown(makeLook("pizza").root)).toBe(0);
-    expect(shown(makeLook("pizza", skins.pizza, 1).root)).toBeGreaterThan(0);
+    for (const id of ["stack", "pizza"] as const) {
+      expect(shown(makeLook(id).root)).toBe(0);
+      expect(shown(makeLook(id, skins[id], 1).root)).toBeGreaterThan(0);
+    }
   });
 
   for (const { id, name } of fighters) {

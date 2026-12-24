@@ -14,8 +14,10 @@ export type Skin = {
 /** A second flavor of every fighter, worn by player two when both players pick the same one. */
 export const skins: Record<FighterId, Skin> = {
   stack: {
-    name: "Charcoal Burger",
-    paint: { "#e0a04c": "#4a4152", "#1f8a74": "#d2382f", "#17695a": "#8f1f2b" },
+    // Its bacon is modelled with the burger and only shows in this flavor.
+    name: "Bacon Burger",
+    usual: "Cheese Burger",
+    paint: { "#e0a04c": "#c8743a", "#1f8a74": "#d2382f", "#17695a": "#8f1f2b" },
   },
   crinkle: {
     name: "Sweet Potato Fries",

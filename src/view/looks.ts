@@ -29,6 +29,12 @@ const looks: Record<FighterId, () => Rig> = {
     cheese.rotation.y = Math.PI / 4;
     torso.add(cheese);
     torso.add(mesh(tube(0.46, 0.46, 0.12), toon("#6d3a24"), [0, 0.33, 0]));
+    // Rashers drape over the top patty, between the points of the cheese.
+    for (let i = 0; i < 8; i++) {
+      const rasher = bacon([[0.36, 0.4], [0.46, 0.41], [0.52, 0.37], [0.49, 0.31], [0.535, 0.25], [0.5, 0.18 - (i % 2) * 0.03]], 0.15);
+      rasher.rotation.y = ((i + 0.5) / 8) * Math.PI * 2;
+      torso.add(secondOnly(rasher));
+    }
     const lettuce = mesh(new THREE.TorusGeometry(0.44, 0.055, 8, 40), toon("#7ccf4a"), [0, 0.41, 0]);
     lettuce.rotation.x = Math.PI / 2;
     ripple(lettuce, 9, 0.035);
@@ -548,6 +554,24 @@ function ripple(target: THREE.Mesh, waves: number, height: number): void {
     p.setZ(i, p.getZ(i) + Math.sin(Math.atan2(p.getY(i), p.getX(i)) * waves) * height);
   }
   target.geometry.computeVertexNormals();
+}
+
+/** A rasher of bacon with a stripe of fat, bent along a line of [out, up] points. */
+export function bacon(line: [number, number][], wide: number): THREE.Group {
+  const curve = new THREE.SplineCurve(line.map(([x, y]) => new THREE.Vector2(x, y)));
+  const steps = line.length * 4;
+  const strip = (thick: number, across: number): THREE.BufferGeometry => {
+    const edge = (side: number) => Array.from({ length: steps + 1 }, (_, i) => {
+      const along = curve.getTangent(i / steps);
+      return curve.getPoint(i / steps).add(new THREE.Vector2(-along.y, along.x).multiplyScalar(side * thick));
+    });
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape([...edge(1), ...edge(-1).reverse()]), { depth: across, bevelEnabled: false });
+    return g.translate(0, 0, -across / 2);
+  };
+  const rasher = new THREE.Group();
+  rasher.add(mesh(strip(wide * 0.09, wide), toon("#b8322a")));
+  for (const s of [-1, 1]) rasher.add(mesh(strip(wide * 0.12, wide * 0.16), toon("#ffd3b0"), [0, 0, s * wide * 0.2], { inked: false, shadow: false }));
+  return rasher;
 }
 
 /** A chunk of pineapple ring, lying flat against z. */

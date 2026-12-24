@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Skin } from "../data/skins.ts";
 import type { FighterId } from "../game/types.ts";
-import { crinkleFry, pineapple } from "./looks.ts";
+import { bacon, crinkleFry, pineapple } from "./looks.ts";
 import { ball, box, mesh, pill, repaint, ribbon, secondOnly, softLathe, toon, tube } from "./toon.ts";
 
 export type Serving = { group: THREE.Group; /** Whether the loser is laid out flat or left standing in it. */ flat: boolean };
@@ -22,6 +22,12 @@ const servings: Record<FighterId, (g: THREE.Group) => "flat" | "standing"> = {
     const top = mesh(softLathe([[0, 0], [1, 0.02], [1.02, 0.18], [0.7, 0.46], [0, 0.56]]), toon("#e0a04c"), [0, 0.86, -0.4]);
     const leaf = mesh(tube(1.08, 1.08, 0.05, 11), toon("#7ccf4a"), [0, 0.8, -0.4]);
     g.add(bottom, top, leaf);
+    for (const z of [-1, -0.6, -0.2, 0.2]) {
+      const half = Math.sqrt(1.32 - (z + 0.4) ** 2);
+      const rasher = bacon(Array.from({ length: 11 }, (_, i): [number, number] => [(i / 5 - 1) * half, (i === 0 || i === 10 ? 0.6 : 0.72) + (i % 2) * 0.05]), 0.3);
+      rasher.position.z = z;
+      g.add(secondOnly(rasher));
+    }
     for (let i = 0; i < 12; i++) {
       const a = i * 2.4;
       const r = 0.15 + (i % 4) * 0.17;

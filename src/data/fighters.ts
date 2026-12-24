@@ -4,7 +4,7 @@ import type { FighterSpec } from "../game/types.ts";
 export const fighters: FighterSpec[] = [
   {
     id: "stack",
-    name: "Cheese Burger",
+    name: "Burger",
     finisherName: "Double drop",
     blurb: "Slow, heavy, hits like a full tray.",
     color: "#e08a2e",
