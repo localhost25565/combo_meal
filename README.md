@@ -44,7 +44,7 @@ You are always on the left of your own screen, so D is always toward your oppone
 - **Mix & Match** pairs you with the next person who presses it.
 - **Get a code** gives you four letters and a link to send to a friend. The link asks them for a name and
   fighter before they join.
-- **Fight a bot** starts straight away and needs no opponent.
+- **Practice** starts a fight against a bot straight away.
 
 After 45 idle seconds on the menu, two bots play a demo.
 

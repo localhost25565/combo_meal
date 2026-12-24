@@ -108,7 +108,7 @@ export class UI {
     this.usual = [
       nameLabel, this.name,
       button("go", "Mix & Match", () => handlers.find()),
-      button("bot", "Fight a bot", () => handlers.bot()),
+      button("bot", "Practice", () => handlers.bot()),
       el("p", "friend", "Play a friend"),
       button("create", "Get a code", () => handlers.create()),
       joinForm,
@@ -228,7 +228,7 @@ export class UI {
       ...(code
         ? [el("p", "", "Give your friend this code"), el("strong", "big-code", code), copy]
         : [el("h2", "", "Finding an opponent"), el("p", "", "You will start as soon as someone else joins.")]),
-      button("bot", "Fight a bot instead", () => this.handlers.bot()),
+      button("bot", "Practice instead", () => this.handlers.bot()),
       button("back", "Cancel", () => this.handlers.cancel())));
     this.show("waiting");
   }
