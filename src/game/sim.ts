@@ -1,7 +1,7 @@
 import type {
   Fighter, FighterSpec, GameEvent, Input, Match, MoveButton, MoveId, Side, ShotKind, StateName, Wave,
 } from "./types.ts";
-import { SWIRL_BEAT, type Move, moveFor, moveLength, nextMove, scaled } from "./moves.ts";
+import { DRILL_BEAT, DRILL_START, ROLL_FRAMES, ROLL_START, SWIRL_BEAT, type Move, moveFor, moveLength, nextMove, scaled } from "./moves.ts";
 
 export const FPS = 60;
 export const ROUND_SECONDS = 30;
@@ -444,6 +444,69 @@ function updateFinisher(m: Match, f: Fighter): void {
       }
       break;
     }
+    case "boomerang":
+      if (f.t <= 16) face(m, f);
+      if (f.t === 20) shoot(m, f, "pizza", PIZZA_SPEED, 0, s.damage);
+      break;
+    case "stream": {
+      if (f.t <= 16) face(m, f);
+      const since = f.t - 18;
+      if (since >= 0 && since % 4 === 0 && since / 4 < s.count) shoot(m, f, "pearl", 0.25, 0, s.damage);
+      break;
+    }
+    case "reel": {
+      // Grab from far away, pull them in, then hit. Ducking beats the grab.
+      if (f.t <= 16) face(m, f);
+      if (f.t === 18 && !ducking(o) && inReach(m, f, s.range, 0.5)) {
+        f.moveHits = 1;
+        strike(m, f, { damage: s.damage, hitstun: 44, push: 0, launch: 0, heavy: false, finisher: true });
+      }
+      if (f.moveHits === 0) break;
+      const d = Math.hypot(o.x - f.x, o.z - f.z);
+      if (f.t > 20 && f.t <= 38 && d > 1.1) {
+        o.x -= ((o.x - f.x) / d) * Math.min(0.24, d - 1.1);
+        o.z -= ((o.z - f.z) / d) * Math.min(0.24, d - 1.1);
+      }
+      if (f.t === 42 && inReach(m, f, 1.6, 0.6)) {
+        strike(m, f, { damage: s.slam, hitstun: 40, push: 0.12, launch: 0.14, heavy: true, finisher: true });
+      }
+      break;
+    }
+    case "drill": {
+      // Charges headfirst, shoving the target back with every hit. Jumping clears it.
+      if (f.t <= DRILL_START) face(m, f);
+      const since = f.t - DRILL_START;
+      if (since < 0 || since >= s.hits * DRILL_BEAT) break;
+      if (Math.hypot(o.x - f.x, o.z - f.z) > 0.95) {
+        f.x += f.hx * 0.085;
+        f.z += f.hz * 0.085;
+      }
+      if (since % DRILL_BEAT === DRILL_BEAT - 1) {
+        const last = since === s.hits * DRILL_BEAT - 1;
+        m.events.push({ type: "whiff", side: f.side, heavy: true });
+        if (o.y < 1 && inReach(m, f, 1.5, 0.6)) {
+          f.moveHits++;
+          strike(m, f, { damage: s.damage, hitstun: 24, push: last ? 0.18 : 0.06, launch: last ? 0.13 : 0, heavy: true, finisher: true });
+        }
+      }
+      break;
+    }
+    case "roll": {
+      // Runs up to the target and grinds away. Jumping lets it pass underneath.
+      if (f.t <= ROLL_START) face(m, f);
+      const since = f.t - ROLL_START;
+      if (since < 0 || since >= ROLL_FRAMES) break;
+      const d = Math.hypot(o.x - f.x, o.z - f.z);
+      if (d > 1) {
+        f.x += f.hx * 0.12;
+        f.z += f.hz * 0.12;
+      }
+      if (since % 7 === 0 && d <= 1.35 && o.y < 0.9 && f.moveHits < s.hits) {
+        const last = ++f.moveHits === s.hits;
+        strike(m, f, { damage: s.damage, hitstun: 18, push: last ? 0.14 : 0.03, launch: last ? 0.14 : 0, heavy: last, finisher: true });
+      }
+      break;
+    }
     case "swirl": {
       // Spins toward the target, hitting everything close by. Backing away beats it.
       face(m, f);
@@ -468,6 +531,9 @@ function updateFinisher(m: Match, f: Fighter): void {
 
 const LOB_FRAMES = 34;
 const LOB_GRAVITY = 0.0085;
+/** The pizza slows by a steady amount, stops, then flies home. */
+const PIZZA_SPEED = 0.25;
+const PIZZA_DRAG = 0.0095;
 
 function ring(m: Match, f: Fighter, max: number, damage: number, launch: number): void {
   const wave: Wave = { id: m.nextId++, owner: f.side, x: f.x, z: f.z, r: 0.3, max, damage, launch, hit: false };
@@ -481,7 +547,7 @@ function shoot(m: Match, f: Fighter, kind: ShotKind, speed: number, angle: numbe
   const dz = f.hx * s + f.hz * c;
   m.projectiles.push({
     id: m.nextId++, owner: f.side, kind, x: f.x + dx * 0.6, y: 1.15, z: f.z + dz * 0.6,
-    vx: dx * speed, vz: dz * speed, vy: (LOB_GRAVITY * LOB_FRAMES) / 2 - 1.05 / LOB_FRAMES, life: kind === "egg" ? LOB_FRAMES : 60, damage,
+    vx: dx * speed, vz: dz * speed, vy: (LOB_GRAVITY * LOB_FRAMES) / 2 - 1.05 / LOB_FRAMES, life: kind === "egg" ? LOB_FRAMES : 60, damage, spent: false,
   });
   m.events.push({ type: "shoot", side: f.side, kind });
 }
@@ -496,27 +562,37 @@ function updateProjectiles(m: Match): void {
       p.y += p.vy;
       p.vy -= LOB_GRAVITY;
       if (p.life > 0) return true;
-      const owner = m.fighters[p.owner];
-      const s = owner.spec.finisher;
+      const s = m.fighters[p.owner].spec.finisher;
       m.events.push({ type: "slam", x: p.x, z: p.z });
       if (s.kind === "lob" && Math.hypot(target.x - p.x, target.z - p.z) <= s.radius) {
-        strike(m, owner, { damage: p.damage, hitstun: 40, push: 0.1, launch: 0.15, heavy: true, finisher: true, from: p });
+        strike(m, m.fighters[p.owner], { damage: p.damage, hitstun: 40, push: 0.1, launch: 0.15, heavy: true, finisher: true, from: p });
       }
       return false;
     }
+    const owner = m.fighters[p.owner];
+    if (p.kind === "pizza") {
+      const before = p.vx * owner.hx + p.vz * owner.hz;
+      p.vx -= owner.hx * PIZZA_DRAG;
+      p.vz -= owner.hz * PIZZA_DRAG;
+      const home = before <= PIZZA_DRAG;
+      if (before > 0 && home) p.spent = false;
+      if (home && Math.hypot(owner.x - p.x, owner.z - p.z) < 0.6) return false;
+    }
     const size = p.kind === "ice" ? 0.62 : 0.48;
     // Thrown food flies at chest height: duck under it or jump over it.
-    if (Math.hypot(target.x - p.x, target.z - p.z) < size && !ducking(target) && (target.y < 0.9 || target.state === "launched")) {
-      const owner = m.fighters[p.owner];
+    if (!p.spent && Math.hypot(target.x - p.x, target.z - p.z) < size && !ducking(target) && (target.y < 0.9 || target.state === "launched")) {
       const s = owner.spec.finisher;
       const landed = strike(m, owner, {
-        damage: p.damage, hitstun: 22, push: 0.05, launch: 0, heavy: p.kind === "ice", finisher: true, from: p,
+        damage: p.damage, hitstun: 22, push: 0.05, launch: 0, heavy: p.kind === "ice" || p.kind === "pizza", finisher: true, from: p,
       });
       if (landed && s.kind === "ice" && target.hp > 0 && target.state === "hitstun") {
         setState(target, "frozen", s.freeze);
         m.events.push({ type: "freeze", side: target.side });
       }
-      if (landed || isOpen(target)) return false;
+      if (landed || isOpen(target)) {
+        if (p.kind !== "pizza") return false;
+        p.spent = true;
+      }
     }
     return p.life > 0 && Math.hypot(p.x, p.z) < ARENA_RADIUS + 3;
   });

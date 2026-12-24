@@ -140,6 +140,46 @@ export const kits: Record<FighterId, Kit> = {
     low: trip("twirl", 8, { spin: true }),
     air: dive("kick", 9),
   },
+  pizza: {
+    comboName: "Extra toppings",
+    combo: [light("backhand", 5, { spin: true }), light("palm", 6), ender("overhead", 11)],
+    kick: boot("kick", 11, { spin: true }),
+    launcher: lift("backhand", 8),
+    low: trip("backhand", 8),
+    air: dive("roundhouse", 9, { spin: true }),
+  },
+  boba: {
+    comboName: "Shake it up",
+    combo: [light("jab", 5, { startup: 5 }), light("palm", 6), ender("knee", 10)],
+    kick: boot("knee", 11, { startup: 12 }),
+    launcher: lift("uppercut", 8),
+    low: trip("knee", 8),
+    air: dive("knee", 9),
+  },
+  isaw: {
+    comboName: "Ihaw-ihaw",
+    combo: [light("jab", 4, { range: 1.5 }), light("hook", 5, { range: 1.5 }), light("backhand", 5, { range: 1.5 }), ender("uppercut", 9, { spin: true })],
+    kick: boot("kick", 11, { range: 1.8 }),
+    launcher: lift("palm", 8),
+    low: trip("hook", 8, { range: 1.7 }),
+    air: dive("hook", 9),
+  },
+  donut: {
+    comboName: "Baker's dozen",
+    combo: [light("belly", 6, { startup: 7 }), light("shoulder", 6, { startup: 7 }), ender("headbutt", 11, { push: 0.16 })],
+    kick: boot("stomp", 12, { startup: 14 }),
+    launcher: lift("uppercut", 9),
+    low: trip("shoulder", 9),
+    air: dive("elbow", 10),
+  },
+  lechon: {
+    comboName: "Crispy crackling",
+    combo: [light("shoulder", 6, { startup: 7 }), light("headbutt", 7, { startup: 8 }), ender("stomp", 12, { startup: 12 })],
+    kick: boot("stomp", 13, { startup: 15, push: 0.17 }),
+    launcher: lift("headbutt", 9),
+    low: trip("overhead", 9),
+    air: dive("palm", 11),
+  },
 };
 
 export function moveFor(spec: FighterSpec, id: Exclude<MoveId, "finisher">): Move {
@@ -161,6 +201,14 @@ export function nextMove(spec: FighterSpec, id: MoveId, button: "punch" | "kick"
 }
 
 /** How long a finisher takes from press to being able to act again. */
+/** When the lechon starts to spin, and the frames between its hits. */
+export const DRILL_START = 16;
+export const DRILL_BEAT = 11;
+
+/** When the donut starts to roll, and for how many frames. */
+export const ROLL_START = 16;
+export const ROLL_FRAMES = 44;
+
 /** Frames between hits of the swirl finisher, which is also one full turn. */
 export const SWIRL_BEAT = 8;
 
@@ -176,6 +224,11 @@ export function finisherLength(spec: FighterSpec): number {
     case "beats": return 18 + s.count * 14 + 14;
     case "lob": return 48;
     case "swirl": return 18 + s.hits * SWIRL_BEAT + 18;
+    case "boomerang": return 64;
+    case "stream": return 18 + s.count * 4 + 16;
+    case "reel": return 64;
+    case "drill": return DRILL_START + s.hits * DRILL_BEAT + 22;
+    case "roll": return ROLL_START + ROLL_FRAMES + 14;
   }
 }
 

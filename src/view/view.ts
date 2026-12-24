@@ -2,9 +2,10 @@ import * as THREE from "three";
 import type { Fighter, FighterId, GameEvent, Match, Side } from "../game/types.ts";
 import { Effects, dizzyStars, iceBlock } from "./fx.ts";
 import { makeLook } from "./looks.ts";
-import { type Pose, blend, poseFor, restPose, spinFor } from "./pose.ts";
+import { type Pose, blend, poseFor, restPose, rollFor, spinFor } from "./pose.ts";
 import { type Rig, applyPose } from "./rig.ts";
 import { type Serving, makeServing } from "./servings.ts";
+import { DONUT } from "./looks.ts";
 import { type Stage, makeStage } from "./stage.ts";
 import { discard } from "./toon.ts";
 
@@ -20,6 +21,11 @@ const crumbColors: Record<FighterId, string[]> = {
   dina: ["#d98a35", "#f0b45a", "#b86a24"],
   kwek: ["#f58220", "#ffab45", "#ffffff", "#ffd23f"],
   cone: ["#ff9dbd", "#fff3da", "#d9974a", "#6d3a24"],
+  pizza: ["#ffcf4a", "#d9412b", "#d9974a", "#3f9a4a"],
+  boba: ["#3a2130", "#d9a877", "#fff3da"],
+  isaw: ["#dd9455", "#7a3b1a", "#f3dcae"],
+  lechon: ["#c4532a", "#e8843f", "#8a2f16", "#4fa33f"],
+  donut: ["#d08a3c", "#fff0d2", "#b8732c"],
 };
 
 const damp = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
@@ -160,7 +166,16 @@ export class View {
     if (match.hitstop === 0 || f.t < 2) blend(actor.pose, goal.pose, damp(goal.speed, dt));
     applyPose(actor.rig, actor.pose);
 
-    actor.rig.body.rotation.y = spinFor(f);
+    const { body } = actor.rig;
+    const roll = rollFor(f);
+    if (roll === null) body.rotation.y = spinFor(f);
+    else {
+      // Turn the face to the camera, then roll like a wheel around the middle of the ring.
+      const side = f.side === this.viewer ? -1 : 1;
+      body.rotation.set(0, (side * Math.PI) / 2, side * roll);
+      body.position.y = DONUT.radius - DONUT.middle * Math.cos(roll);
+      body.position.z = -DONUT.middle * Math.sin(roll);
+    }
     this.drawServing(actor, f, dt);
 
     actor.shake = match.hitstop > 0 && (f.state === "hitstun" || f.state === "launched") ? 0.05 : 0;

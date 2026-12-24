@@ -1,5 +1,5 @@
 import type { Fighter } from "../game/types.ts";
-import { SWIRL_BEAT, type Anim, moveFor, scaled } from "../game/moves.ts";
+import { DRILL_BEAT, DRILL_START, ROLL_FRAMES, ROLL_START, SWIRL_BEAT, type Anim, moveFor, scaled } from "../game/moves.ts";
 
 /** [forward swing, outward swing, bend] in radians. */
 export type LimbPose = [number, number, number];
@@ -49,6 +49,8 @@ const poses = {
   smash: pose({ hip: 0.55, lean: 0.85, twist: 0, squash: 0.14, armL: [0.8, 0.5, 0.1], armR: [0.8, 0.5, 0.1], legL: [1.2, 0.5, 1.6], legR: [1.2, 0.5, 1.6] }),
   cannonball: pose({ hip: 0.9, lean: 0.4, twist: 0, squash: -0.08, armL: [0.9, 1.3, 0.2], armR: [0.9, 1.3, 0.2], legL: [1.5, 0.5, 0.5], legR: [1.5, 0.5, 0.5] }),
   dash: pose({ hip: 0.8, lean: 0.95, twist: 0.2, nod: -0.7, armL: [1.9, 0, 0.1], armR: [1.9, 0, 0.1], legL: [0.8, 0.05, 0.7], legR: [-0.9, 0.05, 0.4] }),
+  drill: pose({ hip: 1.35, tip: 1.5, lean: 0, twist: 0, nod: -0.2, armL: [3, 0.25, 0.1], armR: [3, 0.25, 0.1], legL: [-0.1, 0.05, 0.1], legR: [-0.1, 0.05, 0.1] }),
+  wheel: pose({ lean: 0, twist: 0, nod: 0, armL: [0.3, 0.1, 2.2], armR: [0.3, 0.1, 2.2], legL: [2.3, 0.05, 2.5], legR: [2.3, 0.05, 2.5] }),
   throwWind: pose({ lean: -0.2, twist: 0.8, armL: [2.4, 0.4, 1.4], armR: [2.2, 0.3, 1.5] }),
   throwOut: pose({ lean: 0.4, twist: -0.4, armL: [1.5, 0.1, 0.1], armR: [1.4, 0.1, 0.1], legL: [0.8, 0.1, 0.6] }),
   palmWind: pose({ hip: 0.86, lean: -0.05, twist: 0, armL: [0.3, 0.3, 2.3], armR: [0.3, 0.3, 2.3] }),
@@ -114,13 +116,14 @@ const attacks: Record<Anim, [Pose, Pose]> = {
 };
 
 /** Finishers that lay the loser down. The rest leave them standing. */
-const servedFlat = new Set<string>(["stack", "frank", "lakan"]);
+const servedFlat = new Set<string>(["stack", "frank", "lakan", "pizza", "lechon"]);
 
 /** Extra turn, in radians, for attacks that spin. */
 export function spinFor(f: Fighter): number {
   if (f.state !== "attack" || !f.move) return 0;
   if (f.move === "finisher") {
     const s = f.spec.finisher;
+    if (s.kind === "drill") return Math.min(s.hits, Math.max(0, (f.t - DRILL_START) / DRILL_BEAT)) * Math.PI * 2;
     if (s.kind !== "swirl") return 0;
     return Math.min(s.hits, Math.max(0, (f.t - 14) / SWIRL_BEAT)) * Math.PI * 2;
   }
@@ -128,6 +131,13 @@ export function spinFor(f: Fighter): number {
   if (!m.spin) return 0;
   const t = Math.min(1, f.t / (scaled(m.startup, f.spec) + m.active));
   return t * t * (3 - 2 * t) * Math.PI * 2;
+}
+
+/** How far round the donut has rolled, in radians, or null when it is on its feet. */
+export function rollFor(f: Fighter): number | null {
+  if (f.state !== "attack" || f.move !== "finisher" || f.spec.finisher.kind !== "roll") return null;
+  const t = (f.t - ROLL_START) / ROLL_FRAMES;
+  return t < 0 || t > 1 ? null : t * Math.PI * 8;
 }
 
 /** The pose to aim for, and how fast to get there (higher is snappier). */
@@ -218,6 +228,16 @@ function finisherPose(f: Fighter): { pose: Pose; speed: number } {
       if (f.t > 14 + f.spec.finisher.count * 14) return { pose: stance, speed: 10 };
       return beat < 7 ? { pose: poses.strikeBoth, speed: 46 } : { pose: poses.strikeBothWind, speed: 30 };
     }
+    case "boomerang":
+      return f.t < 16 ? { pose: poses.throwWind, speed: 24 } : f.t < 38 ? { pose: poses.throwOut, speed: 40 } : { pose: stance, speed: 10 };
+    case "stream":
+      return f.t < 14 ? { pose: poses.palmWind, speed: 24 } : f.t < 20 + f.spec.finisher.count * 4 ? { pose: poses.palm, speed: 40 } : { pose: stance, speed: 10 };
+    case "reel":
+      return f.t < 12 ? { pose: poses.throwWind, speed: 24 } : f.t < 30 ? { pose: poses.throwOut, speed: 44 } : f.t < 40 ? { pose: poses.crossWind, speed: 30 } : f.t < 52 ? { pose: poses.cross, speed: 48 } : { pose: stance, speed: 10 };
+    case "drill":
+      return f.t < DRILL_START - 5 ? { pose: poses.crouch, speed: 22 } : f.t < DRILL_START + f.spec.finisher.hits * DRILL_BEAT ? { pose: poses.drill, speed: 34 } : { pose: stance, speed: 12 };
+    case "roll":
+      return f.t < ROLL_START - 4 ? { pose: poses.crouch, speed: 24 } : f.t < ROLL_START + ROLL_FRAMES ? { pose: poses.wheel, speed: 40 } : { pose: stance, speed: 12 };
     case "swirl":
       return f.t < 14 ? { pose: poses.twirlWind, speed: 24 } : f.t < 14 + f.spec.finisher.hits * SWIRL_BEAT ? { pose: poses.twirl, speed: 40 } : { pose: stance, speed: 10 };
     case "lob":

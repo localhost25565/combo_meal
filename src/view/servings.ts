@@ -139,4 +139,76 @@ const servings: Record<FighterId, (g: THREE.Group) => "flat" | "standing"> = {
     g.add(mesh(ball(0.1), toon("#d3203f"), [0, 2.36, 0]));
     return "standing";
   },
+  // Baked onto a whole pizza.
+  pizza(g) {
+    g.add(mesh(tube(1.3, 1.3, 0.12, 40), toon("#ffcf4a"), [0, 0.08, -0.4]));
+    const crust = mesh(new THREE.TorusGeometry(1.3, 0.13, 10, 48), toon("#c98238"), [0, 0.12, -0.4]);
+    crust.rotation.x = Math.PI / 2;
+    g.add(crust);
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2;
+      g.add(mesh(tube(0.17, 0.17, 0.05, 18), toon("#d9412b"), [Math.cos(a) * 0.95, 0.16, Math.sin(a) * 0.95 - 0.4], { inked: false }));
+    }
+    // A few toppings land on the loser too.
+    for (const [x, y, z] of [[0.1, 0.78, 0], [-0.15, 0.78, -0.55]] as const) {
+      g.add(mesh(tube(0.17, 0.17, 0.05, 18), toon("#d9412b"), [x, y, z]));
+      const leaf = mesh(ball(0.12), toon("#3f9a4a"), [x + 0.2, y + 0.02, z + 0.12]);
+      leaf.scale.y = 0.4;
+      g.add(leaf);
+    }
+    return "flat";
+  },
+  // Dropped into a cup of milk tea.
+  boba(g) {
+    g.add(mesh(tube(0.84, 0.64, 0.9), toon("#dcae80"), [0, 0.46, 0]));
+    g.add(mesh(new THREE.CylinderGeometry(0.98, 0.7, 1.35, 32, 1, true), toon("#ffffff", { opacity: 0.25 }), [0, 0.68, 0], { inked: false }));
+    const rim = mesh(new THREE.TorusGeometry(0.98, 0.05, 8, 40), toon("#7a4ed1"), [0, 1.35, 0]);
+    rim.rotation.x = Math.PI / 2;
+    g.add(rim);
+    for (let row = 0; row < 3; row++) for (let i = 0; i < 14; i++) {
+      const a = ((i + row * 0.5) / 14) * Math.PI * 2;
+      const r = 0.66 + row * 0.045;
+      g.add(mesh(ball(0.115), toon("#3a2130"), [Math.cos(a) * r, 0.14 + row * 0.2, Math.sin(a) * r], { inked: false }));
+    }
+    const straw = mesh(tube(0.1, 0.1, 2.1, 16), toon("#ff5c8a"), [0.6, 1.3, -0.3]);
+    straw.rotation.z = -0.22;
+    g.add(straw);
+    return "standing";
+  },
+  // Wound up on a stick like the rest of the batch.
+  isaw(g) {
+    const coil: [number, number, number][] = Array.from({ length: 37 }, (_, i) => {
+      const a = (i / 12) * Math.PI * 2;
+      return [Math.cos(a) * 0.62, 0.16 + i * 0.031, Math.sin(a) * 0.62];
+    });
+    g.add(mesh(ribbon(coil, 0.15), toon("#dd9455")));
+    g.add(mesh(tube(0.05, 0.05, 2.7, 8), toon("#f3dcae"), [0, 1.35, -0.42]));
+    g.add(mesh(new THREE.ConeGeometry(0.05, 0.2, 8), toon("#f3dcae"), [0, 2.8, -0.42]));
+    return "standing";
+  },
+  // Stuck in a donut like a pool ring.
+  donut(g) {
+    const ring = mesh(new THREE.TorusGeometry(0.72, 0.32, 18, 48), toon("#d08a3c"), [0, 0.7, 0]);
+    ring.rotation.x = Math.PI / 2;
+    g.add(ring);
+    const glaze = mesh(new THREE.TorusGeometry(0.72, 0.26, 18, 48), toon("#fff0d2"), [0, 0.8, 0], { inked: false });
+    glaze.rotation.x = Math.PI / 2;
+    g.add(glaze);
+    return "standing";
+  },
+  // Laid out on banana leaves, apple included.
+  lechon(g) {
+    g.add(mesh(box(1.9, 0.12, 2.9, 0.05), toon("#b8793a"), [0, 0.06, -0.4]));
+    for (let i = 0; i < 8; i++) for (const s of [-1, 1]) {
+      const leaf = mesh(ball(0.42), toon((i + (s > 0 ? 1 : 0)) % 2 ? "#4fa33f" : "#7ccf4a"), [s * 0.62, 0.17, -1.6 + i * 0.34]);
+      leaf.scale.set(1.15, 0.12, 0.5);
+      leaf.rotation.y = s * 0.3;
+      g.add(leaf);
+    }
+    const pole = mesh(tube(0.07, 0.07, 3.6, 14), toon("#e3c25a"), [0, 0.9, -0.4]);
+    pole.rotation.x = Math.PI / 2;
+    g.add(pole);
+    for (const [x, z] of [[0.72, 0.75], [-0.72, 0.75], [0.72, -1.5]] as const) g.add(mesh(ball(0.17), toon("#d3203f"), [x, 0.36, z]));
+    return "flat";
+  },
 };

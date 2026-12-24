@@ -43,7 +43,7 @@ export function think(m: Match, side: Side, brain: Brain, random: () => number):
   }
 
   if (me.meter >= MAX_METER && random() < 0.3 + brain.skill * 0.4) {
-    const wanted = { ice: 4.5, fries: 4.5, lob: 4, slam: 2.8, bounce: 2.8, rush: 2.8, beats: 2, flurry: 1.5, swirl: 1.7 }[me.spec.finisher.kind];
+    const wanted = { ice: 4.5, fries: 4.5, lob: 4, slam: 2.8, bounce: 2.8, rush: 2.8, beats: 2, flurry: 1.5, swirl: 1.7, boomerang: 3.2, stream: 4.5, reel: 4, roll: 3.2, drill: 2.6 }[me.spec.finisher.kind];
     if (distance < wanted) return { ...noInput, kick: true };
   }
 

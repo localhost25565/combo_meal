@@ -1,4 +1,4 @@
-export type FighterId = "stack" | "crinkle" | "frank" | "hala" | "lakan" | "pao" | "dina" | "kwek" | "cone";
+export type FighterId = "stack" | "crinkle" | "frank" | "hala" | "lakan" | "pao" | "dina" | "kwek" | "cone" | "pizza" | "boba" | "isaw" | "donut" | "lechon";
 
 /** 0 is player one, 1 is player two. */
 export type Side = 0 | 1;
@@ -43,7 +43,12 @@ export type Finisher =
   | { kind: "ice"; damage: number; freeze: number }
   | { kind: "beats"; damage: number; radius: number; count: number }
   | { kind: "lob"; damage: number; radius: number }
-  | { kind: "swirl"; damage: number; hits: number; radius: number };
+  | { kind: "swirl"; damage: number; hits: number; radius: number }
+  | { kind: "boomerang"; damage: number }
+  | { kind: "stream"; damage: number; count: number }
+  | { kind: "reel"; damage: number; slam: number; range: number }
+  | { kind: "roll"; damage: number; hits: number }
+  | { kind: "drill"; damage: number; hits: number };
 
 export type FighterSpec = {
   id: FighterId;
@@ -97,7 +102,7 @@ export type Fighter = {
 
 export type MoveButton = "punch" | "kick";
 
-export type ShotKind = "fry" | "ice" | "egg";
+export type ShotKind = "fry" | "ice" | "egg" | "pizza" | "pearl";
 
 export type Projectile = {
   id: number;
@@ -112,6 +117,8 @@ export type Projectile = {
   vy: number;
   life: number;
   damage: number;
+  /** A pizza has already hit on this pass. It can hit once more on the way back. */
+  spent: boolean;
 };
 
 export type Wave = {

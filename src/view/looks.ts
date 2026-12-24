@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { FighterId } from "../game/types.ts";
 import { type Rig, addFace, makeRig } from "./rig.ts";
 import { ball, box, lathe, mesh, pill, ribbon, softLathe, toon, tube } from "./toon.ts";
@@ -317,7 +318,209 @@ const looks: Record<FighterId, () => Rig> = {
     addFace(head, [0, 0.12, 0.29], { gap: 0.1, size: 0.062 });
     return rig;
   },
+
+  // One big slice, point down, with a crust for hair.
+  pizza() {
+    const rig = makeRig({
+      hip: 0.72, legRadius: 0.09, armLength: 0.78, armRadius: 0.085, shoulder: [0.47, 0.6], headY: 1,
+      limb: "#e0a458", leg: "#3f9a4a", hand: "#d9412b", handSize: 0.16, shoe: "#ffffff",
+    });
+    const { torso, head } = rig;
+    torso.add(mesh(slice(0.6, 1.2, 0.2), toon("#e0a458"), [0, -0.26, -0.13]));
+    torso.add(mesh(slice(0.54, 1.12, 0.08), toon("#ffcf4a"), [0, -0.17, 0.06], { inked: false }));
+    for (const [x, y, r] of [[-0.3, 0.78, 0.1], [0.3, 0.76, 0.1], [0.02, 0.2, 0.105], [0, 0.86, 0.07]] as const) {
+      const pepperoni = mesh(tube(r, r, 0.05, 20), toon("#d9412b"), [x, y, 0.16], { inked: false, shadow: false });
+      pepperoni.rotation.x = Math.PI / 2;
+      torso.add(pepperoni);
+    }
+    const crust = mesh(pill(0.13, 1.02), toon("#c98238"), [0, 0.98, -0.02]);
+    crust.rotation.z = Math.PI / 2;
+    torso.add(crust);
+    // Cheese dripping off the edges.
+    for (const [x, y, long] of [[-0.24, 0.3, 0.12], [0.27, 0.36, 0.16], [0.12, 0.02, 0.1]] as const) {
+      torso.add(mesh(pill(0.04, long), toon("#ffcf4a"), [x, y - long / 2, 0.12], { inked: false }));
+    }
+    for (const s of [-1, 1]) {
+      const leaf = mesh(ball(0.11), toon("#3f9a4a"), [s * 0.1, 0.16, 0]);
+      leaf.scale.set(1.2, 0.45, 0.7);
+      leaf.rotation.z = s * 0.5;
+      head.add(leaf);
+    }
+    addFace(torso, [0, 0.6, 0.18], { gap: 0.13, size: 0.075 });
+    return rig;
+  },
+
+  // A sealed cup of milk tea, pearls at the bottom and a fat straw on top.
+  boba() {
+    const rig = makeRig({
+      hip: 0.68, legRadius: 0.09, armLength: 0.76, armRadius: 0.085, shoulder: [0.42, 0.5], headY: 0.88,
+      limb: "#c99566", leg: "#3a2130", hand: "#7a4ed1", handSize: 0.165, shoe: "#7a4ed1",
+    });
+    const { torso, head } = rig;
+    const radius = (y: number) => 0.27 + ((y + 0.16) / 0.92) * 0.13;
+    torso.add(mesh(tube(radius(0.68), radius(-0.14), 0.82), toon("#dcae80"), [0, 0.27, 0]));
+    torso.add(mesh(tube(radius(0.76) + 0.03, radius(-0.16) + 0.03, 0.92), toon("#ffffff", { opacity: 0.22 }), [0, 0.3, 0], { inked: false, shadow: false }));
+    for (let row = 0; row < 3; row++) for (let i = 0; i < 11 - row; i++) {
+      const a = ((i + row * 0.5) / (11 - row)) * Math.PI * 2;
+      const y = -0.08 + row * 0.115;
+      const r = radius(y) - 0.02;
+      torso.add(mesh(ball(0.062), toon("#3a2130"), [Math.cos(a) * r, y, Math.sin(a) * r], { inked: false, shadow: false }));
+    }
+    const rim = mesh(new THREE.TorusGeometry(0.42, 0.045, 8, 36), toon("#7a4ed1"), [0, 0.76, 0]);
+    rim.rotation.x = Math.PI / 2;
+    torso.add(rim);
+    head.add(mesh(softLathe([[0.4, -0.12], [0.37, 0.05], [0.24, 0.18], [0, 0.22]]), toon("#efe6ff", { opacity: 0.55 }), [0, 0, 0], { shadow: false }));
+    head.add(mesh(ball(0.28), toon("#fff3da"), [0, -0.16, 0], { inked: false }));
+    const straw = mesh(tube(0.055, 0.055, 0.62, 16), toon("#ff5c8a"), [0.09, 0.28, 0]);
+    straw.rotation.z = -0.2;
+    head.add(straw);
+    addFace(torso, [0, 0.48, 0.38], { gap: 0.13, size: 0.075 });
+    return rig;
+  },
+
+  // Grilled isaw folded back and forth along its stick, with long arms to match.
+  isaw() {
+    const rig = makeRig({
+      hip: 0.84, legRadius: 0.075, armLength: 1, armRadius: 0.07, shoulder: [0.36, 0.56], headY: 0.98,
+      limb: "#dd9455", leg: "#dd9455", hand: "#d3203f", handSize: 0.13, shoe: "#d3203f",
+    });
+    const { torso, head } = rig;
+    // Rows running side to side, joined at alternate ends.
+    const rows = 5;
+    const folds: [number, number, number][] = [];
+    for (let i = 0; i < rows; i++) {
+      const s = i % 2 ? -1 : 1;
+      const y = -0.08 + i * 0.17;
+      folds.push([-s * 0.2, y, 0], [0, y + 0.01, 0.03], [s * 0.2, y, 0], [s * 0.27, y + 0.085, 0]);
+    }
+    torso.add(mesh(ribbon(folds.slice(0, -1), 0.082), toon("#dd9455")));
+    torso.add(mesh(tube(0.032, 0.032, 2.05, 8), toon("#f3dcae"), [0, 0.63, -0.07]));
+    torso.add(mesh(new THREE.ConeGeometry(0.032, 0.12, 8), toon("#f3dcae"), [0, 1.71, -0.07]));
+    // Grill marks.
+    for (let i = 0; i < rows; i++) for (const x of [-0.13, 0.02, 0.15]) {
+      const char = mesh(pill(0.016, 0.07), toon("#7a3b1a"), [x, -0.075 + i * 0.17, 0.1], { inked: false, shadow: false });
+      char.rotation.z = -0.5;
+      torso.add(char);
+    }
+    const face = mesh(pill(0.19, 0.2), toon("#dd9455"));
+    face.rotation.z = Math.PI / 2;
+    face.scale.z = 0.85;
+    head.add(face);
+    const top = mesh(pill(0.095, 0.24), toon("#dd9455"), [0, 0.27, 0]);
+    top.rotation.z = Math.PI / 2;
+    head.add(top);
+    // Chilli and onion from the vinegar.
+    head.add(mesh(new THREE.TorusGeometry(0.05, 0.02, 8, 18), toon("#d3203f"), [-0.1, 0.32, 0.08], { inked: false }));
+    head.add(mesh(new THREE.TorusGeometry(0.045, 0.018, 8, 18), toon("#f3e3f7"), [0.09, 0.28, 0.09], { inked: false }));
+    addFace(head, [0, 0.01, 0.15], { gap: 0.1, size: 0.06, brow: "#3a1d0e" });
+    return rig;
+  },
+
+  // A glazed ring donut whose hole is a wide open mouth.
+  donut() {
+    const rig = makeRig({
+      hip: 0.6, legRadius: 0.1, armLength: 0.72, armRadius: 0.1, shoulder: [0.54, 0.42], headY: 0.98,
+      limb: "#d08a3c", leg: "#d08a3c", hand: "#d08a3c", handSize: 0.17, shoe: "#8a4d26",
+    });
+    const { torso, head } = rig;
+    const y = DONUT.middle;
+    torso.add(mesh(new THREE.TorusGeometry(0.37, 0.2, 18, 48), toon("#d08a3c"), [0, y, 0]));
+    const glaze = new THREE.TorusGeometry(0.37, 0.215, 24, 90);
+    const p = glaze.attributes.position!;
+    // The glaze sits on the front only, with a wavy edge. The rest is tucked away inside the dough.
+    for (let i = 0; i < p.count; i++) {
+      const a = Math.atan2(p.getY(i), p.getX(i));
+      const edge = 0.13 + Math.sin(a * 9) * 0.03 + Math.sin(a * 4 + 1) * 0.02;
+      if (p.getZ(i) > edge) continue;
+      p.setXYZ(i, Math.cos(a) * 0.37 + (p.getX(i) - Math.cos(a) * 0.37) * 0.7, Math.sin(a) * 0.37 + (p.getY(i) - Math.sin(a) * 0.37) * 0.7, p.getZ(i) * 0.7);
+    }
+    glaze.computeVertexNormals();
+    torso.add(mesh(glaze, toon("#fff0d2"), [0, y, 0], { inked: false }));
+    const mouth = mesh(tube(0.17, 0.17, 0.05), toon("#4a1f1a"), [0, y, 0], { inked: false, shadow: false });
+    mouth.rotation.x = Math.PI / 2;
+    torso.add(mouth);
+    const tongue = mesh(ball(0.1), toon("#e0506a"), [0, y - 0.09, 0.02], { inked: false, shadow: false });
+    tongue.scale.set(1.1, 0.6, 0.5);
+    torso.add(tongue);
+    // A donut hole for a topknot.
+    head.add(mesh(ball(0.12), toon("#d08a3c"), [0, 0.1, 0]));
+    const cap = mesh(ball(0.115), toon("#fff0d2"), [0, 0.14, 0.01], { inked: false });
+    cap.scale.y = 0.85;
+    head.add(cap);
+    addFace(torso, [0, y + 0.34, 0.2], { gap: 0.13, size: 0.07, mouth: false });
+    return rig;
+  },
+
+  // A whole roast pig, crackling and all, still on its bamboo pole.
+  lechon() {
+    const skin = "#c4532a";
+    const rig = makeRig({
+      hip: 0.62, legRadius: 0.13, armLength: 0.74, armRadius: 0.13, shoulder: [0.56, 0.6], headY: 1.08,
+      limb: skin, leg: skin, hand: "#8a2f16", handSize: 0.19, shoe: "#5a2412",
+    });
+    const { torso, head } = rig;
+    torso.add(mesh(softLathe([[0, -0.2], [0.36, -0.16], [0.56, 0.08], [0.6, 0.32], [0.52, 0.62], [0.32, 0.86], [0, 0.94]]), toon(skin)));
+    // Scored crackling, with a shine on it.
+    for (const [y, r] of [[0.2, 0.595], [0.36, 0.605], [0.52, 0.565]] as const) {
+      const score = [-0.3, -0.15, 0, 0.15, 0.3].map((x): [number, number, number] => [x, y - Math.abs(x) * 0.2, Math.sqrt(r * r - x * x)]);
+      torso.add(mesh(ribbon(score, 0.016), toon("#8a2f16"), [0, 0, 0], { inked: false, shadow: false }));
+    }
+    for (const [x, y, z, size] of [[-0.33, 0.64, 0.37, 0.08], [-0.42, 0.5, 0.37, 0.045]] as const) {
+      const shine = mesh(ball(size), toon("#f5a362"), [x, y, z], { inked: false, shadow: false });
+      shine.scale.set(1, 0.7, 0.6);
+      torso.add(shine);
+    }
+    // A skirt of banana leaves.
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const leaf = mesh(ball(0.17), toon(i % 2 ? "#4fa33f" : "#7ccf4a"), [Math.sin(a) * 0.46, -0.08, Math.cos(a) * 0.46]);
+      leaf.scale.set(0.85, 1.15, 0.3);
+      leaf.rotation.set(-0.45, a, 0, "YXZ");
+      torso.add(leaf);
+    }
+    torso.add(mesh(ribbon([[0, 0.2, -0.56], [0.09, 0.27, -0.64], [0, 0.35, -0.68], [-0.08, 0.27, -0.72], [0.02, 0.2, -0.78]], 0.03), toon(skin)));
+    head.add(mesh(ball(0.32), toon(skin)));
+    for (const s of [-1, 1]) {
+      const ear = mesh(new THREE.ConeGeometry(0.13, 0.26, 14), toon("#8a2f16"), [s * 0.24, 0.27, 0]);
+      ear.scale.z = 0.5;
+      ear.rotation.z = -s * 0.55;
+      head.add(ear);
+      const cheek = mesh(ball(0.07), toon("#e8843f"), [s * 0.22, -0.06, 0.21], { inked: false, shadow: false });
+      cheek.scale.z = 0.5;
+      head.add(cheek);
+    }
+    const snout = mesh(tube(0.115, 0.13, 0.12), toon("#e8843f"), [0, -0.01, 0.33]);
+    snout.rotation.x = Math.PI / 2;
+    head.add(snout);
+    for (const s of [-1, 1]) head.add(mesh(ball(0.025), toon("#5a2412"), [s * 0.045, -0.01, 0.39], { inked: false, shadow: false }));
+    head.add(mesh(ball(0.1), toon("#d3203f"), [0, -0.2, 0.31]));
+    const stalk = mesh(ball(0.045), toon("#7ccf4a"), [0.05, -0.11, 0.37], { inked: false, shadow: false });
+    stalk.scale.set(1.3, 0.5, 0.7);
+    head.add(stalk);
+    head.add(mesh(tube(0.055, 0.055, 0.5, 14), toon("#e3c25a"), [0, 0.48, -0.02]));
+    for (const y of [0.42, 0.6]) head.add(mesh(tube(0.065, 0.065, 0.03, 14), toon("#b8923a"), [0, y, -0.02], { inked: false }));
+    addFace(head, [0, 0.12, 0.27], { gap: 0.125, size: 0.068, mouth: false });
+    return rig;
+  },
 };
+
+/** The donut's ring: its outer radius, and the height of its middle above the hips. */
+export const DONUT = { radius: 0.6, middle: 0.4 };
+
+/** A pizza slice, point down, with softened edges. */
+function slice(half: number, tall: number, deep: number): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.lineTo(half, tall);
+  shape.lineTo(-half, tall);
+  shape.closePath();
+  const g = new THREE.ExtrudeGeometry(shape, { depth: deep, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2 });
+  g.deleteAttribute("uv");
+  g.deleteAttribute("normal");
+  const smooth = mergeVertices(g);
+  smooth.computeVertexNormals();
+  return smooth;
+}
 
 /** Covers a shape in craggy batter. */
 function crunch(parent: THREE.Object3D, count: number, at: (i: number) => [number, number, number], size: number, [base, light]: [string, string] = ["#d98a35", "#f0b45a"]): void {

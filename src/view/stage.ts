@@ -4,12 +4,12 @@ import type { Side } from "../game/types.ts";
 import { bake, ball, box, lathe, mesh, toon, tube } from "./toon.ts";
 
 const TRAY_RADIUS = 6.5;
-const STALLS = 12;
+const STALLS = 16;
 
-/** Each stall sells one of the fighters, with the game's own name every fourth stall. */
+/** Each stall sells one of the fighters, with the game's own name every eighth stall. */
 function stallName(stall: number): string {
-  if (stall % 4 === 0) return "Combo Meal";
-  return fighters[(stall - 1 - Math.floor(stall / 4)) % fighters.length]!.name;
+  if (stall % 8 === 0) return "Combo Meal";
+  return fighters[(stall - 1 - Math.floor(stall / 8)) % fighters.length]!.name;
 }
 
 export type Stage = {

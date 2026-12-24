@@ -102,6 +102,7 @@ export function addFace(
 export function applyPose(rig: Rig, pose: Pose): void {
   const { body, torso, head, arms, legs, build } = rig;
   body.position.y = build.hip * pose.hip;
+  body.position.z = 0;
   body.rotation.set(pose.tip, 0, pose.roll);
   torso.rotation.set(pose.lean, pose.twist, 0);
   head.rotation.set(pose.nod, -pose.twist * 0.7, 0);
