@@ -1,0 +1,83 @@
+import type { ServerWebSocket } from "bun";
+import index from "./index.html";
+import { encode } from "./net/protocol.ts";
+import { type Player, Rooms, makePlayer } from "./net/rooms.ts";
+
+const production = process.env.NODE_ENV === "production";
+const rooms = new Rooms();
+
+/** Seconds without a sign of life before a player counts as gone. */
+const SILENCE = 15;
+
+type Socket = { player: Player | null; /** When this browser was last heard from. */ heard: number };
+
+const sockets = new Set<ServerWebSocket<Socket>>();
+
+const server = Bun.serve({
+  // Render sets PORT and needs the app to listen on all interfaces.
+  port: Number(process.env.PORT ?? 3000),
+  hostname: "0.0.0.0",
+  development: production ? false : { hmr: true, console: false },
+  routes: {
+    "/": index,
+    "/healthz": new Response("ok"),
+    "/play": (req, server) =>
+      server.upgrade(req, { data: { player: null, heard: performance.now() } }) ? undefined : new Response("Open the game in a browser to play.", { status: 426 }),
+  },
+  websocket: {
+    data: {} as Socket,
+    // The longest real message is a name, a fighter and a code.
+    maxPayloadLength: 1024,
+    idleTimeout: 60,
+    open(ws) {
+      sockets.add(ws);
+      ws.data.player = makePlayer((message) => ws.send(encode(message)));
+    },
+    pong(ws) {
+      ws.data.heard = performance.now();
+    },
+    message(ws, message) {
+      ws.data.heard = performance.now();
+      if (ws.data.player) rooms.receive(ws.data.player, message);
+      run();
+    },
+    close(ws) {
+      sockets.delete(ws);
+      if (ws.data.player) rooms.leave(ws.data.player);
+    },
+  },
+  fetch: () => new Response("Not found", { status: 404 }),
+});
+
+// Updates sent to a player whose network died look fine from here, so ask every browser to answer.
+// Without this, their rival would be left fighting a statue.
+setInterval(() => {
+  for (const ws of sockets) {
+    if (performance.now() - ws.data.heard > SILENCE * 1000) ws.terminate();
+    else ws.ping();
+  }
+}, 5000);
+
+const STEP = 1000 / 60;
+let timer: ReturnType<typeof setInterval> | null = null;
+
+/** Runs the match clock, but only while somebody is playing. */
+function run(): void {
+  if (timer || !rooms.playing) return;
+  let due = performance.now();
+  timer = setInterval(() => {
+    const now = performance.now();
+    // After a long stall, skip ahead rather than replaying it all at once.
+    if (now - due > 250) due = now - STEP;
+    while (due <= now) {
+      rooms.step();
+      due += STEP;
+    }
+    if (!rooms.playing && timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+  }, 8);
+}
+
+console.log(`Combo Meal is running at http://localhost:${server.port}`);

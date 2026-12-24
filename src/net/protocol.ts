@@ -1,0 +1,60 @@
+import type { Fighter, GameEvent, Input, Match, Side } from "../game/types.ts";
+
+/** What a player's browser sends. */
+export type ClientMessage =
+  | { t: "find"; name: string; fighter: string }
+  | { t: "create"; name: string; fighter: string }
+  | { t: "join"; name: string; fighter: string; code: string }
+  | { t: "input"; bits: number }
+  | { t: "rematch" }
+  | { t: "leave" };
+
+/** What the server sends back. */
+export type ServerMessage =
+  | { t: "waiting"; code: string | null }
+  | { t: "start"; side: Side; names: [string, string]; fighters: [string, string] }
+  | { t: "state"; match: Snapshot; inputs: [number, number]; events: GameEvent[] }
+  | { t: "over"; question: string }
+  | { t: "rematchWanted" }
+  | { t: "left" }
+  | { t: "error"; message: string };
+
+type Hidden = "spec" | "prev" | "buffer" | "bufferAge";
+type PackedFighter = Omit<Fighter, Hidden>;
+export type Snapshot = Omit<Match, "fighters" | "events"> & { fighters: [PackedFighter, PackedFighter] };
+
+export const NAME_LENGTH = 14;
+
+export function cleanName(name: unknown): string {
+  const text = typeof name === "string" ? name.replace(/[\p{C}\s]+/gu, " ").trim() : "";
+  return [...text].slice(0, NAME_LENGTH).join("").trim() || "Guest";
+}
+
+/** Everything a browser needs to draw this moment of the match. */
+export function pack(match: Match): Snapshot {
+  const { events: _events, fighters, ...rest } = match;
+  const slim = ({ spec: _s, prev: _p, buffer: _b, bufferAge: _a, ...f }: Fighter): PackedFighter => f;
+  return { ...rest, fighters: [slim(fighters[0]), slim(fighters[1])] };
+}
+
+/** Writes a snapshot over a local match that was created with the same fighters. */
+export function unpack(snapshot: Snapshot, match: Match): void {
+  const { fighters, ...rest } = snapshot;
+  Object.assign(match, rest);
+  Object.assign(match.fighters[0], fighters[0]);
+  Object.assign(match.fighters[1], fighters[1]);
+}
+
+/** Three decimals is plenty on screen and keeps messages small. */
+export function encode(message: ServerMessage): string {
+  return JSON.stringify(message, (_key, value) => (typeof value === "number" ? Math.round(value * 1000) / 1000 : value));
+}
+
+export function toBits(input: Input): number {
+  return (input.x + 1) | ((input.y + 1) << 2) | (Number(input.punch) << 4) | (Number(input.kick) << 5) | (Number(input.block) << 6);
+}
+
+export function fromBits(bits: number): Input {
+  const axis = (n: number) => Math.max(-1, Math.min(1, (n & 3) - 1));
+  return { x: axis(bits), y: axis(bits >> 2), punch: !!(bits & 16), kick: !!(bits & 32), block: !!(bits & 64) };
+}

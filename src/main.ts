@@ -1,0 +1,333 @@
+import { playMusic, sfx, toggleMute, unlockAudio } from "./audio.ts";
+import { fighterById, fighters } from "./data/fighters.ts";
+import { questions } from "./data/questions.ts";
+import { type Brain, createBrain, think } from "./game/ai.ts";
+import { kits } from "./game/moves.ts";
+import { FPS, createMatch, noInput, step } from "./game/sim.ts";
+import type { GameEvent, Input, Match, Side } from "./game/types.ts";
+import { readInput, setFighting } from "./input.ts";
+import { Online } from "./net/client.ts";
+import { type ServerMessage, cleanName, fromBits, unpack } from "./net/protocol.ts";
+import { type Screen, UI } from "./ui.ts";
+import { portraits } from "./view/portraits.ts";
+import { View } from "./view/view.ts";
+
+const IDLE_SECONDS_BEFORE_DEMO = 45;
+/** 0 is a pushover, 1 is hard. Low, so first-timers can win. */
+const BOT_SKILL = 0.2;
+/** How far to carry on by ourselves when the server's updates are late. */
+const MAX_GUESSED_STEPS = 6;
+
+// Canvas text needs the display font ready before the arena is drawn.
+await document.fonts.load("40px Chango").catch(() => []);
+
+type Mode = "bot" | "online" | "demo";
+
+const saved = { name: localStorage.getItem("name") ?? "", cursor: Number(localStorage.getItem("fighter")) || 0 };
+let playerName = saved.name;
+let cursor = Math.min(fighters.length - 1, Math.max(0, saved.cursor));
+
+const view = new View(document.querySelector<HTMLCanvasElement>("#stage")!);
+const online = new Online(receive);
+const ui = new UI(document.querySelector<HTMLElement>("#ui")!, portraits(), playerName, {
+  pick,
+  find: () => enter({ t: "find" }),
+  create: () => enter({ t: "create" }),
+  join: (code) => enter({ t: "join", code }),
+  bot: () => {
+    online.close();
+    startLocal("bot");
+  },
+  cancel: () => openMenu(),
+  mute: () => ui.setMuted(toggleMute()),
+  rematch,
+  rename: (name) => {
+    playerName = name;
+    localStorage.setItem("name", name);
+  },
+});
+
+let screen: Screen = "menu";
+let mode: Mode = "bot";
+let match: Match | null = null;
+let viewer: Side = 0;
+let names: [string, string] = ["", ""];
+let question = "";
+let brains: [Brain, Brain] = [createBrain(), createBrain()];
+let last: Input = noInput;
+let remote: [Input, Input] = [noInput, noInput];
+let guessed = 0;
+let carry = 0;
+let idle = 0;
+let slow = 0;
+let resultsIn = 0;
+let resultsAge = 0;
+/** What the rematch line says. News can arrive before the receipt has printed. */
+let news: { text: string; canAsk: boolean } | null = null;
+let deck: string[] = [];
+
+function go(next: Screen): void {
+  screen = next;
+  idle = 0;
+  setFighting(next === "fight" && mode !== "demo");
+}
+
+function openMenu(notice = ""): void {
+  online.close();
+  match = null;
+  resultsIn = 0;
+  view.setViewer(0);
+  view.setFighter(0, fighters[cursor]!.id);
+  view.setFighter(1, null);
+  ui.drawMenu(cursor);
+  ui.setNotice(notice);
+  ui.show("menu");
+  go("menu");
+}
+
+function pick(index: number): void {
+  cursor = (index + fighters.length) % fighters.length;
+  localStorage.setItem("fighter", String(cursor));
+  view.setFighter(0, fighters[cursor]!.id);
+  ui.drawMenu(cursor);
+  sfx.move();
+}
+
+type Request = { t: "find" } | { t: "create" } | { t: "join"; code: string };
+
+function enter(request: Request): void {
+  ui.setNotice("Connecting...");
+  sfx.pick();
+  online.enter({ ...request, name: cleanName(playerName), fighter: fighters[cursor]!.id });
+}
+
+function receive(message: ServerMessage): void {
+  switch (message.t) {
+    case "waiting":
+      ui.showWaiting(message.code);
+      go("waiting");
+      break;
+    case "start": {
+      const [a, b] = message.fighters;
+      begin("online", createMatch(fighterById(a), fighterById(b)), message.names, message.side);
+      break;
+    }
+    case "state":
+      if (!match || mode !== "online") return;
+      unpack(message.match, match);
+      remote = [fromBits(message.inputs[0]), fromBits(message.inputs[1])];
+      guessed = carry = 0;
+      message.events.forEach(react);
+      break;
+    case "over":
+      question = message.question;
+      resultsIn = 1.6;
+      break;
+    case "rematchWanted":
+      tell(`${rival()} wants a rematch`, true);
+      break;
+    case "left":
+      if (matchOver()) tell(`${rival()} has left`, false);
+      else openMenu(`${rival()} left the match.`);
+      break;
+    case "error":
+      if (matchOver()) tell("The connection dropped", false);
+      else openMenu(message.message);
+      break;
+  }
+}
+
+/** The result is in, so the receipt and its question still get shown whatever happens to the connection. */
+function matchOver(): boolean {
+  return screen === "results" || resultsIn > 0;
+}
+
+function tell(text: string, canAsk: boolean): void {
+  news = { text, canAsk };
+  if (screen === "results") ui.setRematch(text, canAsk);
+}
+
+function rival(): string {
+  return names[viewer === 0 ? 1 : 0] || "Your opponent";
+}
+
+function begin(next: Mode, fresh: Match, who: [string, string], side: Side): void {
+  mode = next;
+  match = fresh;
+  names = who;
+  viewer = side;
+  news = null;
+  remote = [noInput, noInput];
+  guessed = carry = slow = resultsIn = 0;
+  view.setViewer(side);
+  for (const f of fresh.fighters) view.setFighter(f.side, f.spec.id);
+  ui.startMatch(fresh, who, side, next === "demo");
+  go("fight");
+}
+
+function startLocal(next: "bot" | "demo"): void {
+  const random = () => Math.floor(Math.random() * fighters.length);
+  const mine = next === "demo" ? random() : cursor;
+  const theirs = (mine + 1 + Math.floor(Math.random() * (fighters.length - 1))) % fighters.length;
+  const fresh = createMatch(fighters[mine]!, fighters[theirs]!);
+  brains = [createBrain(), next === "bot" ? createBrain(BOT_SKILL) : createBrain()];
+  begin(next, fresh, next === "demo" ? ["Bot", "Bot"] : [cleanName(playerName), "Bot"], 0);
+  fresh.events.forEach(react);
+  fresh.events = [];
+}
+
+function rematch(): void {
+  if (mode !== "online") return startLocal("bot");
+  online.rematch();
+  ui.setRematch(`Waiting for ${rival()}`, false);
+}
+
+function react(e: GameEvent): void {
+  if (!match) return;
+  view.react(match, e);
+  switch (e.type) {
+    case "round": ui.announce(`Round ${e.round}`, 0.95); break;
+    case "fight": ui.announce("Fight!", 0.7); sfx.bell(); break;
+    case "hit": {
+      if (e.heavy) sfx.heavy();
+      else sfx.hit();
+      const attacker = match.fighters[e.side === 0 ? 1 : 0];
+      const kit = kits[attacker.spec.id];
+      const whole = e.heavy && e.combo >= kit.combo.length && attacker.move === `p${kit.combo.length - 1}`;
+      ui.combo(attacker.side, e.combo, whole ? kit.comboName : null);
+      break;
+    }
+    case "block": sfx.block(); break;
+    case "whiff": sfx.whiff(); break;
+    case "finisher": sfx.special(); ui.announce(`${match.fighters[e.side].spec.finisherName}!`, 0.8); break;
+    case "shoot": sfx.shoot(); break;
+    case "slam": sfx.slam(); break;
+    case "freeze": sfx.freeze(); break;
+    case "guardbreak": sfx.crack(); ui.announce("Guard broken!", 0.8); break;
+    case "land": sfx.land(); break;
+    case "ko":
+      sfx.ko();
+      if (mode !== "online") slow = 0.75;
+      ui.announce(e.served ? "Served!" : e.perfect ? "Not a crumb!" : "K.O.!", 1.8);
+      break;
+    case "timeup": sfx.bell(); ui.announce("Time's up!", 1.6); break;
+    case "matchEnd":
+      sfx.win();
+      if (mode !== "online") resultsIn = mode === "demo" ? 2.5 : 1.6;
+      break;
+  }
+}
+
+function drawQuestion(): string {
+  if (!deck.length) deck = [...questions].sort(() => Math.random() - 0.5);
+  return deck.pop() ?? "What did you have for lunch?";
+}
+
+function walkMenu(now: Input): void {
+  if (now.y !== 0 && now.y !== last.y) ui.moveFocus(-now.y);
+}
+
+function updateMenu(dt: number, now: Input): void {
+  idle += dt;
+  if (now.x !== 0 && now.x !== last.x) pick(cursor + now.x);
+  walkMenu(now);
+  if (idle > IDLE_SECONDS_BEFORE_DEMO) startLocal("demo");
+}
+
+function updateFight(dt: number, now: Input): void {
+  if (!match) return;
+  if (mode === "online") {
+    // Player two sees the ring from the other side, so their left and right are swapped.
+    online.input(viewer === 0 ? now : { ...now, x: -now.x });
+    carry += dt;
+    while (carry >= 1 / FPS && guessed < MAX_GUESSED_STEPS && !resultsIn) {
+      carry -= 1 / FPS;
+      guessed++;
+      // Keeps motion smooth between updates. The server's next update replaces it.
+      for (const f of match.fighters) f.prev = remote[f.side];
+      step(match, remote);
+      match.events = [];
+    }
+  } else {
+    slow = Math.max(0, slow - dt);
+    carry = Math.min(carry + dt * (slow > 0 ? 0.35 : 1), 5 / FPS);
+    while (carry >= 1 / FPS) {
+      carry -= 1 / FPS;
+      const one = mode === "demo" ? think(match, 0, brains[0], Math.random) : now;
+      step(match, [one, think(match, 1, brains[1], Math.random)]);
+      match.events.forEach(react);
+    }
+  }
+  ui.drawHud(match, dt);
+  if (resultsIn > 0 && (resultsIn -= dt) <= 0) {
+    if (mode === "demo") return openMenu();
+    if (mode === "bot") question = drawQuestion();
+    resultsAge = 0;
+    sfx.print();
+    ui.showResults(match, names, viewer, mode === "bot", question);
+    if (news) ui.setRematch(news.text, news.canAsk);
+    go("results");
+  }
+}
+
+function updateResults(dt: number, now: Input): void {
+  const waited = resultsAge;
+  resultsAge += dt;
+  // Leave time for mashing to stop before Space and Enter press buttons again.
+  if (waited < 1.4 && resultsAge >= 1.4) ui.focusMain();
+  if (resultsAge >= 1.4) walkMenu(now);
+}
+
+let before = performance.now();
+
+function frame(time: number): void {
+  const dt = Math.min(0.1, Math.max(0, (time - before) / 1000));
+  before = time;
+  const now = readInput();
+  if (now.x || now.y || now.punch || now.kick || now.block) {
+    idle = 0;
+    if (mode === "demo" && screen === "fight") openMenu();
+  }
+
+  if (screen === "menu") updateMenu(dt, now);
+  else if (screen === "fight") updateFight(dt, now);
+  else if (screen === "results") updateResults(dt, now);
+  else walkMenu(now);
+  last = now;
+
+  if (match && screen !== "waiting") view.drawMatch(match, time / 1000, dt);
+  else view.drawMenu(time / 1000, dt, screen === "waiting");
+  playMusic(screen === "fight" && mode !== "demo");
+  requestAnimationFrame(frame);
+}
+
+window.addEventListener("pointerdown", () => {
+  unlockAudio();
+  idle = 0;
+  if (mode === "demo" && screen === "fight") openMenu();
+});
+window.addEventListener("keydown", (e) => {
+  unlockAudio();
+  idle = 0;
+  if (e.repeat || e.target instanceof HTMLInputElement) return;
+  if (mode === "demo" && screen === "fight") {
+    // Without this, the same press would go on to click the menu button it lands on.
+    if (e.key === "Enter") e.preventDefault();
+    return openMenu();
+  }
+  if (e.code === "Escape" && screen !== "menu") openMenu();
+});
+// A hidden tab stops drawing, so nothing else would tell the server that the keys were let go.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) online.input(noInput);
+});
+
+openMenu();
+requestAnimationFrame(frame);
+
+// A friend's link carries their code and joins them straight away, with the name and fighter they last used.
+const invited = new URLSearchParams(location.search).get("code");
+if (invited) {
+  history.replaceState(null, "", "/");
+  enter({ t: "join", code: invited });
+}

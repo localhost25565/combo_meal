@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: combo-meal
+    runtime: node # Render's Node runtime includes Bun
+    plan: free
+    region: singapore # Closest to the Philippines, which keeps online matches quick
+    buildCommand: bun install --frozen-lockfile
+    startCommand: bun run start
+    healthCheckPath: /healthz
+    envVars:
+      - key: BUN_VERSION
+        value: 1.5.0

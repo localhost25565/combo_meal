@@ -1,0 +1,111 @@
+/** Every sound is synthesised here, so there are no audio files to load or license. */
+
+let ctx: AudioContext | null = null;
+let master: GainNode;
+let noise: AudioBuffer;
+let muted = false;
+
+export function unlockAudio(): void {
+  if (ctx) {
+    if (ctx.state === "suspended") void ctx.resume();
+    return;
+  }
+  ctx = new AudioContext();
+  master = ctx.createGain();
+  master.gain.value = muted ? 0 : 0.5;
+  const limiter = ctx.createDynamicsCompressor();
+  master.connect(limiter).connect(ctx.destination);
+  noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+  const data = noise.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+}
+
+export function toggleMute(): boolean {
+  muted = !muted;
+  if (ctx) master.gain.setTargetAtTime(muted ? 0 : 0.5, ctx.currentTime, 0.02);
+  return muted;
+}
+
+type Tone = { from: number; to?: number; length: number; gain: number; type?: OscillatorType; delay?: number };
+
+function tone({ from, to = from, length, gain, type = "sine", delay = 0 }: Tone, at?: number): void {
+  if (!ctx) return;
+  const t = (at ?? ctx.currentTime) + delay;
+  const osc = ctx.createOscillator();
+  const amp = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(from, t);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + length);
+  amp.gain.setValueAtTime(gain, t);
+  amp.gain.exponentialRampToValueAtTime(0.001, t + length);
+  osc.connect(amp).connect(master);
+  osc.start(t);
+  osc.stop(t + length + 0.02);
+}
+
+function hiss(length: number, gain: number, pitch: number, filter: BiquadFilterType = "bandpass", at?: number): void {
+  if (!ctx) return;
+  const t = at ?? ctx.currentTime;
+  const source = ctx.createBufferSource();
+  const shape = ctx.createBiquadFilter();
+  const amp = ctx.createGain();
+  source.buffer = noise;
+  shape.type = filter;
+  shape.frequency.value = pitch;
+  amp.gain.setValueAtTime(gain, t);
+  amp.gain.exponentialRampToValueAtTime(0.001, t + length);
+  source.connect(shape).connect(amp).connect(master);
+  source.start(t, Math.random() * 0.5);
+  source.stop(t + length);
+}
+
+export const sfx = {
+  hit() { hiss(0.09, 0.8, 1500); tone({ from: 190, to: 70, length: 0.12, gain: 0.7 }); },
+  heavy() { hiss(0.18, 1, 900); tone({ from: 150, to: 38, length: 0.28, gain: 1 }); },
+  block() { hiss(0.05, 0.5, 3200); tone({ from: 420, to: 300, length: 0.07, gain: 0.3, type: "square" }); },
+  whiff() { hiss(0.11, 0.16, 2400); },
+  special() { tone({ from: 220, to: 880, length: 0.3, gain: 0.3, type: "sawtooth" }); hiss(0.3, 0.25, 4000); },
+  shoot() { hiss(0.07, 0.3, 3000); tone({ from: 700, to: 320, length: 0.08, gain: 0.18, type: "triangle" }); },
+  freeze() { for (const [i, f] of [1568, 2093, 2637, 3136].entries()) tone({ from: f, length: 0.35, gain: 0.14, delay: i * 0.035 }); },
+  crack() { hiss(0.3, 0.9, 2200, "highpass"); tone({ from: 600, to: 90, length: 0.3, gain: 0.5, type: "square" }); },
+  slam() { hiss(0.4, 1, 260, "lowpass"); tone({ from: 110, to: 28, length: 0.5, gain: 1 }); },
+  land() { hiss(0.14, 0.6, 320, "lowpass"); tone({ from: 90, to: 40, length: 0.14, gain: 0.5 }); },
+  /** The counter bell. */
+  bell() { for (const f of [2093, 4210, 5630]) tone({ from: f, length: 1.1, gain: 0.16 }); },
+  ko() { sfx.slam(); tone({ from: 330, to: 55, length: 0.9, gain: 0.35, type: "sawtooth" }); },
+  move() { tone({ from: 520, length: 0.05, gain: 0.12, type: "square" }); },
+  pick() { tone({ from: 523, length: 0.09, gain: 0.2, type: "triangle" }); tone({ from: 784, length: 0.18, gain: 0.2, type: "triangle", delay: 0.08 }); },
+  print() { for (let i = 0; i < 9; i++) if (ctx) hiss(0.04, 0.22, 2600, "bandpass", ctx.currentTime + i * 0.085); },
+  win() { for (const [i, f] of [392, 523, 659, 784].entries()) tone({ from: f, length: 0.3, gain: 0.22, type: "triangle", delay: i * 0.1 }); },
+};
+
+// Backing track: an eight-bar loop written for this game, stepped in sixteenths.
+const BPM = 132;
+const roots = [45, 45, 48, 43, 45, 45, 50, 52];
+const bassSteps = [0, 3, 6, 8, 11, 14];
+const scale = [0, 3, 5, 7, 10, 12];
+const riff = [0, -1, 2, -1, 3, 2, -1, 1, -1, 4, -1, 3, -1, 2, 1, -1];
+let nextStep = 0;
+let nextTime = 0;
+
+/** Call every frame. Schedules a little ahead so the beat never stutters. */
+export function playMusic(busy: boolean): void {
+  if (!ctx || ctx.state !== "running") return;
+  if (nextTime < ctx.currentTime) nextTime = ctx.currentTime + 0.05;
+  const note = (n: number) => 440 * 2 ** ((n - 69) / 12);
+  while (nextTime < ctx.currentTime + 0.2) {
+    const s = nextStep % 16;
+    const bar = Math.floor(nextStep / 16) % roots.length;
+    const root = roots[bar]!;
+    if (bassSteps.includes(s)) tone({ from: note(root - 12), length: 0.16, gain: 0.2, type: "triangle" }, nextTime);
+    if (busy) {
+      if (s % 8 === 0) tone({ from: 120, to: 42, length: 0.14, gain: 0.4 }, nextTime);
+      if (s % 8 === 4) hiss(0.09, 0.16, 1900, "bandpass", nextTime);
+      if (s % 2 === 0) hiss(0.025, 0.06, 8000, "highpass", nextTime);
+      const step = riff[(s + bar * 5) % 16]!;
+      if (step >= 0 && bar % 4 !== 3) tone({ from: note(root + 12 + scale[step]!), length: 0.11, gain: 0.055, type: "square" }, nextTime);
+    }
+    nextTime += 60 / BPM / 4;
+    nextStep++;
+  }
+}

@@ -1,0 +1,166 @@
+export type FighterId = "stack" | "crinkle" | "frank" | "hala" | "lakan" | "pao" | "dina" | "lou";
+
+/** 0 is player one, 1 is player two. */
+export type Side = 0 | 1;
+
+export type Input = {
+  /** -1 is screen left, 1 is screen right. */
+  x: number;
+  /** 1 jumps, -1 ducks. */
+  y: number;
+  block: boolean;
+  punch: boolean;
+  /** With a full bar, this is the finisher instead. */
+  kick: boolean;
+};
+
+/** p0, p1 and so on are the steps of a fighter's own punch combo. */
+export type MoveId = `p${number}` | "kick" | "launcher" | "low" | "air" | "finisher";
+
+export type StateName =
+  | "idle"
+  | "walk"
+  | "guard"
+  | "crouch"
+  | "jump"
+  | "attack"
+  | "blockstun"
+  | "hitstun"
+  | "launched"
+  | "down"
+  | "getup"
+  | "dizzy"
+  | "frozen"
+  | "ko"
+  | "win";
+
+export type Finisher =
+  | { kind: "slam"; damage: number; radius: number }
+  | { kind: "bounce"; damage: number; radius: number }
+  | { kind: "rush"; damage: number }
+  | { kind: "flurry"; damage: number; hits: number }
+  | { kind: "fries"; damage: number; count: number }
+  | { kind: "ice"; damage: number; freeze: number }
+  | { kind: "beats"; damage: number; radius: number; count: number }
+  | { kind: "lob"; damage: number; radius: number };
+
+export type FighterSpec = {
+  id: FighterId;
+  name: string;
+  food: string;
+  origin: "US" | "PH";
+  finisherName: string;
+  blurb: string;
+  color: string;
+  /** 1 is average for all three. */
+  power: number;
+  speed: number;
+  reach: number;
+  finisher: Finisher;
+};
+
+export type Stats = { hits: number; bestCombo: number; damage: number; blocks: number };
+
+export type Fighter = {
+  side: Side;
+  spec: FighterSpec;
+  x: number;
+  z: number;
+  y: number;
+  vx: number;
+  vz: number;
+  vy: number;
+  /** Unit vector the fighter is facing. */
+  hx: number;
+  hz: number;
+  hp: number;
+  meter: number;
+  guard: number;
+  state: StateName;
+  /** Frames spent in the current state. */
+  t: number;
+  /** Frames left in a stun-like state. */
+  stun: number;
+  move: MoveId | null;
+  /** Hits this move has already landed or had blocked. */
+  moveHits: number;
+  /** Which side the last blow came from, used to vary the reaction pose. */
+  hurtHigh: boolean;
+  combo: number;
+  juggle: number;
+  /** Set when a finisher lands the KO: whose finisher it was. */
+  servedBy: FighterId | null;
+  prev: Input;
+  buffer: MoveButton | null;
+  bufferAge: number;
+  stats: Stats;
+};
+
+export type MoveButton = "punch" | "kick";
+
+export type ShotKind = "fry" | "ice" | "potato";
+
+export type Projectile = {
+  id: number;
+  owner: Side;
+  kind: ShotKind;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vz: number;
+  /** Only lobbed shots rise and fall. */
+  vy: number;
+  life: number;
+  damage: number;
+};
+
+export type Wave = {
+  id: number;
+  owner: Side;
+  x: number;
+  z: number;
+  r: number;
+  max: number;
+  damage: number;
+  /** Knocks the target off their feet. */
+  launch: number;
+  hit: boolean;
+};
+
+export type GameEvent =
+  | { type: "round"; round: number }
+  | { type: "fight" }
+  | { type: "hit"; side: Side; x: number; y: number; z: number; damage: number; heavy: boolean; combo: number }
+  | { type: "block"; side: Side; x: number; y: number; z: number }
+  | { type: "whiff"; side: Side; heavy: boolean }
+  | { type: "finisher"; side: Side }
+  | { type: "shoot"; side: Side; kind: ShotKind }
+  | { type: "slam"; x: number; z: number }
+  | { type: "freeze"; side: Side }
+  | { type: "guardbreak"; side: Side }
+  | { type: "land"; x: number; z: number }
+  | { type: "ko"; side: Side; perfect: boolean; served: boolean }
+  | { type: "timeup" }
+  | { type: "roundEnd"; winner: Side | null }
+  | { type: "matchEnd"; winner: Side | null };
+
+export type Phase = "intro" | "fight" | "roundEnd" | "matchEnd";
+
+export type Match = {
+  fighters: [Fighter, Fighter];
+  projectiles: Projectile[];
+  waves: Wave[];
+  phase: Phase;
+  /** Frames spent in the current phase. */
+  t: number;
+  /** Frames left on the round clock. */
+  clock: number;
+  round: number;
+  wins: [number, number];
+  hitstop: number;
+  roundWinner: Side | null;
+  winner: Side | null;
+  nextId: number;
+  events: GameEvent[];
+};

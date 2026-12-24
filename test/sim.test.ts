@@ -1,0 +1,289 @@
+import { describe, expect, test } from "bun:test";
+import { fighterById, fighters } from "../src/data/fighters.ts";
+import { createBrain, think } from "../src/game/ai.ts";
+import { kits } from "../src/game/moves.ts";
+import { ARENA_RADIUS, FPS, INTRO_FRAMES, MAX_HP, createMatch, noInput, step } from "../src/game/sim.ts";
+import type { GameEvent, Input, Match } from "../src/game/types.ts";
+
+function seeded(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 2 ** 32;
+  };
+}
+
+function run(m: Match, frames: number, one: (f: number) => Input = () => noInput, two: (f: number) => Input = () => noInput): GameEvent[] {
+  const seen: GameEvent[] = [];
+  for (let i = 0; i < frames; i++) {
+    step(m, [one(i), two(i)]);
+    seen.push(...m.events);
+  }
+  return seen;
+}
+
+/** A match past its intro, with the fighters standing `gap` apart. */
+function ready(a = "stack", b = "frank", gap = 1.2): Match {
+  const m = createMatch(fighterById(a), fighterById(b));
+  run(m, INTRO_FRAMES);
+  expect(m.phase).toBe("fight");
+  m.fighters[0].x = -gap / 2;
+  m.fighters[1].x = gap / 2;
+  return m;
+}
+
+const tap = (key: "punch" | "kick", ...at: number[]) => (f: number): Input => ({ ...noInput, [key]: at.includes(f) });
+
+describe("fighting", () => {
+  test("a jab in range does damage, and misses from far away", () => {
+    const near = ready();
+    run(near, 20, tap("punch", 0));
+    expect(near.fighters[1].hp).toBeLessThan(MAX_HP);
+    const far = ready("stack", "frank", 4);
+    run(far, 20, tap("punch", 0));
+    expect(far.fighters[1].hp).toBe(MAX_HP);
+  });
+
+  test("holding block stops a jab, and walking back does not", () => {
+    const m = ready();
+    expect(run(m, 20, tap("punch", 0), () => ({ ...noInput, block: true })).some((e) => e.type === "block")).toBe(true);
+    expect(m.fighters[1].hp).toBe(MAX_HP);
+    const open = ready("stack", "frank", 1);
+    run(open, 20, tap("punch", 0), () => ({ ...noInput, x: 1 }));
+    expect(open.fighters[1].hp).toBeLessThan(MAX_HP);
+  });
+
+  test("a held block never lets a string through", () => {
+    const m = ready("crinkle", "frank", 1);
+    run(m, 60, (f) => ({ ...noInput, punch: f % 8 < 3 }), () => ({ ...noInput, block: true }));
+    expect(m.fighters[1].hp).toBe(MAX_HP);
+    expect(m.fighters[1].stats.blocks).toBeGreaterThanOrEqual(3);
+  });
+
+  test("ducking beats punches but not kicks", () => {
+    const duck = () => ({ ...noInput, y: -1 });
+    const punched = ready("stack", "frank", 1.1);
+    run(punched, 20, tap("punch", 4), duck);
+    expect(punched.fighters[1].hp).toBe(MAX_HP);
+    const kicked = ready("stack", "frank", 1.1);
+    run(kicked, 40, tap("kick", 4), duck);
+    expect(kicked.fighters[1].hp).toBeLessThan(MAX_HP);
+  });
+
+  test("jumping beats a sweep, and standing does not", () => {
+    const sweep = (f: number) => ({ ...noInput, y: -1, kick: f === 4 });
+    const jumped = ready("stack", "frank", 1.2);
+    run(jumped, 40, sweep, (f) => ({ ...noInput, y: f === 6 ? 1 : 0 }));
+    expect(jumped.fighters[1].hp).toBe(MAX_HP);
+    const stood = ready("stack", "frank", 1.2);
+    run(stood, 40, sweep);
+    expect(stood.fighters[1].hp).toBeLessThan(MAX_HP);
+  });
+
+  test("jumping clears a shockwave finisher, ducking clears thrown fries", () => {
+    const wave = ready("stack", "frank", 2.2);
+    wave.fighters[0].meter = 100;
+    run(wave, 90, tap("kick", 0), (f) => ({ ...noInput, y: f > 52 && f < 56 ? 1 : 0 }));
+    expect(wave.fighters[1].hp).toBe(MAX_HP);
+    const fries = ready("crinkle", "frank", 3);
+    fries.fighters[0].meter = 100;
+    run(fries, 110, tap("kick", 0), () => ({ ...noInput, y: -1 }));
+    expect(fries.fighters[1].hp).toBe(MAX_HP);
+  });
+
+  test.each(fighters.map((f) => f.id))("%s: jump attack and ducking launcher connect", (id) => {
+    const air = ready(id, "frank", 1.5);
+    run(air, 60, (f) => ({ ...noInput, x: f < 3 ? 1 : 0, y: f < 3 ? 1 : 0, punch: f === 20 }));
+    expect(air.fighters[1].hp).toBeLessThan(MAX_HP);
+    expect(air.fighters[0].y).toBe(0);
+    const up = ready(id, "frank", 1.1);
+    run(up, 24, (f) => ({ ...noInput, y: -1, punch: f === 4 }));
+    expect(up.fighters[1].state).toBe("launched");
+  });
+
+  test("blocking forever breaks the guard", () => {
+    const m = ready("stack", "frank", 1);
+    const seen = run(m, 420, (f) => ({ ...noInput, x: 1, punch: f % 14 === 0 }), () => ({ ...noInput, block: true }));
+    expect(seen.some((e) => e.type === "guardbreak")).toBe(true);
+  });
+
+  test("getting hit while dizzy brings the guard back, so one guard break never leads straight to another", () => {
+    const m = ready("stack", "frank", 1);
+    Object.assign(m.fighters[1], { state: "dizzy", t: 0, stun: 75, guard: -5 });
+    run(m, 20, tap("punch", 0));
+    expect(m.fighters[1].hp).toBeLessThan(MAX_HP);
+    expect(m.fighters[1].guard).toBeGreaterThan(90);
+  });
+
+  test("a finisher stings through a block, but never heals someone who is nearly out", () => {
+    const m = ready("crinkle", "frank", 1);
+    m.fighters[0].meter = 100;
+    m.fighters[1].hp = 0.4;
+    const seen = run(m, 80, tap("kick", 0), () => ({ ...noInput, block: true }));
+    expect(seen.some((e) => e.type === "block")).toBe(true);
+    expect(m.fighters[1].hp).toBe(0.4);
+  });
+
+  test("neither side always wins when both hit at the same moment", () => {
+    const first = [0, 0];
+    for (let wait = 0; wait < 12; wait++) for (const f of fighters) {
+      const m = ready(f.id, f.id, 1.1);
+      const hit = run(m, 40, tap("punch", wait), tap("punch", wait)).find((e) => e.type === "hit");
+      if (hit) first[hit.side]!++;
+    }
+    expect(Math.min(...first)).toBeGreaterThan(Math.max(...first) * 0.5);
+  });
+
+  test.each(fighters.map((f) => f.id))("%s: blocking a ducking launcher or a trip is a chance to hit back", (id) => {
+    for (const button of ["punch", "kick"] as const) {
+      const m = ready(id, "frank", 1.1);
+      run(m, 6, (f) => ({ ...noInput, y: -1, [button]: f === 4 }), () => ({ ...noInput, block: true }));
+      let blocked = false;
+      let lead = 0;
+      for (let f = 0; f < 80; f++) {
+        const seen = run(m, 1, undefined, () => ({ ...noInput, block: !blocked }));
+        if (seen.some((e) => e.type === "block")) blocked = true;
+        if (blocked && m.fighters[1].state === "idle" && m.fighters[0].state === "attack") lead++;
+      }
+      expect(blocked).toBe(true);
+      expect(lead).toBeGreaterThanOrEqual(5);
+    }
+  });
+
+  test("fighters never swap sides, even jumping at each other", () => {
+    const m = ready("lakan", "crinkle", 1.4);
+    for (let f = 0; f < 400; f++) {
+      step(m, [{ ...noInput, x: 1, y: f % 50 < 2 ? 1 : 0 }, { ...noInput, x: -1, y: f % 37 < 2 ? 1 : 0 }]);
+      expect(m.fighters[0].x).toBeLessThan(m.fighters[1].x);
+    }
+  });
+
+  test.each(fighters.map((f) => f.id))("%s: punch, punch, kick launches as one combo", (id) => {
+    const m = ready(id, "frank", 1.1);
+    const seen = run(m, 80, (f) => ({ ...noInput, punch: f === 0 || f === 16, kick: f === 34 }));
+    const hits = seen.filter((e) => e.type === "hit");
+    expect(hits.length).toBe(3);
+    expect(hits.at(-1)?.combo).toBe(3);
+    expect(m.fighters[1].state === "launched" || m.fighters[1].state === "down").toBe(true);
+  });
+
+  test.each(fighters.map((f) => f.id))("%s: finisher lands and spends the meter", (id) => {
+    const m = ready(id, "frank", 1.3);
+    m.fighters[0].meter = 100;
+    const seen = run(m, 130, tap("kick", 0));
+    expect(seen.some((e) => e.type === "finisher")).toBe(true);
+    expect(m.fighters[1].hp).toBeLessThan(MAX_HP - 5);
+    expect(m.fighters[1].hp).toBeGreaterThan(50);
+  });
+});
+
+describe("every fighter is their own", () => {
+  test("no two share a combo, a kick and launcher pair, or a finisher", () => {
+    const distinct = (list: string[]) => expect(new Set(list).size).toBe(fighters.length);
+    distinct(fighters.map((f) => kits[f.id].combo.map((m) => m.anim + m.spin).join()));
+    distinct(fighters.map((f) => `${kits[f.id].kick.anim}/${kits[f.id].launcher.anim}`));
+    distinct(fighters.map((f) => f.finisher.kind));
+    distinct(fighters.map((f) => kits[f.id].low.anim));
+    distinct(fighters.map((f) => kits[f.id].air.anim));
+    distinct(fighters.map((f) => kits[f.id].comboName));
+  });
+
+  test.each(fighters.map((f) => f.id))("%s: mashing punch lands the whole combo", (id) => {
+    const m = ready(id, "frank", 1.1);
+    const seen = run(m, 150, (f) => ({ ...noInput, punch: f % 8 < 3 && f < 100 }));
+    const best = Math.max(...seen.filter((e) => e.type === "hit").map((e) => e.combo));
+    expect(best).toBeGreaterThanOrEqual(kits[fighterById(id).id].combo.length);
+  });
+
+  test("the same button kicks until the bar is full", () => {
+    const m = ready("stack", "frank", 1.3);
+    m.fighters[0].meter = 60;
+    expect(run(m, 40, tap("kick", 0)).some((e) => e.type === "finisher")).toBe(false);
+    expect(m.fighters[1].hp).toBeLessThan(MAX_HP);
+  });
+
+  test("a KO by finisher serves the loser up", () => {
+    const m = ready("stack", "frank", 1.3);
+    m.fighters[0].meter = 100;
+    m.fighters[1].hp = 5;
+    const seen = run(m, 130, tap("kick", 0));
+    expect(seen.some((e) => e.type === "ko" && e.served)).toBe(true);
+    expect(m.fighters[1].servedBy).toBe("stack");
+  });
+});
+
+describe("rounds", () => {
+  test("each round is called once", () => {
+    const m = createMatch(fighterById("pao"), fighterById("hala"));
+    const calls = run(m, FPS * 60 * 4).filter((e) => e.type === "round").map((e) => e.round);
+    expect(calls).toEqual([2, 3, 4]);
+  });
+
+  test("mashing on after a K.O. starts nothing and keeps a full bar for the next round", () => {
+    const m = ready("stack", "frank", 1.1);
+    m.fighters[0].meter = 100;
+    m.fighters[1].hp = 3;
+    const seen = run(m, 120, (f) => ({ ...noInput, punch: f === 0, kick: f > 12 && f % 4 < 2 }));
+    expect(seen.some((e) => e.type === "ko")).toBe(true);
+    expect(seen.some((e) => e.type === "finisher")).toBe(false);
+    expect(m.fighters[0].meter).toBe(100);
+  });
+
+  test("two untouched fighters draw and the match still ends", () => {
+    const m = createMatch(fighterById("pao"), fighterById("hala"));
+    run(m, FPS * 60 * 4);
+    expect(m.phase).toBe("matchEnd");
+    expect(m.winner).toBeNull();
+  });
+
+  test("CPU matches always finish, stay in the arena and stay short", () => {
+    const lengths: number[] = [];
+    for (let seed = 1; seed <= 60; seed++) {
+      const random = seeded(seed);
+      const a = fighters[seed % fighters.length]!;
+      const b = fighters[(seed * 5 + 2) % fighters.length]!;
+      const m = createMatch(a, b);
+      const brains = [createBrain(), createBrain()] as const;
+      let frames = 0;
+      while (m.phase !== "matchEnd" && frames < FPS * 200) {
+        step(m, [think(m, 0, brains[0], random), think(m, 1, brains[1], random)]);
+        frames++;
+        for (const f of m.fighters) {
+          expect(Number.isFinite(f.x + f.y + f.z + f.hp)).toBe(true);
+          expect(Math.hypot(f.x, f.z)).toBeLessThanOrEqual(ARENA_RADIUS + 0.5);
+        }
+      }
+      expect(m.phase).toBe("matchEnd");
+      lengths.push(frames / FPS);
+    }
+    const average = lengths.reduce((a, b) => a + b, 0) / lengths.length;
+    console.log(`CPU matches: average ${average.toFixed(0)}s, longest ${Math.max(...lengths).toFixed(0)}s`);
+    expect(average).toBeLessThan(120);
+  });
+});
+
+test("no fighter dominates in CPU matches", () => {
+  const wins = new Map(fighters.map((f) => [f.id, 0]));
+  const games = new Map(fighters.map((f) => [f.id, 0]));
+  const random = seeded(99);
+  for (const a of fighters) for (const b of fighters) {
+    if (a === b) continue;
+    for (let i = 0; i < 30; i++) {
+      const m = createMatch(a, b);
+      const brains = [createBrain(), createBrain()] as const;
+      while (m.phase !== "matchEnd") step(m, [think(m, 0, brains[0], random), think(m, 1, brains[1], random)]);
+      games.set(a.id, games.get(a.id)! + 1);
+      games.set(b.id, games.get(b.id)! + 1);
+      if (m.winner !== null) {
+        const id = m.fighters[m.winner].spec.id;
+        wins.set(id, wins.get(id)! + 1);
+      }
+    }
+  }
+  const rates = [...wins].map(([id, w]) => [id, w / games.get(id)!] as const);
+  console.log("Win rates:", rates.map(([id, r]) => `${id} ${(r * 100).toFixed(0)}%`).join(", "));
+  for (const [, rate] of rates) {
+    expect(rate).toBeGreaterThan(0.42);
+    expect(rate).toBeLessThan(0.58);
+  }
+}, 60000);

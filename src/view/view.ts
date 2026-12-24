@@ -1,0 +1,261 @@
+import * as THREE from "three";
+import type { Fighter, FighterId, GameEvent, Match, Side } from "../game/types.ts";
+import { Effects, dizzyStars, iceBlock } from "./fx.ts";
+import { makeLook } from "./looks.ts";
+import { type Pose, blend, poseFor, restPose, spinFor } from "./pose.ts";
+import { type Rig, applyPose } from "./rig.ts";
+import { type Serving, makeServing } from "./servings.ts";
+import { type Stage, makeStage } from "./stage.ts";
+import { discard } from "./toon.ts";
+
+type Actor = { id: FighterId; rig: Rig; pose: Pose; ice: THREE.Object3D; stars: THREE.Group; shake: number; serving: Serving | null; servingAge: number };
+
+const crumbColors: Record<FighterId, string[]> = {
+  stack: ["#e0a04c", "#7ccf4a", "#ffc93c", "#6d3a24"],
+  crinkle: ["#ffd15c", "#f7b733", "#ffffff"],
+  frank: ["#d0503a", "#ffce2e", "#eebc74"],
+  hala: ["#eefaff", "#8d5be0", "#ff7aa2", "#3fb768"],
+  lakan: ["#e3ab4f", "#b87a2b", "#7ccf4a"],
+  pao: ["#fff4e2", "#f0567c", "#e6cfa9"],
+  dina: ["#d98a35", "#f0b45a", "#b86a24"],
+  lou: ["#b98146", "#ffffff", "#6fbf4b", "#ffd85c"],
+};
+
+const damp = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
+
+export class View {
+  private renderer: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  private camera = new THREE.PerspectiveCamera(36, 1, 0.1, 80);
+  private stage: Stage;
+  private effects: Effects;
+  private actors: [Actor | null, Actor | null] = [null, null];
+  private eye = new THREE.Vector3(0, 1.6, 7);
+  private target = new THREE.Vector3(0, 1, 0);
+  private quake = 0;
+  private zoom = 0;
+  /** Which fighter this screen belongs to. They always stand on the left. */
+  private viewer: Side = 0;
+  private spotlight: { side: Side; left: number } | null = null;
+  private calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia("(pointer: coarse)").matches ? 1.5 : 2));
+    this.renderer.shadowMap.enabled = true;
+    this.stage = makeStage(this.scene);
+    this.effects = new Effects(this.scene);
+    const fit = () => {
+      this.renderer.setSize(innerWidth, innerHeight, false);
+      this.camera.aspect = innerWidth / innerHeight;
+      this.camera.updateProjectionMatrix();
+    };
+    addEventListener("resize", fit);
+    fit();
+  }
+
+  setViewer(side: Side): void {
+    if (side === this.viewer) return;
+    this.viewer = side;
+    this.stage.face(side);
+    // Start from the other side of the ring rather than flying through the fighters to get there.
+    this.eye.set(-this.eye.x, this.eye.y, -this.eye.z);
+  }
+
+  setFighter(side: Side, id: FighterId | null): void {
+    const old = this.actors[side];
+    if (old?.id === id) return;
+    if (old) {
+      discard(old.rig.root);
+      this.actors[side] = null;
+    }
+    if (!id) return;
+    const rig = makeLook(id);
+    const ice = iceBlock();
+    const stars = dizzyStars();
+    rig.root.add(ice, stars);
+    this.scene.add(rig.root);
+    this.actors[side] = { id, rig, pose: restPose(), ice, stars, shake: 0, serving: null, servingAge: 0 };
+  }
+
+  /** The chosen fighter alone on the tray. */
+  drawMenu(time: number, dt: number, cheering: boolean): void {
+    const actor = this.actors[0];
+    if (actor) {
+      const { root } = actor.rig;
+      root.position.set(0, 0, 0);
+      root.rotation.y = Math.sin(time * 0.6) * 0.3;
+      const stand = { state: cheering ? "win" : "idle", side: 0, t: 0, move: null } as unknown as Fighter;
+      const { pose, speed } = poseFor(stand, time);
+      blend(actor.pose, pose, damp(speed, dt));
+      applyPose(actor.rig, actor.pose);
+      actor.rig.body.position.x = 0;
+      actor.ice.visible = actor.stars.visible = false;
+      this.clearServing(actor);
+    }
+    const tall = this.camera.aspect < 0.9;
+    this.eye.lerp(new THREE.Vector3(0, 1.7, tall ? 8.6 : 6.6), damp(4, dt));
+    this.target.lerp(new THREE.Vector3(0, tall ? 0.35 : 0.6, 0), damp(4, dt));
+    this.zoom = 0;
+    this.spotlight = null;
+    this.render(null, time, dt);
+  }
+
+  drawMatch(match: Match, time: number, dt: number): void {
+    for (const f of match.fighters) this.drawFighter(match, f, time, dt);
+
+    const [a, b] = match.fighters;
+    const side = this.lens();
+    const gap = Math.hypot(b.x - a.x, b.z - a.z);
+    const narrow = Math.max(1, 1.5 / this.camera.aspect);
+    const closing = match.phase === "roundEnd" || match.phase === "matchEnd";
+    this.zoom += ((closing ? 1 : 0) - this.zoom) * damp(3, dt);
+    const distance = (4.5 + gap * 0.78 - this.zoom * 0.9) * narrow;
+    const lift = Math.max(a.y, b.y) * 0.25;
+
+    let cx = (a.x + b.x) / 2;
+    let cz = (a.z + b.z) / 2;
+    if (match.phase === "matchEnd" && match.winner !== null) {
+      const w = match.fighters[match.winner];
+      // Frame the winner left of centre, leaving room for the receipt.
+      cx = w.x + side.z * 0.75;
+      cz = w.z - side.x * 0.75;
+    }
+    let close = distance;
+    if (this.spotlight && (this.spotlight.left -= dt) > 0) {
+      const star = match.fighters[this.spotlight.side];
+      cx += (star.x - cx) * 0.8;
+      cz += (star.z - cz) * 0.8;
+      close = distance * 0.62;
+    }
+    this.eye.lerp(new THREE.Vector3(cx + side.x * close, 1.55 + lift - this.zoom * 0.35, cz + side.z * close), damp(this.spotlight && this.spotlight.left > 0 ? 12 : 6, dt));
+    this.target.lerp(new THREE.Vector3(cx, 1.12 + lift, cz), damp(9, dt));
+    this.render(match, time, dt);
+  }
+
+  /** Toward the camera. Player two films from behind the ring, which puts them on the left. */
+  private lens(): { x: number; z: number } {
+    return { x: 0, z: this.viewer === 0 ? 1 : -1 };
+  }
+
+  private drawFighter(match: Match, f: Fighter, time: number, dt: number): void {
+    const actor = this.actors[f.side];
+    if (!actor) return;
+    const { root } = actor.rig;
+    const follow = damp(38, dt);
+    // A new round teleports fighters back to their marks; do not slide them there.
+    const jump = Math.hypot(root.position.x - f.x, root.position.z - f.z) > 1.4;
+    root.position.x += (f.x - root.position.x) * (jump ? 1 : follow);
+    root.position.z += (f.z - root.position.z) * (jump ? 1 : follow);
+    root.position.y += (f.y - root.position.y) * (jump ? 1 : follow);
+
+    const lens = this.lens();
+    const facing = f.state === "win" ? Math.atan2(lens.x, lens.z) : Math.atan2(f.hx, f.hz);
+    let turn = facing - root.rotation.y;
+    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    root.rotation.y += turn * damp(24, dt);
+
+    const goal = poseFor(f, time);
+    if (match.hitstop === 0 || f.t < 2) blend(actor.pose, goal.pose, damp(goal.speed, dt));
+    applyPose(actor.rig, actor.pose);
+
+    actor.rig.body.rotation.y = spinFor(f);
+    this.drawServing(actor, f, dt);
+
+    actor.shake = match.hitstop > 0 && (f.state === "hitstun" || f.state === "launched") ? 0.05 : 0;
+    if (actor.shake) actor.rig.body.position.x = (Math.random() - 0.5) * actor.shake * 2;
+    else actor.rig.body.position.x = 0;
+
+    actor.ice.visible = f.state === "frozen";
+    actor.stars.visible = f.state === "dizzy";
+    actor.stars.position.y = actor.rig.build.hip + actor.rig.build.headY + 0.5;
+    actor.stars.rotation.y = time * 6;
+  }
+
+  private clearServing(actor: Actor): void {
+    if (actor.serving) discard(actor.serving.group);
+    actor.serving = null;
+  }
+
+  /** Drops the finisher's dish over a beaten fighter. */
+  private drawServing(actor: Actor, f: Fighter, dt: number): void {
+    if (!f.servedBy || f.state !== "ko") return this.clearServing(actor);
+    if (!actor.serving) {
+      actor.serving = makeServing(f.servedBy);
+      actor.servingAge = 0;
+      actor.rig.root.add(actor.serving.group);
+    }
+    const before = actor.servingAge;
+    actor.servingAge += dt;
+    const { group } = actor.serving;
+    const t = Math.min(1, Math.max(0, (actor.servingAge - 0.12) / 0.22));
+    group.visible = t > 0;
+    group.position.y = (1 - t * t) * 3.2;
+    const settle = Math.max(0, 1 - (actor.servingAge - 0.34) * 4);
+    group.scale.y = t < 1 ? 1 : 1 - Math.sin(settle * Math.PI) * 0.16;
+    if (before < 0.34 && actor.servingAge >= 0.34) {
+      this.quake = 0.9;
+      this.effects.crumble({ x: f.x, y: 0.2, z: f.z }, crumbColors[f.servedBy], 34, 4);
+    }
+  }
+
+  private render(match: Match | null, time: number, dt: number): void {
+    this.stage.update(time);
+    this.quake = Math.max(0, this.quake - dt * 2.4);
+    const q = this.calm ? 0 : this.quake * this.quake * 0.22;
+    this.camera.position.set(
+      this.eye.x + (Math.random() - 0.5) * q,
+      this.eye.y + (Math.random() - 0.5) * q,
+      this.eye.z + (Math.random() - 0.5) * q,
+    );
+    this.camera.lookAt(this.target);
+    this.effects.update(match, dt, this.camera);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  react(match: Match, e: GameEvent): void {
+    // A hidden tab never draws, so effects would only pile up until it is opened again.
+    if (document.hidden) return;
+    switch (e.type) {
+      case "hit": {
+        const colors = crumbColors[match.fighters[e.side].spec.id];
+        this.effects.crumble(e, colors, e.heavy ? 22 : 9, e.heavy ? 4.2 : 2.6);
+        this.effects.flash(e, "#ffffff", e.heavy ? 0.85 : 0.5);
+        this.effects.flash(e, e.heavy ? "#ffb238" : "#ffe58a", e.heavy ? 0.62 : 0.34, 0.2);
+        this.quake = Math.max(this.quake, e.heavy ? 0.85 : 0.4);
+        break;
+      }
+      case "block":
+        this.effects.flash(e, "#8fe3ff", 0.42);
+        break;
+      case "slam":
+        this.quake = 1.2;
+        this.effects.crumble({ x: e.x, y: 0.1, z: e.z }, ["#ffd9e4", "#ff8fb0", "#ffffff"], 30, 4);
+        break;
+      case "land":
+        this.quake = Math.max(this.quake, 0.5);
+        this.effects.crumble({ x: e.x, y: 0.1, z: e.z }, ["#ffd9e4", "#ffffff"], 10, 2);
+        break;
+      case "finisher": {
+        this.spotlight = { side: e.side, left: 0.42 };
+        const f = match.fighters[e.side];
+        this.effects.flash({ x: f.x, y: 1.1, z: f.z }, f.spec.color, 1.5, 0.35);
+        break;
+      }
+      case "guardbreak": {
+        const f = match.fighters[e.side];
+        this.effects.flash({ x: f.x, y: 1.2, z: f.z }, "#8fe3ff", 1.3, 0.3);
+        this.quake = 0.9;
+        break;
+      }
+      case "freeze": {
+        const f = match.fighters[e.side];
+        this.effects.crumble({ x: f.x, y: 1.2, z: f.z }, ["#d8f6ff", "#ffffff", "#a9e6ff"], 24, 3);
+        break;
+      }
+      case "ko":
+        this.quake = 1.3;
+        break;
+    }
+  }
+}
