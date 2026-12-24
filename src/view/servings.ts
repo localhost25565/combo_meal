@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Skin } from "../data/skins.ts";
 import type { FighterId } from "../game/types.ts";
-import { bacon, crinkleFry, pineapple } from "./looks.ts";
+import { bacon, fry, pineapple } from "./looks.ts";
 import { ball, box, mesh, pill, repaint, ribbon, secondOnly, softLathe, toon, tube } from "./toon.ts";
 
 export type Serving = { group: THREE.Group; /** Whether the loser is laid out flat or left standing in it. */ flat: boolean };
@@ -37,14 +37,16 @@ const servings: Record<FighterId, (g: THREE.Group) => "flat" | "standing"> = {
   },
   // Packed upright with the fries.
   crinkle(g) {
-    g.add(mesh(new THREE.CylinderGeometry(0.86, 0.6, 0.95, 4, 1, true).rotateY(Math.PI / 4), toon("#ffffff"), [0, 0.48, 0]));
-    for (const [x, color] of [[-0.3, "#24408e"], [0.3, "#e0394a"]] as const) g.add(mesh(box(0.22, 0.86, 0.03), toon(color), [x, 0.48, 0.535], { inked: false }));
+    g.add(mesh(new THREE.CylinderGeometry(0.86, 0.6, 0.95, 4, 1, true).rotateY(Math.PI / 4), toon("#e0394a"), [0, 0.48, 0]));
+    // A white band round the rim, matching the fighter's carton.
+    g.add(mesh(new THREE.CylinderGeometry(0.862, 0.835, 0.1, 4, 1, true).rotateY(Math.PI / 4), toon("#ffffff"), [0, 0.88, 0], { inked: false, shadow: false }));
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
-      const fry = mesh(crinkleFry(1.1), toon(i % 3 ? "#ffd15c" : "#f7b733"), [Math.cos(a) * 0.46, 0.95 + (i % 3) * 0.1, Math.sin(a) * 0.46]);
-      fry.scale.set(1.6, 1, 1.6);
-      fry.rotation.set(Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25);
-      g.add(fry);
+      const stick = fry(1.1, i % 3 ? "#ffd15c" : "#f7b733");
+      stick.position.set(Math.cos(a) * 0.46, 0.95 + (i % 3) * 0.1, Math.sin(a) * 0.46);
+      stick.scale.set(1.6, 1, 1.6);
+      stick.rotation.set(Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25);
+      g.add(stick);
     }
     return "standing";
   },

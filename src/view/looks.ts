@@ -4,7 +4,7 @@ import type { Skin } from "../data/skins.ts";
 import type { FighterId, Side } from "../game/types.ts";
 import { wearGloves } from "./gloves.ts";
 import { type Rig, addFace, makeRig } from "./rig.ts";
-import { ball, box, lathe, mesh, pill, ribbon, repaint, secondOnly, softLathe, toon, tube } from "./toon.ts";
+import { ball, box, lathe, mesh, pill, ribbon, repaint, secondOnly, softLathe, toon, tube, usualOnly } from "./toon.ts";
 
 /** Builds a fighter from simple shapes. All of them are food mascots. */
 export function makeLook(id: FighterId, skin: Skin | null = null, side: Side = 0): Rig {
@@ -61,46 +61,56 @@ const looks: Record<FighterId, () => Rig> = {
     return rig;
   },
 
-  // A very French boxer: beret, moustache, neckerchief and a striped shirt made from a fry carton.
+  // A carton packed with fries, with its face on the front and sauce on top.
   crinkle() {
     const rig = makeRig({
-      hip: 0.82, legRadius: 0.085, armLength: 0.78, armRadius: 0.075, shoulder: [0.32, 0.5], headY: 0.82,
-      limb: "#f2c879", leg: "#24408e", handSize: 0.17, shoe: "#1e1138",
+      hip: 0.7, legRadius: 0.085, armLength: 0.8, armRadius: 0.08, shoulder: [0.45, 0.33], headY: 0.83,
+      // Packed fries barely move, or they would poke through the carton.
+      neck: 0.25,
+      limb: "#ffd15c", leg: "#ffd15c", handSize: 0.17, shoe: "#ffffff",
     });
     const { torso, head } = rig;
-    const carton = (y: number) => 0.255 + ((y - 0.24) / 0.6) * 0.11;
-    torso.add(mesh(tube(0.31, 0.2, 0.6, 4).rotateY(Math.PI / 4), toon("#ffffff"), [0, 0.24, 0]));
-    for (const y of [0.04, 0.16, 0.28, 0.4]) {
-      const stripe = tube(carton(y + 0.025) + 0.008, carton(y - 0.025) + 0.008, 0.05, 4).rotateY(Math.PI / 4);
-      torso.add(mesh(stripe, toon("#24408e"), [0, y, 0], { inked: false, shadow: false }));
+    const carton = new THREE.Group();
+    carton.scale.setScalar(1.15);
+    head.scale.setScalar(1.15);
+    torso.add(carton);
+    // The front dips in the middle and the back stands up behind the fries.
+    const panel = (middle: number, deep: number) => {
+      const shape = new THREE.Shape();
+      shape.moveTo(-0.23, -0.16);
+      shape.lineTo(0.23, -0.16);
+      shape.lineTo(0.36, 0.6);
+      shape.quadraticCurveTo(0, middle, -0.36, 0.6);
+      shape.closePath();
+      return new THREE.ExtrudeGeometry(shape, { depth: deep, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 3, curveSegments: 20 });
+    };
+    carton.add(mesh(panel(0.34, 0.34), toon("#e0394a"), [0, 0, -0.16]));
+    carton.add(mesh(panel(0.98, 0.03), toon("#b3202f"), [0, 0, -0.2]));
+    const lip: [number, number, number][] = Array.from({ length: 9 }, (_, i) => {
+      const t = i / 8;
+      return [0.35 * (2 * t - 1), 0.6 - 0.52 * t * (1 - t) - 0.045, 0.205];
+    });
+    carton.add(mesh(ribbon(lip, 0.02), toon("#ffffff"), [0, 0, 0], { inked: false, shadow: false }));
+    carton.add(mesh(box(0.47, 0.07, 0.02, 0.008), toon("#ffffff"), [0, -0.09, 0.2], { inked: false, shadow: false }));
+    // Three rows of fries fan out of the top, tallest at the back.
+    for (const [row, count] of [[0, 7], [1, 6], [2, 5]] as const) for (let i = 0; i < count; i++) {
+      const x = (i / (count - 1)) * 2 - 1;
+      const stick = fry(0.62 + ((i * 5 + row * 3) % 4) * 0.06, (i + row) % 3 ? "#ffd15c" : "#f7b733");
+      stick.position.set(x * 0.235, 0.1 - row * 0.09 - Math.abs(x) * 0.03, -0.1 + row * 0.1);
+      // Turned on the spot first, then leaned outward.
+      stick.rotation.set((row - 1) * 0.08, i * 0.4, -x * 0.26, "XZY");
+      head.add(stick);
     }
-    const scarf = mesh(new THREE.TorusGeometry(0.17, 0.055, 8, 28), toon("#e0394a"), [0, 0.57, 0.02]);
-    scarf.rotation.x = Math.PI / 2;
-    torso.add(scarf);
-    for (const s of [-1, 1]) {
-      const tail = mesh(box(0.07, 0.17, 0.03, 0.012), toon("#e0394a"), [s * 0.045, 0.47, 0.25]);
-      tail.rotation.z = s * 0.35;
-      torso.add(tail);
+    const sauce = new THREE.Group();
+    for (const [x, y, r] of [[0, 0, 0.13], [-0.11, -0.03, 0.09], [0.12, -0.02, 0.095]] as const) {
+      const blob = mesh(ball(r), toon("#d3202f"), [x, y, 0]);
+      blob.scale.y = 0.65;
+      sauce.add(blob);
     }
-    head.add(mesh(ball(0.23), toon("#f2c879")));
-    for (let i = 0; i < 17; i++) {
-      const a = (i / 17) * Math.PI * 2;
-      // Shorter at the front, so the face stays clear under the beret.
-      const front = Math.sin(a) > 0.3;
-      const fry = mesh(crinkleFry(front ? 0.2 : 0.36 + (i % 3) * 0.07), toon(i % 3 ? "#ffd15c" : "#f7b733"), [Math.cos(a) * 0.19, front ? 0.18 : 0.2, Math.sin(a) * 0.17 - 0.03]);
-      fry.rotation.set(Math.sin(a) * 0.6, a, -Math.cos(a) * 0.6);
-      head.add(fry);
-    }
-    const beret = new THREE.Group();
-    beret.add(mesh(softLathe([[0, -0.03], [0.2, -0.03], [0.33, 0.04], [0.3, 0.12], [0.14, 0.17], [0, 0.18]]), toon("#e0394a")));
-    beret.add(mesh(tube(0.018, 0.022, 0.09, 8), toon("#e0394a"), [0, 0.21, 0]));
-    beret.position.set(0.05, 0.27, 0);
-    beret.rotation.set(-0.12, 0, -0.26);
-    head.add(beret);
-    addFace(head, [0, 0.01, 0.2], { gap: 0.085, size: 0.055 });
-    for (const s of [-1, 1]) {
-      head.add(mesh(ribbon([[0, -0.065, 0.235], [s * 0.06, -0.085, 0.235], [s * 0.125, -0.07, 0.215], [s * 0.155, -0.02, 0.2]], 0.017), toon("#1e1138"), [0, 0, 0], { inked: false, shadow: false }));
-    }
+    for (const [x, long] of [[-0.12, 0.08], [0, 0.15], [0.12, 0.1]] as const) sauce.add(mesh(pill(0.034, long), toon("#d3202f"), [x, -0.05 - long / 2, 0.09]));
+    sauce.position.set(0, 0.34, 0.1);
+    head.add(sauce);
+    addFace(carton, [0, 0.25, 0.2], { gap: 0.115, size: 0.07 });
     return rig;
   },
 
@@ -587,13 +597,22 @@ export function pineapple(size: number): THREE.Mesh {
   return mesh(g, toon("#ffc21f"), [0, 0, 0], { inked: false, shadow: false });
 }
 
-export function crinkleFry(length: number): THREE.BufferGeometry {
-  const g = new THREE.BoxGeometry(0.075, length, 0.075, 1, 14, 1);
+/** One fry in both cuts: straight for the usual flavor, crinkled for the second. */
+export function fry(length: number, color: string): THREE.Group {
+  const both = new THREE.Group();
+  both.add(usualOnly(mesh(box(0.08, length, 0.08, 0.012), toon(color))));
+  const g = new THREE.BoxGeometry(0.085, length, 0.085, 1, Math.round(length / 0.02), 1);
   const p = g.attributes.position!;
   for (let i = 0; i < p.count; i++) {
-    const wave = Math.cos((p.getY(i) / 0.075) * Math.PI) * 0.009;
-    p.setX(i, p.getX(i) + Math.sign(p.getX(i)) * wave);
+    const wave = Math.cos(p.getY(i) * 65) * 0.016;
+    p.setX(i, p.getX(i) + wave);
+    p.setZ(i, p.getZ(i) + wave);
   }
-  g.computeVertexNormals();
-  return g;
+  // Corners share their points, which keeps the outline in one piece.
+  g.deleteAttribute("uv");
+  g.deleteAttribute("normal");
+  const smooth = mergeVertices(g);
+  smooth.computeVertexNormals();
+  both.add(secondOnly(mesh(smooth, toon(color))));
+  return both;
 }

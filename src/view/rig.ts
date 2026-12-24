@@ -12,6 +12,8 @@ export type Build = {
   shoulder: [number, number];
   /** Head centre above the hips. */
   headY: number;
+  /** How freely the head moves, from 0 to 1. Left out, it is 1. */
+  neck?: number;
   limb: string;
   leg: string;
   handSize: number;
@@ -105,7 +107,8 @@ export function applyPose(rig: Rig, pose: Pose): void {
   body.position.z = 0;
   body.rotation.set(pose.tip, 0, pose.roll);
   torso.rotation.set(pose.lean, pose.twist, 0);
-  head.rotation.set(pose.nod, -pose.twist * 0.7, 0);
+  const neck = build.neck ?? 1;
+  head.rotation.set(pose.nod * neck, -pose.twist * 0.7 * neck, 0);
   setLimb(arms[0], pose.armL, 1, -1);
   setLimb(arms[1], pose.armR, -1, -1);
   setLimb(legs[0], pose.legL, 1, 1);

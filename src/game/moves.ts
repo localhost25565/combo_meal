@@ -77,7 +77,7 @@ export const kits: Record<FighterId, Kit> = {
     air: dive("belly", 11),
   },
   crinkle: {
-    comboName: "Crinkle cut",
+    comboName: "Double fried",
     combo: [light("jab", 4, { startup: 5, recovery: 11 }), light("jab", 4, { startup: 5, recovery: 11 }), light("cross", 5), ender("hook", 9)],
     kick: boot("kick", 10, { startup: 11 }),
     launcher: lift("uppercut", 8),

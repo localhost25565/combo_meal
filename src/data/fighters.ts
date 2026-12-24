@@ -15,9 +15,9 @@ export const fighters: FighterSpec[] = [
   },
   {
     id: "crinkle",
-    name: "French Fries",
+    name: "Fries",
     finisherName: "Extra large",
-    blurb: "Quick boxer who fights from far away.",
+    blurb: "Salty, quick and fights from far away.",
     color: "#12a594",
     power: 0.86,
     speed: 1.12,

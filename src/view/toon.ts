@@ -43,11 +43,18 @@ export function secondOnly<T extends THREE.Object3D>(part: T): T {
   return part;
 }
 
-/** Swaps an object's colors for others, and shows its second flavor parts. Materials are shared, so it is given new ones. */
+/** Marks a part that the second flavor goes without. */
+export function usualOnly<T extends THREE.Object3D>(part: T): T {
+  part.userData.usualOnly = true;
+  return part;
+}
+
+/** Swaps an object's colors for others, and its usual parts for its second flavor ones. Materials are shared, so it is given new ones. */
 export function repaint<T extends THREE.Object3D>(object: T, paint: Record<string, string> | undefined): T {
   if (!paint) return object;
   object.traverse((node) => {
     if (node.userData.secondOnly) node.visible = true;
+    if (node.userData.usualOnly) node.visible = false;
     if (!(node instanceof THREE.Mesh)) return;
     const recipe = recipes.get(node.material);
     const color = recipe && paint[recipe.color];

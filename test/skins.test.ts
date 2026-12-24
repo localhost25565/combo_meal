@@ -41,6 +41,18 @@ describe("second flavors", () => {
     expect([dishName(m, 0), dishName(m, 1)]).toEqual(["Cheese Burger", "Bacon Burger"]);
   });
 
+  test("two fries are straight cut and crinkle cut", () => {
+    const m = match("crinkle", "crinkle");
+    expect([dishName(m, 0), dishName(m, 1)]).toEqual(["Straight Cut Fries", "Crinkle Cut Fries"]);
+    const cuts = (root: THREE.Object3D) => {
+      const seen = new Set<string>();
+      root.traverseVisible((node) => { for (const cut of ["usualOnly", "secondOnly"]) if (node.userData[cut]) seen.add(cut); });
+      return [...seen];
+    };
+    expect(cuts(makeLook("crinkle").root)).toEqual(["usualOnly"]);
+    expect(cuts(makeLook("crinkle", skins.crinkle, 1).root)).toEqual(["secondOnly"]);
+  });
+
   test("different fighters keep their usual look and name", () => {
     const m = match("cone", "stack");
     expect([skinFor(m, 0), skinFor(m, 1)]).toEqual([null, null]);

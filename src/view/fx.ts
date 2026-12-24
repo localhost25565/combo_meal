@@ -1,8 +1,7 @@
 import * as THREE from "three";
 import { skinFor } from "../data/skins.ts";
 import type { Match, ShotKind } from "../game/types.ts";
-import { crinkleFry } from "./looks.ts";
-import { pineapple } from "./looks.ts";
+import { fry, pineapple } from "./looks.ts";
 import { ball, discard, mesh, repaint, ribbon, secondOnly, toon, tube } from "./toon.ts";
 
 type Crumb = { x: number; y: number; z: number; vx: number; vy: number; vz: number; spin: number; size: number; life: number };
@@ -152,9 +151,9 @@ export class Effects {
   }
 }
 
-function fry(): THREE.Object3D {
+function thrownFry(): THREE.Object3D {
   const group = new THREE.Group();
-  const shape = mesh(crinkleFry(0.55), toon("#ffd15c"));
+  const shape = fry(0.55, "#ffd15c");
   shape.rotation.x = Math.PI / 2;
   group.add(shape);
   return group;
@@ -212,7 +211,7 @@ function isawRope(): THREE.Object3D {
   return group;
 }
 
-const shotLooks: Record<ShotKind, () => THREE.Object3D> = { fry, ice: iceBall, egg, pizza, pearl };
+const shotLooks: Record<ShotKind, () => THREE.Object3D> = { fry: thrownFry, ice: iceBall, egg, pizza, pearl };
 
 function iceBall(): THREE.Object3D {
   const group = new THREE.Group();
