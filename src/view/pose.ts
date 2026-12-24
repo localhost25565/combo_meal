@@ -202,6 +202,7 @@ function attackPose(f: Fighter): { pose: Pose; speed: number } {
     if (f.t < startup * 0.6) return { pose: down(wind), speed: 30 };
     return { pose: f.t <= startup + m.active + 6 ? down(hit) : poses.duck, speed: 40 };
   }
+  if (f.move === "air" && f.stun > 0) return { pose: poses.duck, speed: 30 };
   if (f.move === "air") return f.t < startup * 0.6 ? { pose: wind, speed: 36 } : { pose: hit, speed: 48 };
   if (f.t < startup * 0.6) return { pose: wind, speed: 30 };
   if (f.t <= startup + m.active + 6) return { pose: hit, speed: 48 };

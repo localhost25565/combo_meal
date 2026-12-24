@@ -1,4 +1,4 @@
-import type { Input, Match, Side } from "./types.ts";
+import type { Fighter, Input, Match, Side } from "./types.ts";
 import { kits } from "./moves.ts";
 import { MAX_METER, canAct, noInput } from "./sim.ts";
 
@@ -8,10 +8,114 @@ export type Brain = {
   plan: Input[];
   hold: Input;
   think: number;
+  /** Set for bots that learn what the opponent keeps doing and answer it. */
+  reads: Reads | null;
 };
 
-export function createBrain(skill = 0.45): Brain {
-  return { skill, plan: [], hold: noInput, think: 0 };
+type Reads = {
+  /** The kinds of attack the opponent used lately, newest last. */
+  habits: string[];
+  /** The kind of attack being watched, and its age when last seen. */
+  kind: string;
+  age: number;
+  /** Frames until the bot reacts to that attack. Below 0 it did not notice. */
+  react: number;
+  /** Whether to come out of the current stun with the right answer. Null until decided. */
+  ready: boolean | null;
+};
+
+const MEMORY = 6;
+
+export function createBrain(skill = 0.45, reads = false): Brain {
+  return { skill, plan: [], hold: noInput, think: 0, reads: reads ? { habits: [], kind: "", age: 0, react: -1, ready: null } : null };
+}
+
+/** Groups attacks the way a person would: "keeps punching", "keeps jumping in". */
+function kindOf(f: Fighter): string {
+  if (f.state === "jump" || f.move === "air") return "jump";
+  if (f.state !== "attack" || !f.move) return "";
+  return f.move.startsWith("p") ? "punch" : f.move;
+}
+
+/** The attack they lean on, and how much: 0 when they mix it up, 1 when they only ever do one thing. */
+function favourite(habits: string[]): { kind: string; lean: number } {
+  let kind = "";
+  let most = 0;
+  for (const h of habits) {
+    const count = habits.filter((other) => other === h).length;
+    if (count > most) [kind, most] = [h, count];
+  }
+  return { kind, lean: habits.length < 4 ? 0 : Math.max(0, (most / habits.length - 0.4) / 0.6) };
+}
+
+/** Hits back with something that beats this kind of attack. */
+function answer(brain: Brain, me: Fighter, kind: string): Input {
+  const duck = { ...noInput, y: -1 };
+  // Punches fly over a trip, and a launcher reaches people who are ducking. With a full bar kick is the finisher.
+  if (kind === "punch" && me.meter < MAX_METER) {
+    brain.plan = [...hold({ ...duck, kick: true }, 2), ...hold(duck, 6)];
+    return duck;
+  }
+  if (kind === "low" || kind === "punch") {
+    press(brain, ["punch", "punch", "punch"]);
+    brain.plan = [...hold({ ...duck, punch: true }, 2), ...hold(noInput, 14), ...brain.plan];
+    return duck;
+  }
+  return press(brain, ["punch", "punch", "kick", "punch"]);
+}
+
+/** Reacts to what the opponent is doing, at human speed. Returns null to carry on as normal. */
+function read(brain: Brain, reads: Reads, me: Fighter, foe: Fighter, distance: number, random: () => number): Input | null {
+  const block = { ...noInput, block: true };
+  const kind = kindOf(foe);
+  const fresh = kind !== "" && (kind !== reads.kind || foe.t < reads.age) && !(kind === "jump" && reads.kind === "jump" && foe.state === "attack");
+  reads.kind = kind;
+  reads.age = foe.t;
+  if (kind === "") reads.react = -1;
+  if (fresh) {
+    reads.habits.push(kind);
+    if (reads.habits.length > MEMORY) reads.habits.shift();
+  }
+  const habit = favourite(reads.habits);
+  const sharp = Math.min(0.95, brain.skill * 0.5 + habit.lean * (0.3 + brain.skill * 0.5));
+  if (fresh) reads.react = random() < sharp ? Math.round(20 - brain.skill * 10 + random() * 4) : -1;
+
+  if (!canAct(me)) {
+    if (me.state === "attack" || me.state === "jump") return null;
+    // Knocked about: forget the plan, and decide once whether to come out of it swinging.
+    reads.ready ??= random() < sharp;
+    brain.plan = [];
+    brain.think = 0;
+    brain.hold = reads.ready ? block : noInput;
+    return brain.hold;
+  }
+
+  if (reads.ready !== null) {
+    const ready = reads.ready;
+    reads.ready = null;
+    if (ready && distance < 2.3) return answer(brain, me, kind || habit.kind);
+  }
+  if (brain.plan.length > 0) return null;
+
+  if (reads.react > 0) reads.react--;
+  if (reads.react === 0 && distance < 2.6) {
+    reads.react = -1;
+    if (kind === "punch") return answer(brain, me, kind);
+    brain.hold = block;
+    brain.think = 16;
+    return block;
+  }
+
+  // They keep doing the same thing, so be ready for it before it starts.
+  if (brain.think <= 1 && distance < 2.4 && random() < habit.lean * sharp) {
+    if (habit.kind === "punch") return answer(brain, me, habit.kind);
+    if (me.guard > 45) {
+      brain.hold = block;
+      brain.think = 20;
+      return block;
+    }
+  }
+  return null;
 }
 
 /** Picks the CPU's input for this frame. `random` returns 0 to 1. */
@@ -23,11 +127,13 @@ export function think(m: Match, side: Side, brain: Brain, random: () => number):
   const me = m.fighters[side];
   const foe = m.fighters[side === 0 ? 1 : 0];
   const forward = side === 0 ? 1 : -1;
+  const distance = Math.hypot(foe.x - me.x, foe.z - me.z);
+  const reaction = brain.reads && read(brain, brain.reads, me, foe, distance, random);
+  if (reaction) return reaction;
   const queued = brain.plan.shift();
   if (queued) return queued;
   if (--brain.think > 0) return brain.hold;
 
-  const distance = Math.hypot(foe.x - me.x, foe.z - me.z);
   const reach = 1.35 * me.spec.reach;
   brain.think = Math.round(16 - brain.skill * 9 + random() * 10);
   brain.hold = noInput;

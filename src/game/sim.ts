@@ -299,9 +299,14 @@ function updateAttack(m: Match, f: Fighter): void {
     updateFinisher(m, f);
   } else if (f.move === "air") {
     const move = moveFor(f.spec, "air");
+    // Once landed, stun holds the frame the recovery ends on.
+    if (f.stun > 0) {
+      if (f.t >= f.stun) setState(f, "idle");
+      return;
+    }
     if (f.t === move.startup) m.events.push({ type: "whiff", side: f.side, heavy: move.heavy });
     if (f.t >= move.startup && f.t < move.startup + move.active) tryHit(m, f, move);
-    if (f.state === "attack" && fly(f)) setState(f, "idle");
+    if (f.state === "attack" && fly(f)) f.stun = f.t + scaled(move.recovery, f.spec);
     return;
   } else {
     const move = moveFor(f.spec, f.move);

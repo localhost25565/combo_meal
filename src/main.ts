@@ -13,7 +13,7 @@ import { View } from "./view/view.ts";
 
 const IDLE_SECONDS_BEFORE_DEMO = 45;
 /** 0 is a pushover, 1 is hard. Low, so first-timers can win. */
-const BOT_SKILL = 0.2;
+const BOT_SKILL = 0.35;
 /** How far to carry on by ourselves when the server's updates are late. */
 const MAX_GUESSED_STEPS = 6;
 
@@ -187,7 +187,7 @@ function startLocal(next: "bot" | "demo"): void {
   const mine = next === "demo" ? random() : cursor;
   const theirs = (mine + 1 + Math.floor(Math.random() * (fighters.length - 1))) % fighters.length;
   const fresh = createMatch(fighters[mine]!, fighters[theirs]!);
-  brains = [createBrain(), next === "bot" ? createBrain(BOT_SKILL) : createBrain()];
+  brains = [createBrain(), next === "bot" ? createBrain(BOT_SKILL, true) : createBrain()];
   begin(next, fresh, next === "demo" ? ["Bot", "Bot"] : [cleanName(playerName), "Bot"], 0);
   fresh.events.forEach(react);
   fresh.events = [];

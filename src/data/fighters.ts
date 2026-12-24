@@ -96,7 +96,7 @@ export const fighters: FighterSpec[] = [
     finisherName: "Soft serve swirl",
     blurb: "Sweet on top, and spins until you drop.",
     color: "#35b8cf",
-    power: 1,
+    power: 1.07,
     speed: 1.02,
     reach: 1.02,
     finisher: { kind: "swirl", damage: 6, hits: 5, radius: 1.6 },

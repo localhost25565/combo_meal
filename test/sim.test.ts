@@ -101,6 +101,19 @@ describe("fighting", () => {
     expect(up.fighters[1].state).toBe("launched");
   });
 
+  test.each(fighters.map((f) => f.id))("%s: landing from a jump attack leaves them open for a moment", (id) => {
+    const m = ready(id, "frank", 4);
+    run(m, 21, (f) => ({ ...noInput, y: f < 3 ? 1 : 0, punch: f === 20 }));
+    let landed = 0;
+    for (let f = 0; f < 60; f++) {
+      run(m, 1, () => ({ ...noInput, block: true }));
+      if (m.fighters[0].state === "attack" && m.fighters[0].y === 0) landed++;
+    }
+    expect(landed).toBeGreaterThanOrEqual(8);
+    expect(landed).toBeLessThanOrEqual(12);
+    expect(m.fighters[0].state).toBe("guard");
+  });
+
   test("blocking forever breaks the guard", () => {
     const m = ready("stack", "frank", 1);
     const seen = run(m, 420, (f) => ({ ...noInput, x: 1, punch: f % 14 === 0 }), () => ({ ...noInput, block: true }));
@@ -287,3 +300,24 @@ test("no fighter dominates in CPU matches", () => {
     expect(rate).toBeLessThan(0.58);
   }
 }, 60000);
+
+test("the practice bot learns to beat someone who only sweeps or only jumps in", () => {
+  const spam: Record<string, (f: number, m: Match) => Input> = {
+    sweep: (f, m) => (m.fighters[1].x - m.fighters[0].x > 1.6 ? { ...noInput, x: 1 } : { ...noInput, y: -1, kick: f % 8 < 2 }),
+    jump: (f, m) => (m.fighters[0].y > 0 ? { ...noInput, x: 1, punch: m.fighters[0].vy < -0.03 && f % 4 < 2 } : { ...noInput, x: 1, y: f % 2 }),
+  };
+  for (const [name, press] of Object.entries(spam)) {
+    const random = seeded(7);
+    let lost = 0;
+    let games = 0;
+    for (const a of fighters) for (let i = 0; i < 5; i++) {
+      const m = createMatch(a, fighters[(games * 5 + 3) % fighters.length]!);
+      const brain = createBrain(0.35, true);
+      for (let f = 0; m.phase !== "matchEnd"; f++) step(m, [press(f, m), think(m, 1, brain, random)]);
+      games++;
+      if (m.winner === 0) lost++;
+    }
+    console.log(`Practice bot loses to ${name} spam ${lost} of ${games}`);
+    expect(lost / games).toBeLessThan(0.3);
+  }
+}, 30000);

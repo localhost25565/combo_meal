@@ -44,7 +44,7 @@ You are always on the left of your own screen, so D is always toward your oppone
 - **Mix & Match** pairs you with the next person who presses it.
 - **Get a code** gives you four letters and a link to send to a friend. The link asks them for a name and
   fighter before they join.
-- **Practice** starts a fight against a bot straight away.
+- **Practice** starts a fight against a bot straight away. It learns what you repeat, so mix up your attacks.
 
 After 45 idle seconds on the menu, two bots play a demo.
 
@@ -63,7 +63,7 @@ Matches live in memory on one server, so a restart or new deploy ends them.
 | How fighters look | `src/view/looks.ts` |
 | What losers are served in | `src/view/servings.ts` |
 | Round length, rounds to win | top of `src/game/sim.ts` |
-| Bot difficulty | `BOT_SKILL` in `src/main.ts` |
+| Practice bot difficulty | `BOT_SKILL` in `src/main.ts` |
 
 ## Deploy to Render
 

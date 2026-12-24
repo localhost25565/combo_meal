@@ -36,7 +36,7 @@ export type Kit = {
   launcher: Move;
   /** Kick while ducking. Trips anyone who is not jumping. */
   low: Move;
-  /** Either button while jumping. */
+  /** Either button while jumping. Recovery starts on landing, so a blocked one can be punished. */
   air: Move;
 };
 
