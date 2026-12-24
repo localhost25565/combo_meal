@@ -55,7 +55,7 @@ export const fighters: FighterSpec[] = [
     power: 0.89,
     speed: 1.14,
     reach: 1.06,
-    finisher: { kind: "flurry", damage: 3.8, hits: 8 },
+    finisher: { kind: "flurry", damage: 5.2, hits: 8 },
   },
   {
     id: "pao",
