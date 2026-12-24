@@ -40,7 +40,7 @@ You are always on the left of your own screen, so D is always toward your oppone
 - Throw people who keep blocking. Jumping beats a throw, and so does throwing back at the same moment.
 - A parry costs nothing and leaves them open. Hammering block never parries.
 - Blocking too long breaks your guard.
-- Esc leaves a match.
+- Esc leaves a match. On the menu it leaves the name or code box, so W and S move between buttons again.
 
 ## Ways to play
 
