@@ -94,12 +94,12 @@ export class Effects {
     });
 
     this.sync(this.shots, match?.projectiles ?? [], (p) => {
-      const object = p.kind === "ice" ? iceBall() : p.kind === "potato" ? potato() : fry();
+      const object = p.kind === "ice" ? iceBall() : p.kind === "egg" ? egg() : fry();
       object.rotation.y = Math.atan2(p.vx, p.vz);
       return object;
     }, (object, p) => {
       object.position.set(p.x, p.y, p.z);
-      object.children[0]!.rotation[p.kind === "ice" ? "y" : p.kind === "potato" ? "x" : "z"] += dt * 14;
+      object.children[0]!.rotation[p.kind === "ice" ? "y" : p.kind === "egg" ? "x" : "z"] += dt * 14;
     });
     this.sync(this.waves, match?.waves ?? [], () => {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.11, 8, 48), toon("#ffc93c", { opacity: 0.9 }));
@@ -137,11 +137,16 @@ function fry(): THREE.Object3D {
   return group;
 }
 
-function potato(): THREE.Object3D {
+function egg(): THREE.Object3D {
   const group = new THREE.Group();
-  const shape = mesh(ball(0.26), toon("#b98146"));
-  shape.scale.set(0.85, 0.85, 1.2);
-  shape.add(mesh(ball(0.14), toon("#ffffff"), [0, 0.2, 0]));
+  const shape = mesh(ball(0.25), toon("#f58220"));
+  shape.scale.set(0.9, 0.9, 1.15);
+  for (let i = 0; i < 8; i++) {
+    const a = i * 2.4;
+    const y = -0.18 + i * 0.05;
+    const r = Math.sqrt(0.0625 - y * y);
+    shape.add(mesh(ball(0.06), toon(i % 2 ? "#f58220" : "#ffab45"), [Math.cos(a) * r, y, Math.sin(a) * r], { inked: false, shadow: false }));
+  }
   group.add(shape);
   return group;
 }

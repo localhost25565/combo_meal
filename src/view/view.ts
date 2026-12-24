@@ -12,13 +12,14 @@ type Actor = { id: FighterId; rig: Rig; pose: Pose; ice: THREE.Object3D; stars: 
 
 const crumbColors: Record<FighterId, string[]> = {
   stack: ["#e0a04c", "#7ccf4a", "#ffc93c", "#6d3a24"],
-  crinkle: ["#ffd15c", "#f7b733", "#ffffff"],
+  crinkle: ["#ffd15c", "#f7b733", "#ffffff", "#e0394a"],
   frank: ["#d0503a", "#ffce2e", "#eebc74"],
   hala: ["#eefaff", "#8d5be0", "#ff7aa2", "#3fb768"],
   lakan: ["#e3ab4f", "#b87a2b", "#7ccf4a"],
   pao: ["#fff4e2", "#f0567c", "#e6cfa9"],
   dina: ["#d98a35", "#f0b45a", "#b86a24"],
-  lou: ["#b98146", "#ffffff", "#6fbf4b", "#ffd85c"],
+  kwek: ["#f58220", "#ffab45", "#ffffff", "#ffd23f"],
+  cone: ["#ff9dbd", "#fff3da", "#d9974a", "#6d3a24"],
 };
 
 const damp = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);

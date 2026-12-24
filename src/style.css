@@ -59,12 +59,11 @@ kbd { font: 700 1rem/1 var(--body); min-width: 29px; padding: 6px 8px; text-alig
 .notice { color: var(--mango); font-weight: 700; line-height: 1.2; }
 .notice:empty { display: none; }
 
-.tiles { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; padding: 8px; border-radius: 14px; background: var(--ink); max-width: 1240px; width: 100%; margin: 0 auto; }
+.tiles { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; padding: 8px; border-radius: 14px; background: var(--ink); max-width: 1240px; width: 100%; margin: 0 auto; }
 .tile { position: relative; display: grid; justify-items: center; padding: 0 4px 8px; border-radius: 8px; background: var(--ube-mid); overflow: hidden; }
 .tile::before { content: ""; position: absolute; inset: 0 0 auto; height: clamp(60px, 12vh, 112px); background: var(--tint); }
 .tile img { position: relative; height: clamp(60px, 12vh, 112px); aspect-ratio: 1; }
 .tile-name { font-weight: 700; font-size: 1.1rem; line-height: 1.1; margin-top: 7px; }
-.tile-food { color: var(--lilac); font-size: 0.95rem; line-height: 1.2; }
 .tile.on { box-shadow: 0 0 0 5px var(--calamansi); z-index: 1; }
 
 .waiting { position: absolute; inset: 0; place-items: end center; padding-bottom: 6vh; }
@@ -141,7 +140,6 @@ kbd { font: 700 1rem/1 var(--body); min-width: 29px; padding: 6px 8px; text-alig
 @keyframes print { from { transform: translateY(-100%); } }
 
 @media (max-height: 700px) {
-  .tile-food { display: none; }
   .controls { gap: 5px; margin-top: 8px; }
   .play { gap: 6px; }
 }

@@ -1,5 +1,5 @@
 import type { Fighter } from "../game/types.ts";
-import { type Anim, moveFor, scaled } from "../game/moves.ts";
+import { SWIRL_BEAT, type Anim, moveFor, scaled } from "../game/moves.ts";
 
 /** [forward swing, outward swing, bend] in radians. */
 export type LimbPose = [number, number, number];
@@ -118,7 +118,12 @@ const servedFlat = new Set<string>(["stack", "frank", "lakan"]);
 
 /** Extra turn, in radians, for attacks that spin. */
 export function spinFor(f: Fighter): number {
-  if (f.state !== "attack" || !f.move || f.move === "finisher") return 0;
+  if (f.state !== "attack" || !f.move) return 0;
+  if (f.move === "finisher") {
+    const s = f.spec.finisher;
+    if (s.kind !== "swirl") return 0;
+    return Math.min(s.hits, Math.max(0, (f.t - 14) / SWIRL_BEAT)) * Math.PI * 2;
+  }
   const m = moveFor(f.spec, f.move);
   if (!m.spin) return 0;
   const t = Math.min(1, f.t / (scaled(m.startup, f.spec) + m.active));
@@ -213,6 +218,8 @@ function finisherPose(f: Fighter): { pose: Pose; speed: number } {
       if (f.t > 14 + f.spec.finisher.count * 14) return { pose: stance, speed: 10 };
       return beat < 7 ? { pose: poses.strikeBoth, speed: 46 } : { pose: poses.strikeBothWind, speed: 30 };
     }
+    case "swirl":
+      return f.t < 14 ? { pose: poses.twirlWind, speed: 24 } : f.t < 14 + f.spec.finisher.hits * SWIRL_BEAT ? { pose: poses.twirl, speed: 40 } : { pose: stance, speed: 10 };
     case "lob":
       return f.t < 18 ? { pose: poses.overheadWind, speed: 22 } : f.t < 32 ? { pose: poses.overhead, speed: 40 } : { pose: stance, speed: 10 };
     case "fries":

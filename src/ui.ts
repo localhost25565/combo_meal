@@ -130,7 +130,7 @@ export class UI {
       // A and D already walk through these, so W and S skip them.
       tile.tabIndex = -1;
       tile.style.setProperty("--tint", f.color);
-      tile.append(this.portrait(f.id, ""), el("span", "tile-name", f.name), el("span", "tile-food", f.food));
+      tile.append(this.portrait(f.id, ""), el("span", "tile-name", f.name));
       this.tiles.push(tile);
       tiles.append(tile);
     });

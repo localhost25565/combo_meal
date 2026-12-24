@@ -30,7 +30,7 @@ const servings: Record<FighterId, (g: THREE.Group) => "flat" | "standing"> = {
   // Packed upright with the fries.
   crinkle(g) {
     g.add(mesh(new THREE.CylinderGeometry(0.86, 0.6, 0.95, 4, 1, true).rotateY(Math.PI / 4), toon("#ffffff"), [0, 0.48, 0]));
-    for (const x of [-0.3, 0, 0.3]) g.add(mesh(box(0.13, 0.86, 0.03), toon("#12a594"), [x, 0.48, 0.535], { inked: false }));
+    for (const [x, color] of [[-0.3, "#24408e"], [0.3, "#e0394a"]] as const) g.add(mesh(box(0.22, 0.86, 0.03), toon(color), [x, 0.48, 0.535], { inked: false }));
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
       const fry = mesh(crinkleFry(1.1), toon(i % 3 ? "#ffd15c" : "#f7b733"), [Math.cos(a) * 0.46, 0.95 + (i % 3) * 0.1, Math.sin(a) * 0.46]);
@@ -99,20 +99,44 @@ const servings: Record<FighterId, (g: THREE.Group) => "flat" | "standing"> = {
     }
     return "standing";
   },
-  // Wrapped in foil and topped with sour cream.
-  lou(g) {
-    const foil = new THREE.CylinderGeometry(0.92, 0.6, 0.8, 11, 2, true).toNonIndexed();
-    foil.computeVertexNormals();
-    g.add(mesh(foil, toon("#cfd8ea"), [0, 0.4, 0]));
-    for (const [x, y, z, r] of [[0, 1.75, 0, 0.36], [0.3, 1.62, 0.05, 0.22], [-0.3, 1.62, 0, 0.22], [0, 1.6, 0.28, 0.2], [0.03, 2.05, 0, 0.2]] as const) {
-      g.add(mesh(ball(r), toon("#ffffff"), [x, y, z]));
-    }
-    for (let i = 0; i < 10; i++) {
+  // Dunked in a cup of spiced vinegar, with a skewer of eggs.
+  kwek(g) {
+    g.add(mesh(new THREE.CylinderGeometry(0.95, 0.72, 0.85, 32, 1, true), toon("#ffffff", { hollow: true }), [0, 0.43, 0]));
+    g.add(mesh(new THREE.CylinderGeometry(0.888, 0.812, 0.24, 32, 1, true), toon("#e0394a"), [0, 0.45, 0], { inked: false }));
+    g.add(mesh(tube(0.9, 0.9, 0.04), toon("#a4551f"), [0, 0.74, 0], { inked: false }));
+    for (let i = 0; i < 7; i++) {
       const a = i * 2.4;
-      const chive = mesh(tube(0.028, 0.028, 0.16, 8), toon("#6fbf4b"), [Math.cos(a) * 0.3, 1.86 + (i % 3) * 0.05, Math.sin(a) * 0.3], { inked: false });
-      chive.rotation.set(a, 0, a * 1.7);
-      g.add(chive);
+      g.add(mesh(ball(0.05), toon(i % 2 ? "#e0394a" : "#f3e3f7"), [Math.cos(a) * 0.72, 0.78, Math.sin(a) * 0.72], { inked: false }));
     }
+    const skewer = new THREE.Group();
+    skewer.add(mesh(tube(0.035, 0.035, 1.9, 8), toon("#e8c98e"), [0, 0.95, 0]));
+    for (const y of [0.75, 1.15, 1.55]) skewer.add(mesh(ball(0.23), toon("#f58220"), [0, y, 0]));
+    skewer.position.set(0.55, 0.3, -0.35);
+    skewer.rotation.z = -0.3;
+    g.add(skewer);
+    return "standing";
+  },
+  // Scooped into a waffle cone with a swirl on top.
+  cone(g) {
+    g.add(mesh(new THREE.CylinderGeometry(0.92, 0.55, 0.95, 32, 1, true), toon("#e0a458", { hollow: true }), [0, 0.48, 0]));
+    for (let i = 0; i < 10; i++) for (const s of [-1, 1]) {
+      const line: [number, number, number][] = Array.from({ length: 5 }, (_, k) => {
+        const a = (i / 10) * Math.PI * 2 + s * k * 0.2;
+        const r = 0.56 + k * 0.0915;
+        return [Math.cos(a) * r, 0.02 + k * 0.23, Math.sin(a) * r];
+      });
+      g.add(mesh(ribbon(line, 0.025), toon("#a8682a"), [0, 0, 0], { inked: false }));
+    }
+    const drip = mesh(new THREE.TorusGeometry(0.8, 0.16, 12, 40), toon("#ff9dbd"), [0, 0.95, 0]);
+    drip.rotation.x = Math.PI / 2;
+    g.add(drip);
+    for (const [y, r, thick] of [[1.78, 0.26, 0.17], [1.98, 0.15, 0.14]] as const) {
+      const layer = mesh(new THREE.TorusGeometry(r, thick, 12, 32), toon("#ff9dbd"), [0, y, 0]);
+      layer.rotation.x = Math.PI / 2;
+      g.add(layer);
+    }
+    g.add(mesh(softLathe([[0, 0], [0.16, 0.01], [0.13, 0.12], [0.04, 0.24], [0, 0.27]]), toon("#ff9dbd"), [0, 2.04, 0]));
+    g.add(mesh(ball(0.1), toon("#d3203f"), [0, 2.36, 0]));
     return "standing";
   },
 };

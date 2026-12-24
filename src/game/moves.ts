@@ -124,13 +124,21 @@ export const kits: Record<FighterId, Kit> = {
     low: trip("strikeBoth", 8),
     air: dive("overhead", 9),
   },
-  lou: {
-    comboName: "Twice baked",
+  kwek: {
+    comboName: "Tusok-tusok",
     combo: [light("hook", 6, { startup: 7 }), light("uppercut", 7, { startup: 8 }), ender("shoulder", 11, { lunge: 0.09, push: 0.16 })],
     kick: boot("roundhouse", 12, { startup: 14 }),
     launcher: lift("headbutt", 9),
     low: trip("headbutt", 9),
     air: dive("shoulder", 10),
+  },
+  cone: {
+    comboName: "Triple scoop",
+    combo: [light("palm", 5), light("hook", 6), ender("uppercut", 11)],
+    kick: boot("roundhouse", 11, { startup: 12 }),
+    launcher: lift("knee", 8),
+    low: trip("twirl", 8, { spin: true }),
+    air: dive("kick", 9),
   },
 };
 
@@ -153,6 +161,9 @@ export function nextMove(spec: FighterSpec, id: MoveId, button: "punch" | "kick"
 }
 
 /** How long a finisher takes from press to being able to act again. */
+/** Frames between hits of the swirl finisher, which is also one full turn. */
+export const SWIRL_BEAT = 8;
+
 export function finisherLength(spec: FighterSpec): number {
   const s = spec.finisher;
   switch (s.kind) {
@@ -164,6 +175,7 @@ export function finisherLength(spec: FighterSpec): number {
     case "ice": return 46;
     case "beats": return 18 + s.count * 14 + 14;
     case "lob": return 48;
+    case "swirl": return 18 + s.hits * SWIRL_BEAT + 18;
   }
 }
 

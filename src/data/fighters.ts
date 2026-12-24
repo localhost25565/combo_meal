@@ -1,12 +1,10 @@
 import type { FighterSpec } from "../game/types.ts";
 
-/** Original characters. Balance numbers live here; their 3D looks are in view/looks.ts. */
+/** Food mascots. Balance numbers live here; their 3D looks are in view/looks.ts. */
 export const fighters: FighterSpec[] = [
   {
     id: "stack",
-    name: "Big Stack",
-    food: "Double burger",
-    origin: "US",
+    name: "Cheese Burger",
     finisherName: "Double drop",
     blurb: "Slow, heavy, hits like a full tray.",
     color: "#e08a2e",
@@ -17,9 +15,7 @@ export const fighters: FighterSpec[] = [
   },
   {
     id: "crinkle",
-    name: "Crinkle Kat",
-    food: "Crinkle-cut fries",
-    origin: "US",
+    name: "French Fries",
     finisherName: "Extra large",
     blurb: "Quick boxer who fights from far away.",
     color: "#12a594",
@@ -30,9 +26,7 @@ export const fighters: FighterSpec[] = [
   },
   {
     id: "frank",
-    name: "Frankie Footlong",
-    food: "Hot dog",
-    origin: "US",
+    name: "Footlong",
     finisherName: "Mustard dash",
     blurb: "Longest arms on the menu.",
     color: "#e2543f",
@@ -43,11 +37,9 @@ export const fighters: FighterSpec[] = [
   },
   {
     id: "hala",
-    name: "Hala Halo",
-    food: "Halo-halo",
-    origin: "PH",
+    name: "Halo-Halo",
     finisherName: "Brain freeze",
-    blurb: "Freezes you, then takes her time.",
+    blurb: "Freezes you, then takes its time.",
     color: "#9b6bf2",
     power: 1.1,
     speed: 1.04,
@@ -56,9 +48,7 @@ export const fighters: FighterSpec[] = [
   },
   {
     id: "lakan",
-    name: "Lakan Lumpia",
-    food: "Lumpia",
-    origin: "PH",
+    name: "Lumpia",
     finisherName: "Twin roll",
     blurb: "Arnis fighter with two crispy sticks.",
     color: "#c9a227",
@@ -69,9 +59,7 @@ export const fighters: FighterSpec[] = [
   },
   {
     id: "pao",
-    name: "Boss Pao",
-    food: "Siopao",
-    origin: "PH",
+    name: "Siopao",
     finisherName: "Steam bun bounce",
     blurb: "Soft on the outside, unfair on the inside.",
     color: "#f0567c",
@@ -82,9 +70,7 @@ export const fighters: FighterSpec[] = [
   },
   {
     id: "dina",
-    name: "Dina Drums",
-    food: "Fried chicken",
-    origin: "US",
+    name: "Fried Chicken",
     finisherName: "Drum solo",
     blurb: "Keeps the beat on whoever is closest.",
     color: "#3f7fe0",
@@ -94,17 +80,26 @@ export const fighters: FighterSpec[] = [
     finisher: { kind: "beats", damage: 9, radius: 2.5, count: 3 },
   },
   {
-    id: "lou",
-    name: "Loaded Lou",
-    food: "Baked potato",
-    origin: "US",
-    finisherName: "Hot potato",
-    blurb: "Straight out of the oven and still steaming.",
+    id: "kwek",
+    name: "Kwek-Kwek",
+    finisherName: "Egg drop",
+    blurb: "Battered eggs on a stick, fresh from the fryer.",
     color: "#7fae4d",
     power: 0.99,
     speed: 0.94,
     reach: 1,
     finisher: { kind: "lob", damage: 25, radius: 1.35 },
+  },
+  {
+    id: "cone",
+    name: "Ice Cream",
+    finisherName: "Soft serve swirl",
+    blurb: "Sweet on top, and spins until you drop.",
+    color: "#35b8cf",
+    power: 1,
+    speed: 1.02,
+    reach: 1.02,
+    finisher: { kind: "swirl", damage: 6, hits: 5, radius: 1.6 },
   },
 ];
 

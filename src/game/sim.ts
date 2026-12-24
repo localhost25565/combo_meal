@@ -1,7 +1,7 @@
 import type {
   Fighter, FighterSpec, GameEvent, Input, Match, MoveButton, MoveId, Side, ShotKind, StateName, Wave,
 } from "./types.ts";
-import { type Move, moveFor, moveLength, nextMove, scaled } from "./moves.ts";
+import { SWIRL_BEAT, type Move, moveFor, moveLength, nextMove, scaled } from "./moves.ts";
 
 export const FPS = 60;
 export const ROUND_SECONDS = 30;
@@ -440,7 +440,26 @@ function updateFinisher(m: Match, f: Fighter): void {
       if (f.t === 20) {
         // Aim at where the target is standing now. Walking away beats it.
         const distance = Math.max(0.9, Math.min(5, Math.hypot(o.x - f.x, o.z - f.z)));
-        shoot(m, f, "potato", (distance - 0.6) / LOB_FRAMES, 0, s.damage);
+        shoot(m, f, "egg", (distance - 0.6) / LOB_FRAMES, 0, s.damage);
+      }
+      break;
+    }
+    case "swirl": {
+      // Spins toward the target, hitting everything close by. Backing away beats it.
+      face(m, f);
+      const since = f.t - 18;
+      const end = (s.hits - 1) * SWIRL_BEAT;
+      if (since >= 0 && since <= end) {
+        f.x += f.hx * 0.03;
+        f.z += f.hz * 0.03;
+        if (since % SWIRL_BEAT === 0) {
+          const last = since === end;
+          m.events.push({ type: "whiff", side: f.side, heavy: last });
+          if (Math.hypot(o.x - f.x, o.z - f.z) <= s.radius && o.y < 2.1) {
+            f.moveHits++;
+            strike(m, f, { damage: s.damage, hitstun: 18, push: last ? 0.12 : 0.03, launch: last ? 0.14 : 0, heavy: last, finisher: true });
+          }
+        }
       }
       break;
     }
@@ -462,7 +481,7 @@ function shoot(m: Match, f: Fighter, kind: ShotKind, speed: number, angle: numbe
   const dz = f.hx * s + f.hz * c;
   m.projectiles.push({
     id: m.nextId++, owner: f.side, kind, x: f.x + dx * 0.6, y: 1.15, z: f.z + dz * 0.6,
-    vx: dx * speed, vz: dz * speed, vy: (LOB_GRAVITY * LOB_FRAMES) / 2 - 1.05 / LOB_FRAMES, life: kind === "potato" ? LOB_FRAMES : 60, damage,
+    vx: dx * speed, vz: dz * speed, vy: (LOB_GRAVITY * LOB_FRAMES) / 2 - 1.05 / LOB_FRAMES, life: kind === "egg" ? LOB_FRAMES : 60, damage,
   });
   m.events.push({ type: "shoot", side: f.side, kind });
 }
@@ -473,7 +492,7 @@ function updateProjectiles(m: Match): void {
     p.z += p.vz;
     p.life--;
     const target = other(m, p.owner);
-    if (p.kind === "potato") {
+    if (p.kind === "egg") {
       p.y += p.vy;
       p.vy -= LOB_GRAVITY;
       if (p.life > 0) return true;

@@ -1,4 +1,4 @@
-export type FighterId = "stack" | "crinkle" | "frank" | "hala" | "lakan" | "pao" | "dina" | "lou";
+export type FighterId = "stack" | "crinkle" | "frank" | "hala" | "lakan" | "pao" | "dina" | "kwek" | "cone";
 
 /** 0 is player one, 1 is player two. */
 export type Side = 0 | 1;
@@ -42,13 +42,12 @@ export type Finisher =
   | { kind: "fries"; damage: number; count: number }
   | { kind: "ice"; damage: number; freeze: number }
   | { kind: "beats"; damage: number; radius: number; count: number }
-  | { kind: "lob"; damage: number; radius: number };
+  | { kind: "lob"; damage: number; radius: number }
+  | { kind: "swirl"; damage: number; hits: number; radius: number };
 
 export type FighterSpec = {
   id: FighterId;
   name: string;
-  food: string;
-  origin: "US" | "PH";
   finisherName: string;
   blurb: string;
   color: string;
@@ -98,7 +97,7 @@ export type Fighter = {
 
 export type MoveButton = "punch" | "kick";
 
-export type ShotKind = "fry" | "ice" | "potato";
+export type ShotKind = "fry" | "ice" | "egg";
 
 export type Projectile = {
   id: number;

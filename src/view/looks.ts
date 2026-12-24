@@ -3,7 +3,7 @@ import type { FighterId } from "../game/types.ts";
 import { type Rig, addFace, makeRig } from "./rig.ts";
 import { ball, box, lathe, mesh, pill, ribbon, softLathe, toon, tube } from "./toon.ts";
 
-/** Builds a fighter from simple shapes. All eight are original designs. */
+/** Builds a fighter from simple shapes. All of them are food mascots. */
 export function makeLook(id: FighterId): Rig {
   return looks[id]();
 }
@@ -48,30 +48,46 @@ const looks: Record<FighterId, () => Rig> = {
     return rig;
   },
 
-  // A boxer with a shock of crinkle-cut hair, dressed in a striped paper carton.
+  // A very French boxer: beret, moustache, neckerchief and a striped shirt made from a fry carton.
   crinkle() {
     const rig = makeRig({
       hip: 0.82, legRadius: 0.085, armLength: 0.78, armRadius: 0.075, shoulder: [0.32, 0.5], headY: 0.82,
-      limb: "#f2c879", leg: "#f2c879", hand: "#ff5c8a", handSize: 0.17, shoe: "#ff5c8a",
+      limb: "#f2c879", leg: "#24408e", hand: "#e0394a", handSize: 0.17, shoe: "#1e1138",
     });
     const { torso, head } = rig;
+    const carton = (y: number) => 0.255 + ((y - 0.24) / 0.6) * 0.11;
     torso.add(mesh(tube(0.31, 0.2, 0.6, 4).rotateY(Math.PI / 4), toon("#ffffff"), [0, 0.24, 0]));
-    for (const x of [-0.11, 0, 0.11]) {
-      torso.add(mesh(box(0.05, 0.54, 0.03, 0.01), toon("#12a594"), [x, 0.24, 0.185 + 0], { inked: false, shadow: false }));
+    for (const y of [0.04, 0.16, 0.28, 0.4]) {
+      const stripe = tube(carton(y + 0.025) + 0.008, carton(y - 0.025) + 0.008, 0.05, 4).rotateY(Math.PI / 4);
+      torso.add(mesh(stripe, toon("#24408e"), [0, y, 0], { inked: false, shadow: false }));
     }
-    torso.add(mesh(tube(0.23, 0.27, 0.16), toon("#0c6f64"), [0, -0.08, 0]));
+    const scarf = mesh(new THREE.TorusGeometry(0.17, 0.055, 8, 28), toon("#e0394a"), [0, 0.57, 0.02]);
+    scarf.rotation.x = Math.PI / 2;
+    torso.add(scarf);
+    for (const s of [-1, 1]) {
+      const tail = mesh(box(0.07, 0.17, 0.03, 0.012), toon("#e0394a"), [s * 0.045, 0.47, 0.25]);
+      tail.rotation.z = s * 0.35;
+      torso.add(tail);
+    }
     head.add(mesh(ball(0.23), toon("#f2c879")));
     for (let i = 0; i < 17; i++) {
       const a = (i / 17) * Math.PI * 2;
-      const ring = i % 2 ? 0.15 : 0.08;
-      const fry = mesh(crinkleFry(0.34 + (i % 3) * 0.08), toon(i % 3 ? "#ffd15c" : "#f7b733"), [Math.cos(a) * ring, 0.3, Math.sin(a) * ring - 0.03]);
-      fry.rotation.set(Math.sin(a) * 0.45 - 0.12, a, -Math.cos(a) * 0.45);
+      // Shorter at the front, so the face stays clear under the beret.
+      const front = Math.sin(a) > 0.3;
+      const fry = mesh(crinkleFry(front ? 0.2 : 0.36 + (i % 3) * 0.07), toon(i % 3 ? "#ffd15c" : "#f7b733"), [Math.cos(a) * 0.19, front ? 0.18 : 0.2, Math.sin(a) * 0.17 - 0.03]);
+      fry.rotation.set(Math.sin(a) * 0.6, a, -Math.cos(a) * 0.6);
       head.add(fry);
     }
-    const band = mesh(new THREE.TorusGeometry(0.215, 0.035, 8, 32), toon("#12a594"), [0, 0.12, 0]);
-    band.rotation.x = Math.PI / 2;
-    head.add(band);
-    addFace(head, [0, 0, 0.2], { gap: 0.085, size: 0.055 });
+    const beret = new THREE.Group();
+    beret.add(mesh(softLathe([[0, -0.03], [0.2, -0.03], [0.33, 0.04], [0.3, 0.12], [0.14, 0.17], [0, 0.18]]), toon("#e0394a")));
+    beret.add(mesh(tube(0.018, 0.022, 0.09, 8), toon("#e0394a"), [0, 0.21, 0]));
+    beret.position.set(0.05, 0.27, 0);
+    beret.rotation.set(-0.12, 0, -0.26);
+    head.add(beret);
+    addFace(head, [0, 0.01, 0.2], { gap: 0.085, size: 0.055 });
+    for (const s of [-1, 1]) {
+      head.add(mesh(ribbon([[0, -0.065, 0.235], [s * 0.06, -0.085, 0.235], [s * 0.125, -0.07, 0.215], [s * 0.155, -0.02, 0.2]], 0.017), toon("#1e1138"), [0, 0, 0], { inked: false, shadow: false }));
+    }
     return rig;
   },
 
@@ -222,51 +238,91 @@ const looks: Record<FighterId, () => Rig> = {
     return rig;
   },
 
-  // A baked potato in a foil jacket and oven mitts, fully loaded on top.
-  lou() {
+  // Quail eggs in bright orange batter on a skewer, served in a paper cup.
+  kwek() {
     const rig = makeRig({
-      hip: 0.6, legRadius: 0.11, armLength: 0.74, armRadius: 0.105, shoulder: [0.46, 0.5], headY: 0.98,
-      limb: "#b98146", leg: "#b98146", hand: "#4f9d5b", handSize: 0.185, shoe: "#4f9d5b",
+      hip: 0.6, legRadius: 0.11, armLength: 0.74, armRadius: 0.1, shoulder: [0.46, 0.42], headY: 0.92,
+      limb: "#ffab45", leg: "#ffab45", hand: "#f58220", handSize: 0.18, shoe: "#7a3f1d",
     });
     const { torso, head } = rig;
-    torso.add(mesh(softLathe([[0, -0.2], [0.3, -0.16], [0.46, 0.08], [0.45, 0.42], [0.4, 0.74], [0.24, 0.96], [0, 1]]), toon("#b98146")));
-    // Few sides and no smoothing, so the foil looks crumpled.
-    const foil = new THREE.CylinderGeometry(0.56, 0.47, 0.46, 13, 3, true).toNonIndexed();
-    const p = foil.attributes.position!;
-    for (let i = 0; i < p.count; i++) {
-      const k = 1 + Math.sin(p.getX(i) * 23 + p.getY(i) * 31 + p.getZ(i) * 17) * 0.045;
-      p.setXYZ(i, p.getX(i) * k, p.getY(i), p.getZ(i) * k);
-    }
-    foil.computeVertexNormals();
-    torso.add(mesh(foil, toon("#cfd8ea"), [0, 0.03, 0], { inked: false }));
-    const rim = mesh(new THREE.TorusGeometry(0.55, 0.03, 8, 40), toon("#eef3fb"), [0, 0.26, 0]);
-    rim.rotation.x = Math.PI / 2;
-    ripple(rim, 8, 0.03);
-    torso.add(rim);
-    for (const [x, y, z] of [[0.33, 0.7, 0.2], [-0.36, 0.42, 0.25], [0.12, 0.36, 0.43]] as const) {
-      torso.add(mesh(ball(0.025), toon("#7c4f26"), [x, y, z], { inked: false, shadow: false }));
-    }
-    for (const [x, y, z, r] of [[0, 0, 0, 0.21], [0.16, -0.05, 0.05, 0.13], [-0.16, -0.05, 0.04, 0.13], [0, -0.06, 0.17, 0.12], [0.02, 0.17, 0, 0.12]] as const) {
-      head.add(mesh(ball(r), toon("#ffffff"), [x, y, z]));
-    }
-    const butter = mesh(box(0.17, 0.09, 0.17, 0.02), toon("#ffd85c"), [0.03, 0.3, 0]);
-    butter.rotation.set(0.1, 0.5, 0.18);
-    head.add(butter);
-    for (let i = 0; i < 9; i++) {
+    const batter: [string, string] = ["#f58220", "#ffab45"];
+    const lumps = (parent: THREE.Object3D, r: number, y: number, count: number) => crunch(parent, count, (i) => {
+      const up = 1 - ((i + 0.5) / count) * 2;
       const a = i * 2.4;
-      const chive = mesh(tube(0.018, 0.018, 0.1, 8), toon("#6fbf4b"), [Math.cos(a) * 0.17, 0.07 + (i % 3) * 0.04, Math.sin(a) * 0.17 + 0.03], { inked: false, shadow: false });
-      chive.rotation.set(a, 0, a * 1.7);
-      head.add(chive);
+      const out = Math.sqrt(1 - up * up);
+      // The front stays smooth for the face.
+      const z = Math.sin(a) * out;
+      return [Math.cos(a) * out * r, y + up * r, (z > 0.55 ? -z : z) * r];
+    }, r * 0.2, batter);
+    torso.add(mesh(ball(0.45), toon("#f58220"), [0, 0.27, 0]));
+    lumps(torso, 0.43, 0.27, 34);
+    torso.add(mesh(new THREE.CylinderGeometry(0.5, 0.36, 0.34, 32, 1, true), toon("#ffffff", { hollow: true }), [0, 0, 0]));
+    torso.add(mesh(new THREE.CylinderGeometry(0.474, 0.434, 0.1, 32, 1, true), toon("#e0394a"), [0, 0.035, 0], { inked: false, shadow: false }));
+    head.add(mesh(ball(0.33), toon("#f58220")));
+    lumps(head, 0.315, 0, 28);
+    // The top egg is cut open to show what is inside.
+    const top = new THREE.Group();
+    top.add(mesh(ball(0.19), toon("#f58220")));
+    const white = mesh(ball(0.155), toon("#ffffff"), [0, 0.01, 0.09], { inked: false, shadow: false });
+    white.scale.z = 0.75;
+    const yolk = mesh(ball(0.085), toon("#ffd23f"), [0, 0.01, 0.175], { inked: false, shadow: false });
+    yolk.scale.z = 0.5;
+    top.add(white, yolk);
+    top.position.y = 0.45;
+    head.add(top);
+    head.add(mesh(tube(0.022, 0.022, 0.22, 8), toon("#e8c98e"), [0, 0.71, 0]));
+    head.add(mesh(new THREE.ConeGeometry(0.022, 0.07, 8), toon("#e8c98e"), [0, 0.855, 0]));
+    addFace(head, [0, 0.02, 0.3], { gap: 0.11, size: 0.068 });
+    return rig;
+  },
+
+  // A waffle cone with strawberry soft serve for a head.
+  cone() {
+    const rig = makeRig({
+      hip: 0.78, legRadius: 0.085, armLength: 0.78, armRadius: 0.08, shoulder: [0.37, 0.48], headY: 0.8,
+      limb: "#e0a458", leg: "#e0a458", hand: "#ff9dbd", handSize: 0.15, shoe: "#6d3a24",
+    });
+    const { torso, head } = rig;
+    const radius = (y: number) => 0.17 + ((y + 0.14) / 0.72) * 0.2;
+    torso.add(mesh(tube(radius(0.58), radius(-0.14), 0.72), toon("#e0a458"), [0, 0.22, 0]));
+    // Two sets of slanted lines cross to make the waffle.
+    for (let i = 0; i < 8; i++) for (const s of [-1, 1]) {
+      const line: [number, number, number][] = Array.from({ length: 5 }, (_, k) => {
+        const y = -0.13 + k * 0.17;
+        const a = (i / 8) * Math.PI * 2 + s * k * 0.33;
+        return [Math.cos(a) * radius(y), y, Math.sin(a) * radius(y)];
+      });
+      torso.add(mesh(ribbon(line, 0.013), toon("#a8682a"), [0, 0, 0], { inked: false, shadow: false }));
     }
-    addFace(torso, [0, 0.62, 0.4], { gap: 0.12, size: 0.07 });
+    const rim = mesh(new THREE.TorusGeometry(0.375, 0.045, 8, 36), toon("#d08c3e"), [0, 0.56, 0]);
+    rim.rotation.x = Math.PI / 2;
+    torso.add(rim);
+    head.add(mesh(ball(0.29), toon("#ff9dbd"), [0, 0.02, 0]));
+    for (const [y, r, thick, tilt] of [[-0.14, 0.23, 0.12, 0.1], [0.23, 0.15, 0.11, -0.14], [0.36, 0.075, 0.09, 0.14]] as const) {
+      const layer = mesh(new THREE.TorusGeometry(r, thick, 12, 32), toon("#ff9dbd"), [0, y, 0]);
+      layer.rotation.set(Math.PI / 2, tilt, 0);
+      head.add(layer);
+    }
+    head.add(mesh(softLathe([[0, 0], [0.1, 0.01], [0.09, 0.08], [0.03, 0.16], [0, 0.18]]), toon("#ff9dbd"), [0, 0.4, 0]));
+    head.add(mesh(ball(0.07), toon("#d3203f"), [0, 0.62, 0]));
+    head.add(mesh(ribbon([[0, 0.67, 0], [0.02, 0.74, 0], [0.07, 0.79, 0]], 0.012), toon("#3f7a35"), [0, 0, 0], { inked: false }));
+    const sprinkles = ["#fff3da", "#ffd23f", "#35b8cf", "#8d5be0"];
+    for (let i = 0; i < 16; i++) {
+      const a = i * 2.4;
+      const upper = i % 2 === 0;
+      const sprinkle = mesh(pill(0.014, 0.045), toon(sprinkles[i % 4]!), [Math.cos(a) * (upper ? 0.225 : 0.135), upper ? 0.29 : 0.42, Math.sin(a) * (upper ? 0.225 : 0.135)], { inked: false, shadow: false });
+      sprinkle.rotation.set(i, 0, i * 1.7);
+      head.add(sprinkle);
+    }
+    addFace(head, [0, 0.12, 0.29], { gap: 0.1, size: 0.062 });
     return rig;
   },
 };
 
 /** Covers a shape in craggy batter. */
-function crunch(parent: THREE.Object3D, count: number, at: (i: number) => [number, number, number], size: number): void {
+function crunch(parent: THREE.Object3D, count: number, at: (i: number) => [number, number, number], size: number, [base, light]: [string, string] = ["#d98a35", "#f0b45a"]): void {
   for (let i = 0; i < count; i++) {
-    const bit = mesh(new THREE.IcosahedronGeometry(size * (0.8 + (i % 4) * 0.13), 0), toon(i % 3 ? "#d98a35" : "#f0b45a"), at(i), { shadow: false });
+    const bit = mesh(new THREE.IcosahedronGeometry(size * (0.8 + (i % 4) * 0.13), 0), toon(i % 3 ? base : light), at(i), { shadow: false });
     bit.rotation.set(i, i * 2, 0);
     parent.add(bit);
   }

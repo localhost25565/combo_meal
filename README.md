@@ -1,7 +1,7 @@
 # Combo Meal
 
-A short online 3D fighting game. Rounds last 30 seconds and first to two wins. All eight fighters are
-original characters based on US and Filipino food.
+A short online 3D fighting game. Rounds last 30 seconds and first to two wins. All nine fighters are
+food mascots.
 
 Built with Bun, Three.js and TypeScript (types only: no enums, namespaces or other TS-only runtime code).
 Made for desktop browsers and a keyboard.
@@ -58,7 +58,7 @@ Matches live in memory on one server, so a restart or new deploy ends them.
 
 | To change | Edit |
 | --- | --- |
-| Fighter names, stats, finishers | `src/data/fighters.ts` |
+| Fighter foods, stats, finishers | `src/data/fighters.ts` |
 | Combos, kicks, jump and duck attacks | `src/game/moves.ts` |
 | How fighters look | `src/view/looks.ts` |
 | What losers are served in | `src/view/servings.ts` |
