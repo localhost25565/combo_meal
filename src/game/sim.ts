@@ -1,7 +1,7 @@
 import type {
   Fighter, FighterSpec, GameEvent, Input, Match, MoveButton, MoveId, Side, ShotKind, StateName, Wave,
 } from "./types.ts";
-import { DRILL_BEAT, DRILL_START, ROLL_FRAMES, ROLL_START, SWIRL_BEAT, type Move, moveFor, moveLength, nextMove, scaled } from "./moves.ts";
+import { DRILL_BEAT, DRILL_START, ROLL_FRAMES, ROLL_START, SWIRL_BEAT, type Move, comboStart, moveFor, moveLength, nextMove, scaled } from "./moves.ts";
 
 export const FPS = 60;
 export const ROUND_SECONDS = 30;
@@ -24,6 +24,8 @@ const JUMP_DRIFT = 0.062;
 const GRAVITY = 0.0072;
 const BUFFER_FRAMES = 10;
 const MAX_JUGGLE = 5;
+/** The two biggest finishers do this much of their damage to someone already in the air, as it is a sure hit. */
+const JUGGLE_SLAM = 0.65;
 /** The world holds its breath while a finisher is announced. */
 const FINISHER_PAUSE = 22;
 
@@ -281,6 +283,7 @@ function actFreely(m: Match, f: Fighter, input: Input): void {
 }
 
 function startMove(m: Match, f: Fighter, id: MoveId): void {
+  const launched = f.move === "launcher" && f.moveHits > 0 && other(m, f.side).state === "launched";
   face(m, f);
   setState(f, "attack");
   f.move = id;
@@ -288,6 +291,7 @@ function startMove(m: Match, f: Fighter, id: MoveId): void {
   f.buffer = null;
   if (id === "finisher") {
     f.meter = 0;
+    if (launched) f.t = comboStart[f.spec.finisher.kind] ?? 0;
     m.hitstop = FINISHER_PAUSE;
     m.events.push({ type: "finisher", side: f.side });
   }
@@ -364,7 +368,7 @@ function updateFinisher(m: Match, f: Fighter): void {
       if (f.t === 34) {
         f.y = 0;
         m.events.push({ type: "slam", x: f.x, z: f.z });
-        ring(m, f, s.radius, s.damage, 0.14);
+        ring(m, f, s.radius, s.damage * (o.state === "launched" ? JUGGLE_SLAM : 1), 0.14);
         m.hitstop = 5;
       }
       break;
@@ -384,7 +388,7 @@ function updateFinisher(m: Match, f: Fighter): void {
         m.events.push({ type: "slam", x: f.x, z: f.z });
         if (Math.hypot(o.x - f.x, o.z - f.z) <= s.radius) {
           face(m, f);
-          strike(m, f, { damage: s.damage, hitstun: 40, push: 0.09, launch: 0.13, heavy: true, finisher: true });
+          strike(m, f, { damage: s.damage * (o.state === "launched" ? JUGGLE_SLAM : 1), hitstun: 40, push: 0.09, launch: 0.13, heavy: true, finisher: true });
         }
         m.hitstop = Math.max(m.hitstop, 5);
       }
@@ -608,7 +612,8 @@ function updateWaves(m: Match): void {
     w.r += 0.13;
     const target = other(m, w.owner);
     const d = Math.hypot(target.x - w.x, target.z - w.z);
-    if (!w.hit && d <= w.r && target.y < 0.4) {
+    // Jumping clears a shockwave, but being thrown into the air does not.
+    if (!w.hit && d <= w.r && (target.y < 0.4 || target.state === "launched")) {
       w.hit = true;
       strike(m, m.fighters[w.owner], { damage: w.damage, hitstun: 26, push: w.launch ? 0.1 : 0.02, launch: w.launch, heavy: true, finisher: true, from: w });
     }

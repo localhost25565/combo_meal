@@ -1,4 +1,4 @@
-import type { FighterId, FighterSpec, MoveId } from "./types.ts";
+import type { FighterId, FighterSpec, Finisher, MoveId } from "./types.ts";
 
 export type Anim =
   | "jab" | "cross" | "hook" | "kick" | "uppercut" | "palm" | "elbow" | "overhead" | "headbutt" | "backhand"
@@ -200,7 +200,6 @@ export function nextMove(spec: FighterSpec, id: MoveId, button: "punch" | "kick"
   return button === "kick" ? "launcher" : (`p${at + 1}` as MoveId);
 }
 
-/** How long a finisher takes from press to being able to act again. */
 /** When the lechon starts to spin, and the frames between its hits. */
 export const DRILL_START = 16;
 export const DRILL_BEAT = 11;
@@ -212,6 +211,11 @@ export const ROLL_FRAMES = 44;
 /** Frames between hits of the swirl finisher, which is also one full turn. */
 export const SWIRL_BEAT = 8;
 
+/** Slow finishers skip this many frames of wind-up after a launcher that hit, so they land before the target does.
+ * On their own they keep the full wind-up, which is what makes them dodgeable. */
+export const comboStart: Partial<Record<Finisher["kind"], number>> = { slam: 12, bounce: 14, lob: 18 };
+
+/** How long a finisher takes from press to being able to act again. */
 export function finisherLength(spec: FighterSpec): number {
   const s = spec.finisher;
   switch (s.kind) {

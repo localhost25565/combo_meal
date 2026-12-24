@@ -1,6 +1,6 @@
 import { kits } from "./moves.ts";
 import { FPS, MAX_HP, MAX_METER, ROUND_SECONDS, canAct, createMatch, noInput, step } from "./sim.ts";
-import type { FighterSpec, Finisher, Input, Match, MoveId } from "./types.ts";
+import type { FighterSpec, Input, Match, MoveId } from "./types.ts";
 
 /** One hit of a drill, and the keys that throw it. Keys in the same step are held together. */
 export type DrillStep = { move: MoveId; keys: string[] };
@@ -33,9 +33,6 @@ const punch = (n: number): DrillStep => ({ move: `p${n}`, keys: ["Space"] });
 const launch: DrillStep = { move: "launcher", keys: ["Enter"] };
 const finish: DrillStep = { move: "finisher", keys: ["Enter"] };
 
-/** Finishers that take too long to hit someone who has just been launched. */
-const tooSlow = new Set<Finisher["kind"]>(["slam", "bounce", "beats", "lob"]);
-
 export function drillsFor(spec: FighterSpec): Drill[] {
   const kit = kits[spec.id];
   return [
@@ -47,9 +44,7 @@ export function drillsFor(spec: FighterSpec): Drill[] {
     { name: "Combo launcher", hint: "Kick after a punch to launch.", steps: [punch(0), punch(1), launch] },
     { name: "Air combo", hint: "Launch them, then punch before they land.", steps: [punch(0), punch(1), launch, punch(0)] },
     { name: spec.finisherName, hint: "Your bar is full, so kick is your finisher.", steps: [finish] },
-    ...(tooSlow.has(spec.finisher.kind) ? [] : [
-      { name: "Launcher to finisher", hint: "Kick the moment your launcher hits.", steps: [{ move: "launcher", keys: ["S", "Space"] }, finish] } satisfies Drill,
-    ]),
+    { name: "Launcher to finisher", hint: "Kick the moment your launcher hits.", steps: [{ move: "launcher", keys: ["S", "Space"] }, finish] },
   ];
 }
 

@@ -114,6 +114,24 @@ describe("fighting", () => {
     expect(m.fighters[0].state).toBe("guard");
   });
 
+  test.each(fighters.map((f) => f.id))("%s: a launcher combos into the finisher, without costing half a bar", (id) => {
+    for (const late of [1, 10]) {
+      const m = ready(id, "frank", 1.1);
+      m.fighters[0].meter = 100;
+      let hit = -1;
+      let best = 0;
+      for (let f = 0; f < 170; f++) {
+        const seen = run(m, 1, () => ({ ...noInput, y: hit < 0 ? -1 : 0, punch: f === 3, kick: hit >= 0 && f >= hit + late && f < hit + late + 3 }));
+        for (const e of seen) if (e.type === "hit") {
+          if (hit < 0) hit = f;
+          best = Math.max(best, e.combo);
+        }
+      }
+      expect(best).toBeGreaterThanOrEqual(2);
+      expect(m.fighters[1].hp).toBeGreaterThan(60);
+    }
+  });
+
   test("blocking forever breaks the guard", () => {
     const m = ready("stack", "frank", 1);
     const seen = run(m, 420, (f) => ({ ...noInput, x: 1, punch: f % 14 === 0 }), () => ({ ...noInput, block: true }));
