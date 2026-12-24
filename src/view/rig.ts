@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { openHands } from "./gloves.ts";
 import type { Pose } from "./pose.ts";
 import { INK, ball, box, mesh, pill, toon } from "./toon.ts";
 
@@ -16,7 +15,7 @@ export type Build = {
   limb: string;
   leg: string;
   handSize: number;
-  /** Holds something, so the hands never open. */
+  /** Holds a stick, so the fists line up with it. */
   grips?: boolean;
   shoe: string;
 };
@@ -29,8 +28,6 @@ export type Rig = {
   head: THREE.Group;
   arms: [Limb, Limb];
   legs: [Limb, Limb];
-  /** Glove fingers, which open and close. */
-  fingers: THREE.Group[];
   build: Build;
 };
 
@@ -62,7 +59,7 @@ export function makeRig(build: Build): Rig {
     return limb;
   };
 
-  return { root, body, torso, head, arms: [arm(1), arm(-1)], legs: [leg(1), leg(-1)], fingers: [], build };
+  return { root, body, torso, head, arms: [arm(1), arm(-1)], legs: [leg(1), leg(-1)], build };
 }
 
 function makeLimb(length: number, radius: number, color: string): Limb {
@@ -113,7 +110,6 @@ export function applyPose(rig: Rig, pose: Pose): void {
   setLimb(arms[1], pose.armR, -1, -1);
   setLimb(legs[0], pose.legL, 1, 1);
   setLimb(legs[1], pose.legR, -1, 1);
-  openHands(rig, pose.open);
   body.scale.set(1 + pose.squash * 0.5, 1 - pose.squash, 1 + pose.squash * 0.5);
 }
 

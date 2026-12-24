@@ -14,8 +14,6 @@ export type Pose = {
   twist: number;
   nod: number;
   squash: number;
-  /** Hands: 0 is a fist, 1 is a flat hand. */
-  open: number;
   armL: LimbPose;
   armR: LimbPose;
   legL: LimbPose;
@@ -23,14 +21,14 @@ export type Pose = {
 };
 
 const stance: Pose = {
-  hip: 0.93, tip: 0, roll: 0, lean: 0.12, twist: -0.35, nod: 0, squash: 0, open: 0,
+  hip: 0.93, tip: 0, roll: 0, lean: 0.12, twist: -0.35, nod: 0, squash: 0,
   armL: [0.95, 0.12, 1.5], armR: [0.6, 0.2, 1.9], legL: [0.42, 0.1, 0.4], legR: [-0.3, 0.14, 0.42],
 };
 
 const pose = (change: Partial<Pose>): Pose => ({ ...stance, ...change });
 
 const poses = {
-  guard: pose({ open: 1, hip: 0.86, lean: 0.05, twist: 0, nod: 0.2, armL: [1.35, -0.25, 1.75], armR: [1.35, -0.25, 1.75] }),
+  guard: pose({ hip: 0.86, lean: 0.05, twist: 0, nod: 0.2, armL: [1.35, -0.25, 1.75], armR: [1.35, -0.25, 1.75] }),
   jabWind: pose({ twist: -0.1, armL: [0.7, 0.2, 2.1] }),
   jab: pose({ lean: 0.22, twist: -0.75, armL: [1.6, 0, 0.05], legL: [0.65, 0.1, 0.5] }),
   crossWind: pose({ twist: -0.75, armR: [0.5, 0.3, 2.2] }),
@@ -41,22 +39,22 @@ const poses = {
   kick: pose({ hip: 1, lean: -0.45, twist: 0.4, armL: [0.2, 0.9, 0.8], armR: [-0.5, 0.7, 0.6], legR: [1.65, 0, 0.05], legL: [-0.1, 0.05, 0.15] }),
   launchWind: pose({ hip: 0.68, lean: 0.55, twist: 0.7, armR: [-0.5, 0.2, 1.2], legL: [0.9, 0.1, 1.2], legR: [-0.1, 0.1, 1.2] }),
   launch: pose({ hip: 1.05, lean: -0.3, twist: 0.6, nod: -0.3, armR: [2.8, 0.05, 0.3], armL: [-0.3, 0.4, 0.6], legR: [1.1, 0, 0.5] }),
-  hurtHigh: pose({ open: 1, lean: -0.35, twist: 0.5, nod: -0.5, armL: [0.2, 0.7, 0.6], armR: [0, 0.8, 0.5] }),
-  hurtLow: pose({ open: 1, hip: 0.84, lean: 0.75, twist: -0.3, nod: 0.4, armL: [0.9, 0.1, 1], armR: [0.8, 0.1, 1.2] }),
-  air: pose({ open: 1, hip: 1, tip: -1.15, lean: -0.3, twist: 0.2, nod: -0.4, armL: [1.9, 0.6, 0.3], armR: [2.2, 0.7, 0.3], legL: [0.8, 0.2, 0.4], legR: [0.4, 0.2, 0.7] }),
-  flat: pose({ open: 1, hip: 0.34, tip: -1.52, lean: 0, twist: 0, nod: -0.1, armL: [0.3, 1.2, 0.2], armR: [0.2, 1.3, 0.3], legL: [0.12, 0.25, 0.1], legR: [0.3, 0.2, 0.5] }),
-  rise: pose({ open: 1, hip: 0.6, lean: 0.7, twist: 0.2, armL: [0.6, 0.2, 0.4], legL: [1.3, 0.1, 1.7], legR: [0.1, 0.1, 1.6] }),
+  hurtHigh: pose({ lean: -0.35, twist: 0.5, nod: -0.5, armL: [0.2, 0.7, 0.6], armR: [0, 0.8, 0.5] }),
+  hurtLow: pose({ hip: 0.84, lean: 0.75, twist: -0.3, nod: 0.4, armL: [0.9, 0.1, 1], armR: [0.8, 0.1, 1.2] }),
+  air: pose({ hip: 1, tip: -1.15, lean: -0.3, twist: 0.2, nod: -0.4, armL: [1.9, 0.6, 0.3], armR: [2.2, 0.7, 0.3], legL: [0.8, 0.2, 0.4], legR: [0.4, 0.2, 0.7] }),
+  flat: pose({ hip: 0.34, tip: -1.52, lean: 0, twist: 0, nod: -0.1, armL: [0.3, 1.2, 0.2], armR: [0.2, 1.3, 0.3], legL: [0.12, 0.25, 0.1], legR: [0.3, 0.2, 0.5] }),
+  rise: pose({ hip: 0.6, lean: 0.7, twist: 0.2, armL: [0.6, 0.2, 0.4], legL: [1.3, 0.1, 1.7], legR: [0.1, 0.1, 1.6] }),
   crouch: pose({ hip: 0.62, lean: 0.5, twist: 0, squash: 0.08, armL: [-0.6, 0.4, 0.6], armR: [-0.6, 0.4, 0.6], legL: [1.1, 0.2, 1.6], legR: [0.9, 0.2, 1.6] }),
   leap: pose({ hip: 1, lean: 0.1, twist: 0, nod: 0.3, armL: [2.9, 0.3, 0.5], armR: [2.9, 0.3, 0.5], legL: [1.3, 0.3, 1.7], legR: [1, 0.3, 1.7] }),
   smash: pose({ hip: 0.55, lean: 0.85, twist: 0, squash: 0.14, armL: [0.8, 0.5, 0.1], armR: [0.8, 0.5, 0.1], legL: [1.2, 0.5, 1.6], legR: [1.2, 0.5, 1.6] }),
-  cannonball: pose({ open: 1, hip: 0.9, lean: 0.4, twist: 0, squash: -0.08, armL: [0.9, 1.3, 0.2], armR: [0.9, 1.3, 0.2], legL: [1.5, 0.5, 0.5], legR: [1.5, 0.5, 0.5] }),
+  cannonball: pose({ hip: 0.9, lean: 0.4, twist: 0, squash: -0.08, armL: [0.9, 1.3, 0.2], armR: [0.9, 1.3, 0.2], legL: [1.5, 0.5, 0.5], legR: [1.5, 0.5, 0.5] }),
   dash: pose({ hip: 0.8, lean: 0.95, twist: 0.2, nod: -0.7, armL: [1.9, 0, 0.1], armR: [1.9, 0, 0.1], legL: [0.8, 0.05, 0.7], legR: [-0.9, 0.05, 0.4] }),
   drill: pose({ hip: 1.35, tip: 1.5, lean: 0, twist: 0, nod: -0.2, armL: [3, 0.25, 0.1], armR: [3, 0.25, 0.1], legL: [-0.1, 0.05, 0.1], legR: [-0.1, 0.05, 0.1] }),
   wheel: pose({ lean: 0, twist: 0, nod: 0, armL: [0.3, 0.1, 2.2], armR: [0.3, 0.1, 2.2], legL: [2.3, 0.05, 2.5], legR: [2.3, 0.05, 2.5] }),
-  throwWind: pose({ open: 1, lean: -0.2, twist: 0.8, armL: [2.4, 0.4, 1.4], armR: [2.2, 0.3, 1.5] }),
-  throwOut: pose({ open: 1, lean: 0.4, twist: -0.4, armL: [1.5, 0.1, 0.1], armR: [1.4, 0.1, 0.1], legL: [0.8, 0.1, 0.6] }),
-  palmWind: pose({ open: 1, hip: 0.86, lean: -0.05, twist: 0, armL: [0.3, 0.3, 2.3], armR: [0.3, 0.3, 2.3] }),
-  palm: pose({ open: 1, lean: 0.42, twist: 0, armL: [1.55, 0.05, 0.05], armR: [1.55, 0.05, 0.05], legL: [0.75, 0.1, 0.5], legR: [-0.6, 0.1, 0.2] }),
+  throwWind: pose({ lean: -0.2, twist: 0.8, armL: [2.4, 0.4, 1.4], armR: [2.2, 0.3, 1.5] }),
+  throwOut: pose({ lean: 0.4, twist: -0.4, armL: [1.5, 0.1, 0.1], armR: [1.4, 0.1, 0.1], legL: [0.8, 0.1, 0.6] }),
+  palmWind: pose({ hip: 0.86, lean: -0.05, twist: 0, armL: [0.3, 0.3, 2.3], armR: [0.3, 0.3, 2.3] }),
+  palm: pose({ lean: 0.42, twist: 0, armL: [1.55, 0.05, 0.05], armR: [1.55, 0.05, 0.05], legL: [0.75, 0.1, 0.5], legR: [-0.6, 0.1, 0.2] }),
   elbowWind: pose({ twist: -0.7, armR: [0.9, 0.9, 2.3] }),
   elbow: pose({ hip: 0.9, lean: 0.35, twist: 1.15, armR: [1.45, 0.5, 2.5], legL: [0.7, 0.1, 0.6] }),
   overheadWind: pose({ hip: 1.03, lean: -0.35, twist: 0, nod: -0.2, armL: [3, 0.1, 0.5], armR: [3, 0.1, 0.5] }),
@@ -66,7 +64,7 @@ const poses = {
   backhandWind: pose({ twist: -0.7, armR: [1.3, -0.6, 1.4] }),
   backhand: pose({ lean: 0.15, twist: 1.25, armR: [1.5, 0.8, 0.05], armL: [0.2, 0.5, 1], legL: [0.55, 0.1, 0.4] }),
   bellyWind: pose({ hip: 0.78, lean: 0.35, twist: 0, armL: [-0.6, 0.5, 0.5], armR: [-0.6, 0.5, 0.5], legL: [0.7, 0.2, 1.1], legR: [0.2, 0.2, 1.1] }),
-  belly: pose({ open: 1, hip: 1.06, lean: -0.6, twist: 0, nod: 0.3, armL: [-0.5, 1.1, 0.2], armR: [-0.5, 1.1, 0.2], legL: [0.3, 0.3, 0.2], legR: [-0.5, 0.3, 0.3] }),
+  belly: pose({ hip: 1.06, lean: -0.6, twist: 0, nod: 0.3, armL: [-0.5, 1.1, 0.2], armR: [-0.5, 1.1, 0.2], legL: [0.3, 0.3, 0.2], legR: [-0.5, 0.3, 0.3] }),
   shoulderWind: pose({ hip: 0.7, lean: 0.4, twist: -0.6, armR: [0.5, 0, 2.2], legL: [0.9, 0.1, 1.2], legR: [0, 0.1, 1.1] }),
   shoulder: pose({ hip: 0.88, lean: 0.6, twist: 1.35, nod: -0.2, armR: [0.4, -0.1, 2.3], armL: [-0.5, 0.4, 0.8], legL: [0.9, 0.05, 0.6], legR: [-0.8, 0.05, 0.1] }),
   roundhouse: pose({ hip: 1, lean: -0.3, twist: -0.8, roll: 0.3, armL: [0.3, 1.1, 0.5], armR: [-0.4, 1, 0.4], legR: [1.6, 0.55, 0.05], legL: [-0.1, 0.05, 0.1] }),
@@ -83,14 +81,14 @@ const poses = {
   strikeBothWind: pose({ hip: 1, lean: -0.25, twist: 0, armL: [2.9, 0.4, 0.8], armR: [2.9, 0.4, 0.8] }),
   strikeBoth: pose({ hip: 0.84, lean: 0.6, twist: 0, armL: [1.4, 0.2, 0.05], armR: [1.4, 0.2, 0.05], legL: [0.9, 0.1, 0.9], legR: [-0.4, 0.1, 0.5] }),
   twirlWind: pose({ hip: 0.86, twist: 0, armL: [1.2, -0.4, 1.8], armR: [1.2, -0.4, 1.8] }),
-  twirl: pose({ open: 1, hip: 1.05, lean: 0.05, twist: 0, nod: -0.15, armL: [1.5, 1.2, 0.05], armR: [1.5, 1.2, 0.05], legL: [0, 0.05, 0.1], legR: [-0.4, 0.1, 1.2] }),
-  servedA: pose({ open: 1, hip: 0.92, twist: 0.25, roll: 0.1, nod: 0.2, armL: [2.7, 0.7, 0.4], armR: [2.4, 0.9, 0.6], legL: [0, 0.1, 0.1], legR: [0, 0.1, 0.1] }),
-  servedB: pose({ open: 1, hip: 0.92, twist: -0.25, roll: -0.1, nod: 0.2, armL: [2.4, 0.9, 0.6], armR: [2.7, 0.7, 0.4], legL: [0, 0.1, 0.1], legR: [0, 0.1, 0.1] }),
+  twirl: pose({ hip: 1.05, lean: 0.05, twist: 0, nod: -0.15, armL: [1.5, 1.2, 0.05], armR: [1.5, 1.2, 0.05], legL: [0, 0.05, 0.1], legR: [-0.4, 0.1, 1.2] }),
+  servedA: pose({ hip: 0.92, twist: 0.25, roll: 0.1, nod: 0.2, armL: [2.7, 0.7, 0.4], armR: [2.4, 0.9, 0.6], legL: [0, 0.1, 0.1], legR: [0, 0.1, 0.1] }),
+  servedB: pose({ hip: 0.92, twist: -0.25, roll: -0.1, nod: 0.2, armL: [2.4, 0.9, 0.6], armR: [2.7, 0.7, 0.4], legL: [0, 0.1, 0.1], legR: [0, 0.1, 0.1] }),
   duck: pose({ hip: 0.52, lean: 0.4, twist: -0.2, nod: -0.2, armL: [1.1, 0, 1.8], armR: [0.9, 0.1, 2], legL: [1.35, 0.25, 2.1], legR: [0.9, 0.3, 2.2] }),
   rising: pose({ hip: 1.02, lean: 0.1, twist: -0.2, armL: [1.9, 0.4, 0.7], armR: [1.7, 0.5, 0.7], legL: [1.2, 0.1, 1.7], legR: [0.3, 0.1, 1.3] }),
-  falling: pose({ open: 1, hip: 1, lean: 0.2, twist: -0.2, armL: [1.4, 0.9, 0.5], armR: [1.3, 0.9, 0.5], legL: [0.6, 0.15, 0.7], legR: [0, 0.15, 0.9] }),
-  cheerA: pose({ open: 1, hip: 0.9, lean: -0.1, twist: 0, nod: -0.15, armL: [2.8, 0.35, 0.3], armR: [2.8, 0.35, 0.3], legL: [0.1, 0.2, 0.3], legR: [0, 0.2, 0.3] }),
-  cheerB: pose({ open: 1, hip: 1.06, lean: -0.15, twist: 0, nod: -0.25, armL: [3, 0.5, 0.1], armR: [3, 0.5, 0.1], legL: [0.3, 0.2, 0.9], legR: [0.1, 0.2, 0.9] }),
+  falling: pose({ hip: 1, lean: 0.2, twist: -0.2, armL: [1.4, 0.9, 0.5], armR: [1.3, 0.9, 0.5], legL: [0.6, 0.15, 0.7], legR: [0, 0.15, 0.9] }),
+  cheerA: pose({ hip: 0.9, lean: -0.1, twist: 0, nod: -0.15, armL: [2.8, 0.35, 0.3], armR: [2.8, 0.35, 0.3], legL: [0.1, 0.2, 0.3], legR: [0, 0.2, 0.3] }),
+  cheerB: pose({ hip: 1.06, lean: -0.15, twist: 0, nod: -0.25, armL: [3, 0.5, 0.1], armR: [3, 0.5, 0.1], legL: [0.3, 0.2, 0.9], legR: [0.1, 0.2, 0.9] }),
 };
 
 /** Wind-up and impact for every attack. */
@@ -150,14 +148,14 @@ export function poseFor(f: Fighter, time: number): { pose: Pose; speed: number }
       const bob = Math.sin(beat);
       return {
         speed: 14,
-        pose: pose({ open: 0.9, hip: 0.93 + bob * 0.018, armL: [0.95 + bob * 0.06, 0.12, 1.5], armR: [0.6 - bob * 0.06, 0.2, 1.9] }),
+        pose: pose({ hip: 0.93 + bob * 0.018, armL: [0.95 + bob * 0.06, 0.12, 1.5], armR: [0.6 - bob * 0.06, 0.2, 1.9] }),
       };
     }
     case "walk": {
       const s = Math.sin(f.t * 0.24);
       return {
         speed: 20,
-        pose: pose({ open: 0.9, hip: 0.92 + Math.abs(s) * 0.03, legL: [0.15 + s * 0.55, 0.08, 0.35 + Math.max(0, -s) * 0.6], legR: [0.05 - s * 0.55, 0.08, 0.35 + Math.max(0, s) * 0.6] }),
+        pose: pose({ hip: 0.92 + Math.abs(s) * 0.03, legL: [0.15 + s * 0.55, 0.08, 0.35 + Math.max(0, -s) * 0.6], legR: [0.05 - s * 0.55, 0.08, 0.35 + Math.max(0, s) * 0.6] }),
       };
     }
     case "guard":
@@ -176,7 +174,7 @@ export function poseFor(f: Fighter, time: number): { pose: Pose; speed: number }
       return { speed: 34, pose: f.hurtHigh ? poses.hurtHigh : poses.hurtLow };
     case "dizzy": {
       const s = Math.sin(time * 9);
-      return { speed: 12, pose: pose({ open: 1, hip: 0.85, lean: 0.15 + s * 0.12, roll: Math.cos(time * 9) * 0.12, nod: 0.3, armL: [0.1, 0.25, 0.2], armR: [0.1, 0.25, 0.2] }) };
+      return { speed: 12, pose: pose({ hip: 0.85, lean: 0.15 + s * 0.12, roll: Math.cos(time * 9) * 0.12, nod: 0.3, armL: [0.1, 0.25, 0.2], armR: [0.1, 0.25, 0.2] }) };
     }
     case "launched":
       return { speed: 18, pose: poses.air };
@@ -251,11 +249,11 @@ function finisherPose(f: Fighter): { pose: Pose; speed: number } {
   }
 }
 
-export const restPose = (): Pose => structuredClone(pose({ open: 0.9 }));
+export const restPose = (): Pose => structuredClone(stance);
 
 /** Moves `now` toward `goal`. `k` is 0 (stay) to 1 (arrive). */
 export function blend(now: Pose, goal: Pose, k: number): void {
-  for (const key of ["hip", "tip", "roll", "lean", "twist", "nod", "squash", "open"] as const) now[key] += (goal[key] - now[key]) * k;
+  for (const key of ["hip", "tip", "roll", "lean", "twist", "nod", "squash"] as const) now[key] += (goal[key] - now[key]) * k;
   for (const key of ["armL", "armR", "legL", "legR"] as const) {
     for (const i of [0, 1, 2] as const) now[key][i] += (goal[key][i] - now[key][i]) * k;
   }
