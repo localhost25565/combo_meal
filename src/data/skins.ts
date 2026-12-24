@@ -68,8 +68,9 @@ export const skins: Record<FighterId, Skin> = {
     paint: { "#dd9455": "#b8402a", "#7a3b1a": "#4a1410", "#d3203f": "#3f9a4a" },
   },
   donut: {
-    name: "Strawberry Donut",
-    paint: { "#fff0d2": "#ff9dbd", "#d08a3c": "#7a4428", "#b8732c": "#5a2e1c", "#8a4d26": "#d3486e" },
+    name: "Chocolate Donut",
+    usual: "Vanilla Donut",
+    paint: { "#fff0d2": "#66351f", "#d08a3c": "#d9a05c", "#b8732c": "#9a5a2a", "#8a4d26": "#4a2616" },
   },
   lechon: {
     name: "Lechon de Leche",

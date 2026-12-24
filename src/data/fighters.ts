@@ -136,7 +136,7 @@ export const fighters: FighterSpec[] = [
   },
   {
     id: "donut",
-    name: "Glazed Donut",
+    name: "Donut",
     finisherName: "Donut roll",
     blurb: "Rolls in hot and flattens the queue.",
     color: "#ef7f9f",

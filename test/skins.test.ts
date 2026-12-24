@@ -53,6 +53,11 @@ describe("second flavors", () => {
     expect(cuts(makeLook("crinkle", skins.crinkle, 1).root)).toEqual(["secondOnly"]);
   });
 
+  test("two donuts are vanilla and chocolate", () => {
+    const m = match("donut", "donut");
+    expect([dishName(m, 0), dishName(m, 1)]).toEqual(["Vanilla Donut", "Chocolate Donut"]);
+  });
+
   test("different fighters keep their usual look and name", () => {
     const m = match("cone", "stack");
     expect([skinFor(m, 0), skinFor(m, 1)]).toEqual([null, null]);

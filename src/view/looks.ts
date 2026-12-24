@@ -442,7 +442,7 @@ const looks: Record<FighterId, () => Rig> = {
     return rig;
   },
 
-  // A glazed ring donut whose hole is a wide open mouth.
+  // An iced ring donut whose hole is a wide open mouth.
   donut() {
     const rig = makeRig({
       hip: 0.6, legRadius: 0.1, armLength: 0.72, armRadius: 0.1, shoulder: [0.54, 0.42], headY: 0.98,
