@@ -14,7 +14,7 @@ export type ServerMessage =
   | { t: "waiting"; code: string | null }
   | { t: "start"; side: Side; names: [string, string]; fighters: [string, string] }
   | { t: "state"; match: Snapshot; inputs: [number, number]; events: GameEvent[] }
-  | { t: "over"; question: string }
+  | { t: "over" }
   | { t: "rematchWanted" }
   | { t: "left" }
   /** `dropped` means the connection failed, so the same request may well work next time. */

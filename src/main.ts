@@ -1,6 +1,5 @@
 import { playMusic, sfx, toggleMute, unlockAudio } from "./audio.ts";
 import { fighterById, fighters } from "./data/fighters.ts";
-import { questions } from "./data/questions.ts";
 import { type Brain, createBrain, think } from "./game/ai.ts";
 import { kits } from "./game/moves.ts";
 import { FPS, createMatch, noInput, step } from "./game/sim.ts";
@@ -56,7 +55,6 @@ let mode: Mode = "bot";
 let match: Match | null = null;
 let viewer: Side = 0;
 let names: [string, string] = ["", ""];
-let question = "";
 let brains: [Brain, Brain] = [createBrain(), createBrain()];
 let last: Input = noInput;
 let remote: [Input, Input] = [noInput, noInput];
@@ -68,7 +66,6 @@ let resultsIn = 0;
 let resultsAge = 0;
 /** What the rematch line says. News can arrive before the receipt has printed. */
 let news: { text: string; canAsk: boolean } | null = null;
-let deck: string[] = [];
 let connecting = false;
 /** The code from a friend's link. The menu asks for a name and fighter before joining with it. */
 let invite = new URLSearchParams(location.search).get("code")?.trim() || null;
@@ -140,7 +137,6 @@ function receive(message: ServerMessage): void {
       message.events.forEach(react);
       break;
     case "over":
-      question = message.question;
       resultsIn = 1.6;
       break;
     case "rematchWanted":
@@ -158,7 +154,7 @@ function receive(message: ServerMessage): void {
   }
 }
 
-/** The result is in, so the receipt and its question still get shown whatever happens to the connection. */
+/** The result is in, so the receipt still gets shown whatever happens to the connection. */
 function matchOver(): boolean {
   return screen === "results" || resultsIn > 0;
 }
@@ -239,11 +235,6 @@ function react(e: GameEvent): void {
   }
 }
 
-function drawQuestion(): string {
-  if (!deck.length) deck = [...questions].sort(() => Math.random() - 0.5);
-  return deck.pop() ?? "What did you have for lunch?";
-}
-
 function walkMenu(now: Input): void {
   if (now.y !== 0 && now.y !== last.y) ui.moveFocus(-now.y);
 }
@@ -282,10 +273,9 @@ function updateFight(dt: number, now: Input): void {
   ui.drawHud(match, dt);
   if (resultsIn > 0 && (resultsIn -= dt) <= 0) {
     if (mode === "demo") return openMenu();
-    if (mode === "bot") question = drawQuestion();
     resultsAge = 0;
     sfx.print();
-    ui.showResults(match, names, viewer, mode === "bot", question);
+    ui.showResults(match, names, viewer);
     if (news) ui.setRematch(news.text, news.canAsk);
     go("results");
   }

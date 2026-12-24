@@ -1,5 +1,4 @@
 import { fighters } from "../data/fighters.ts";
-import { questions } from "../data/questions.ts";
 import { createMatch, noInput, step } from "../game/sim.ts";
 import type { GameEvent, Input, Match, Side } from "../game/types.ts";
 import { type ClientMessage, type ServerMessage, cleanName, fromBits, pack, toBits } from "./protocol.ts";
@@ -191,8 +190,7 @@ export class Rooms {
       }
       if (ended) {
         room.over = true;
-        const question = questions[Math.floor(Math.random() * questions.length)]!;
-        for (const seat of room.seats) seat.player.send({ t: "over", question });
+        for (const seat of room.seats) seat.player.send({ t: "over" });
       }
     }
   }

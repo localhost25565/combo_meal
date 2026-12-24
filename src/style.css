@@ -138,8 +138,6 @@ kbd { font: 700 1rem/1 var(--body); min-width: 29px; padding: 6px 8px; text-alig
 .receipt th, .receipt td { padding: 4px 0; }
 .receipt tr:first-child > * { padding-top: 12px; color: #6a5b8f; }
 .receipt tr:last-child > * { padding-bottom: 12px; }
-.answers { margin-top: 18px; font-weight: 700; font-size: 1.15rem; color: #c21f55; }
-.question { font-size: 1.75rem; line-height: 1.18; font-weight: 700; margin-top: 4px; text-wrap: pretty; }
 @keyframes print { from { transform: translateY(-100%); } }
 
 @media (max-height: 700px) {

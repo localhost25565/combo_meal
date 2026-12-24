@@ -64,7 +64,7 @@ describe("rooms", () => {
     expect(b.last("start")).toBeUndefined();
   });
 
-  test("inputs move the right fighter, quick taps count, and a full match ends with a question and a rematch", () => {
+  test("inputs move the right fighter, quick taps count, and a full match ends with a result and a rematch", () => {
     const { rooms, a, b } = paired();
     let frames = 0;
     while (!a.last("over") && frames < 60 * 200) {
@@ -77,7 +77,7 @@ describe("rooms", () => {
       frames++;
     }
     expect(a.last("state")!.match.winner).toBe(0);
-    expect(b.last("over")!.question).toBe(a.last("over")!.question);
+    expect(b.last("over")).toBeDefined();
     expect(encode(a.last("state")!).length).toBeLessThan(2000);
 
     a.inbox.length = b.inbox.length = 0;

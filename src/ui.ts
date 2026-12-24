@@ -312,7 +312,7 @@ export class UI {
     this.callTimer = seconds;
   }
 
-  showResults(match: Match, names: [string, string], viewer: Side, bot: boolean, question: string): void {
+  showResults(match: Match, names: [string, string], viewer: Side): void {
     const { winner } = match;
     const order: [Side, Side] = viewer === 0 ? [0, 1] : [1, 0];
     const line = (label: string, value: (side: Side) => string | number) =>
@@ -325,12 +325,6 @@ export class UI {
       line("Biggest combo", (s) => stats(s).bestCombo),
       line("Damage served", (s) => stats(s).damage.toFixed(0)));
 
-    const loser = winner === null ? null : names[winner === 0 ? 1 : 0];
-    const answers =
-      loser === null ? "You both answer out loud:"
-      : bot && winner === viewer ? "Bots can't talk, so ask someone nearby:"
-      : `${loser} answers out loud:`;
-
     this.rematchNote.textContent = "";
     this.rematchButton = button("go", "Rematch", () => this.handlers.rematch());
     this.results.replaceChildren(
@@ -341,9 +335,7 @@ export class UI {
       el("div", "printer", el("div", "receipt",
         el("p", "receipt-top", "Combo Meal"),
         el("h2", "", winner === null ? "It's a draw" : `${names[winner]} wins`),
-        table,
-        el("p", "answers", answers),
-        el("p", "question", question))));
+        table)));
     this.show("results");
   }
 

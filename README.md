@@ -1,8 +1,7 @@
 # Combo Meal
 
-A short online 3D fighting game for breaking the ice at events. Rounds last 30 seconds, first to two
-wins, and the loser answers a question out loud. All eight fighters are original characters based on
-US and Filipino food.
+A short online 3D fighting game. Rounds last 30 seconds and first to two wins. All eight fighters are
+original characters based on US and Filipino food.
 
 Built with Bun, Three.js and TypeScript (types only: no enums, namespaces or other TS-only runtime code).
 Made for desktop browsers and a keyboard.
@@ -59,7 +58,6 @@ Matches live in memory on one server, so a restart or new deploy ends them.
 
 | To change | Edit |
 | --- | --- |
-| Ice breaker questions | `src/data/questions.ts` |
 | Fighter names, stats, finishers | `src/data/fighters.ts` |
 | Combos, kicks, jump and duck attacks | `src/game/moves.ts` |
 | How fighters look | `src/view/looks.ts` |
@@ -71,4 +69,4 @@ Matches live in memory on one server, so a restart or new deploy ends them.
 
 Push to a Git repository, then in Render choose New, Blueprint and pick it. `render.yaml` does the rest.
 Free services sleep after 15 minutes without traffic and take about a minute to wake, so open the game
-shortly before the event or use a paid instance that day.
+shortly before you need it or use a paid instance.
