@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { fighterById, fighters } from "../src/data/fighters.ts";
+import { moveFor, scaled } from "../src/game/moves.ts";
 import { MAX_HP, noInput } from "../src/game/sim.ts";
 import { type Training, chooseDrill, createTraining, createTrainingMatch, dummyModes, nextDummy, progress, resetTraining, stepTraining } from "../src/game/training.ts";
 import type { Input, Match } from "../src/game/types.ts";
@@ -14,8 +15,14 @@ function follow(t: Training, m: Match, f: number, gap: number): Input {
   if (!next || t.nextIn > 0) return noInput;
   const pressed = f % gap < 3;
   if (next.move === "air") return me.y > 0 ? { ...noInput, punch: me.vy < 0 && pressed } : { ...noInput, x: 1, y: f % 2 };
+  if (next.move === "parry") {
+    if (dummy.state !== "attack" || !dummy.move) return noInput;
+    // A tap just before the hit, not a held block.
+    const startup = scaled(moveFor(dummy.spec, dummy.move as "kick").startup, dummy.spec);
+    return { ...noInput, block: dummy.t >= startup - 4 };
+  }
   if (at === 0 && dummy.x - me.x > 1.3) return { ...noInput, x: 1 };
-  return { ...noInput, y: next.keys.includes("S") ? -1 : 0, punch: pressed && next.keys.includes("Space"), kick: pressed && next.keys.includes("Enter") };
+  return { ...noInput, y: next.keys.includes("S") ? -1 : 0, block: next.keys.includes("Tab"), punch: pressed && next.keys.includes("Space"), kick: pressed && next.keys.includes("Enter") };
 }
 
 describe("training", () => {

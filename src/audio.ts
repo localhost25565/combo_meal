@@ -63,6 +63,7 @@ export const sfx = {
   hit() { hiss(0.09, 0.8, 1500); tone({ from: 190, to: 70, length: 0.12, gain: 0.7 }); },
   heavy() { hiss(0.18, 1, 900); tone({ from: 150, to: 38, length: 0.28, gain: 1 }); },
   block() { hiss(0.05, 0.5, 3200); tone({ from: 420, to: 300, length: 0.07, gain: 0.3, type: "square" }); },
+  parry() { for (const f of [1318, 1976]) tone({ from: f, length: 0.4, gain: 0.22, type: "triangle" }); hiss(0.06, 0.5, 5000); },
   whiff() { hiss(0.11, 0.16, 2400); },
   special() { tone({ from: 220, to: 880, length: 0.3, gain: 0.3, type: "sawtooth" }); hiss(0.3, 0.25, 4000); },
   shoot() { hiss(0.07, 0.3, 3000); tone({ from: 700, to: 320, length: 0.08, gain: 0.18, type: "triangle" }); },

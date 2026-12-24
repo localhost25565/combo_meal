@@ -28,7 +28,8 @@ Then open http://localhost:3000.
 | W S | Jump, duck | Move between buttons |
 | Space | Punch. Keep tapping for the fighter's combo | Press the button |
 | Enter | Kick. With a full bar, the finisher | Press the button |
-| Tab | Hold to block | |
+| Tab | Hold to block. Tap just before a hit to parry | |
+| Tab + Space | Throw | |
 
 You are always on the left of your own screen, so D is always toward your opponent.
 
@@ -36,6 +37,8 @@ You are always on the left of your own screen, so D is always toward your oppone
 - Duck and kick trips. Jump and press either attack for a jump attack.
 - Block a launcher or a trip and they are open for a moment, so hit back.
 - Duck under punches and thrown food. Jump over trips and shockwaves.
+- Throw people who keep blocking. Jumping beats a throw, and so does throwing back at the same moment.
+- A parry costs nothing and leaves them open. Hammering block never parries.
 - Blocking too long breaks your guard.
 - Esc leaves a match.
 

@@ -103,6 +103,13 @@ describe("rooms", () => {
     presses.push(given().punch, given().punch, given().punch);
     expect(presses).toEqual([true, false, true, false]);
 
+    // Block too, because a quick tap of it is a parry.
+    a.say(bits({ block: true }));
+    a.say(bits({}));
+    a.say(bits({ block: true }));
+    a.say(bits({}));
+    expect([given().block, given().block, given().block]).toEqual([true, false, false]);
+
     a.say(bits({ y: -1, kick: true }));
     a.say(bits({}));
     expect(given()).toMatchObject({ y: -1, kick: true });

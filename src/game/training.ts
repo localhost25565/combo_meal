@@ -3,8 +3,14 @@ import { FPS, MAX_HP, MAX_METER, ROUND_SECONDS, canAct, createMatch, noInput, st
 import type { FighterSpec, Input, Match, MoveId } from "./types.ts";
 
 /** One hit of a drill, and the keys that throw it. Keys in the same step are held together. */
-export type DrillStep = { move: MoveId; keys: string[] };
-export type Drill = { name: string; hint: string; steps: DrillStep[] };
+export type DrillStep = { move: MoveId | "parry"; keys: string[] };
+export type Drill = {
+  name: string;
+  hint: string;
+  steps: DrillStep[];
+  /** What the dummy has to do for this drill, whatever it is set to. */
+  dummy?: DummyMode;
+};
 
 export const dummyModes = ["Stands still", "Ducks", "Jumps", "Blocks", "Attacks"] as const;
 export type DummyMode = (typeof dummyModes)[number];
@@ -17,7 +23,7 @@ export type Training = {
   done: Set<number>;
   dummy: DummyMode;
   /** The moves that have landed in this combo, in order. */
-  landed: MoveId[];
+  landed: DrillStep["move"][];
   last: { hits: number; damage: number };
   /** Frames until the next drill comes up. 0 when nothing was just finished. */
   nextIn: number;
@@ -43,6 +49,8 @@ export function drillsFor(spec: FighterSpec): Drill[] {
     { name: "Launcher", hint: "Sends them up. Risky if they block it.", steps: [{ move: "launcher", keys: ["S", "Space"] }] },
     { name: "Combo launcher", hint: "Kick after a punch to launch.", steps: [punch(0), punch(1), launch] },
     { name: "Air combo", hint: "Launch them, then punch before they land.", steps: [punch(0), punch(1), launch, punch(0)] },
+    { name: "Throw", hint: "Goes through a block. Get close first.", steps: [{ move: "throw", keys: ["Tab", "Space"] }], dummy: "Blocks" },
+    { name: "Parry", hint: "Tap block just before a hit, then punch.", steps: [{ move: "parry", keys: ["Tab"] }, punch(0)], dummy: "Attacks" },
     { name: spec.finisherName, hint: "Your bar is full, so kick is your finisher.", steps: [finish] },
     { name: "Launcher to finisher", hint: "Kick the moment your launcher hits.", steps: [{ move: "launcher", keys: ["S", "Space"] }, finish] },
   ];
@@ -79,6 +87,8 @@ export function resetTraining(t: Training, m: Match): void {
 
 export function chooseDrill(t: Training, index: number): void {
   t.current = (index + t.drills.length) % t.drills.length;
+  t.plan = [];
+  t.wait = 40;
   t.landed = [];
   t.nextIn = 0;
 }
@@ -87,6 +97,11 @@ export function nextDummy(t: Training): void {
   t.dummy = dummyModes[(dummyModes.indexOf(t.dummy) + 1) % dummyModes.length]!;
   t.plan = [];
   t.wait = 30;
+}
+
+/** What the dummy is doing now. */
+export function dummyDoing(t: Training): DummyMode {
+  return t.drills[t.current]!.dummy ?? t.dummy;
 }
 
 /** How many steps of the current drill have landed. */
@@ -109,9 +124,10 @@ export function stepTraining(t: Training, m: Match, input: Input, random: () => 
 
   let finished = false;
   for (const e of m.events) {
+    if (e.type === "parry" && e.side === 0) t.landed = ["parry"];
     if (e.type !== "hit" || e.side !== 1) continue;
     if (e.combo === 1) {
-      t.landed = [];
+      if (t.landed[0] !== "parry") t.landed = [];
       t.last = { hits: 0, damage: 0 };
     }
     t.last.hits = e.combo;
@@ -127,7 +143,8 @@ export function stepTraining(t: Training, m: Match, input: Input, random: () => 
       if (i === t.current && t.nextIn === 0) finished = true;
     });
   }
-  if (me.combo === 0) t.landed = [];
+  // A parry counts for as long as it leaves the dummy open.
+  if (me.combo === 0 && !(t.landed[0] === "parry" && !canAct(dummy))) t.landed = [];
 
   if (finished) t.nextIn = PRAISE_FRAMES;
   else if (t.nextIn > 1) t.nextIn--;
@@ -148,7 +165,7 @@ const hold = (input: Input, frames: number): Input[] => Array.from({ length: fra
 
 function dummyInput(t: Training, m: Match, random: () => number): Input {
   const [me, dummy] = m.fighters;
-  switch (t.dummy) {
+  switch (dummyDoing(t)) {
     case "Stands still": return noInput;
     case "Ducks": return { ...noInput, y: -1 };
     case "Jumps": return { ...noInput, y: m.t % 70 < 2 ? 1 : 0 };

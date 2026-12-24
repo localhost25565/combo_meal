@@ -15,7 +15,7 @@ export type Input = {
 };
 
 /** p0, p1 and so on are the steps of a fighter's own punch combo. */
-export type MoveId = `p${number}` | "kick" | "launcher" | "low" | "air" | "finisher";
+export type MoveId = `p${number}` | "kick" | "launcher" | "low" | "air" | "throw" | "finisher";
 
 export type StateName =
   | "idle"
@@ -95,12 +95,15 @@ export type Fighter = {
   /** Set when a finisher lands the KO: whose finisher it was. */
   servedBy: FighterId | null;
   prev: Input;
+  /** Above 0, a hit that lands now is parried. Counts down past 0 until the next tap of block can parry. */
+  parry: number;
   buffer: MoveButton | null;
   bufferAge: number;
   stats: Stats;
 };
 
-export type MoveButton = "punch" | "kick";
+/** Punch while holding block is a throw. */
+export type MoveButton = "punch" | "kick" | "throw";
 
 export type ShotKind = "fry" | "ice" | "egg" | "pizza" | "pearl";
 
@@ -139,6 +142,9 @@ export type GameEvent =
   | { type: "fight" }
   | { type: "hit"; side: Side; x: number; y: number; z: number; damage: number; heavy: boolean; combo: number }
   | { type: "block"; side: Side; x: number; y: number; z: number }
+  | { type: "parry"; side: Side; x: number; y: number; z: number }
+  | { type: "throw"; side: Side }
+  | { type: "throwBreak"; x: number; y: number; z: number }
   | { type: "whiff"; side: Side; heavy: boolean }
   | { type: "finisher"; side: Side }
   | { type: "shoot"; side: Side; kind: ShotKind }

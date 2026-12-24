@@ -97,6 +97,9 @@ function read(brain: Brain, reads: Reads, me: Fighter, foe: Fighter, distance: n
   }
   if (brain.plan.length > 0) return null;
 
+  // A parry left them reeling.
+  if (foe.state === "hitstun" && me.state === "guard" && distance < 1.7) return press(brain, ["punch", "punch", "kick", "punch"]);
+
   if (reads.react > 0) reads.react--;
   if (reads.react === 0 && distance < 2.6) {
     reads.react = -1;
@@ -161,6 +164,13 @@ export function think(m: Match, side: Side, brain: Brain, random: () => number):
     brain.hold = { ...noInput, x: forward };
     brain.think = Math.min(brain.think, 10);
     return brain.hold;
+  }
+
+  // Someone hiding behind a block gets thrown.
+  if (foe.state === "guard" && random() < 0.15 + brain.skill * 0.4) {
+    const grab = { ...noInput, block: true, punch: true };
+    brain.plan = [grab];
+    return grab;
   }
 
   const roll = random();

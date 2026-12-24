@@ -67,7 +67,7 @@ export class Rooms {
         const seat = player.room?.seats.find((s) => s.player === player);
         if (!seat || !Number.isInteger(message.bits)) return;
         const now = fromBits(message.bits);
-        for (const key of ["punch", "kick"] as const) if (now[key] && !seat.held[key]) seat.tapped[key] = true;
+        for (const key of ["punch", "kick", "block"] as const) if (now[key] && !seat.held[key]) seat.tapped[key] = true;
         if (now.y !== 0 && now.y !== seat.held.y) seat.tapped.y = now.y;
         seat.held = now;
         break;
@@ -208,11 +208,11 @@ function takeInput(seat: Seat): Input {
   const { held, tapped, last } = seat;
   // Messages can arrive in clumps. A press that follows another one waits for a step with the button up,
   // because the fight only counts a button going down.
-  const again = { punch: tapped.punch && last.punch, kick: tapped.kick && last.kick };
+  const again = { punch: tapped.punch && last.punch, kick: tapped.kick && last.kick, block: tapped.block && last.block };
   const input: Input = {
     x: held.x,
     y: tapped.y || held.y,
-    block: held.block,
+    block: !again.block && (held.block || tapped.block),
     punch: !again.punch && (held.punch || tapped.punch),
     kick: !again.kick && (held.kick || tapped.kick),
   };

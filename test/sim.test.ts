@@ -55,6 +55,10 @@ describe("fighting", () => {
 
   test("a held block never lets a string through", () => {
     const m = ready("crinkle", "frank", 1);
+    // Already blocking, so the first hit is blocked and not parried.
+    run(m, 20, undefined, () => ({ ...noInput, block: true }));
+    m.fighters[0].x = -0.5;
+    m.fighters[1].x = 0.5;
     run(m, 60, (f) => ({ ...noInput, punch: f % 8 < 3 }), () => ({ ...noInput, block: true }));
     expect(m.fighters[1].hp).toBe(MAX_HP);
     expect(m.fighters[1].stats.blocks).toBeGreaterThanOrEqual(3);
@@ -130,6 +134,100 @@ describe("fighting", () => {
       expect(best).toBeGreaterThanOrEqual(2);
       expect(m.fighters[1].hp).toBeGreaterThan(60);
     }
+  });
+
+  const guard = () => ({ ...noInput, block: true });
+  const grab = (f: number) => ({ ...noInput, block: f >= 2 && f < 6, punch: f >= 3 && f < 6 });
+
+  test.each(fighters.map((f) => f.id))("%s: a throw beats blocking, and jumping beats a throw", (id) => {
+    const m = ready(id, "frank", 1.1);
+    run(m, 20, undefined, guard);
+    const seen = run(m, 40, grab, guard);
+    expect(seen.some((e) => e.type === "throw")).toBe(true);
+    expect(m.fighters[1].hp).toBeLessThan(MAX_HP - 5);
+    const jumped = ready(id, "frank", 1.1);
+    run(jumped, 40, grab, (f) => ({ ...noInput, y: f === 5 ? 1 : 0 }));
+    expect(jumped.fighters[1].hp).toBe(MAX_HP);
+  });
+
+  test("a jab beats a throw, and a missed throw can be punished", () => {
+    const jabbed = ready("stack", "crinkle", 1.1);
+    const seen = run(jabbed, 30, grab, tap("punch", 3));
+    expect(seen.some((e) => e.type === "throw")).toBe(false);
+    expect(jabbed.fighters[0].hp).toBeLessThan(MAX_HP);
+    const missed = ready("stack", "frank", 3.4);
+    run(missed, 22, grab);
+    expect(missed.fighters[0].state).toBe("attack");
+  });
+
+  test("two throws at once break apart without damage, whoever is first by a frame or two", () => {
+    for (const late of [0, 1, 3]) {
+      const m = ready("stack", "frank", 1.1);
+      const seen = run(m, 40, grab, (f) => grab(f - late));
+      expect(seen.some((e) => e.type === "throwBreak")).toBe(true);
+      expect(m.fighters.map((f) => f.hp)).toEqual([MAX_HP, MAX_HP]);
+      expect(m.fighters[1].x - m.fighters[0].x).toBeGreaterThan(1.5);
+    }
+  });
+
+  test("someone reeling from a hit or a block cannot be thrown", () => {
+    for (const state of ["hitstun", "blockstun"] as const) {
+      const m = ready("stack", "frank", 1.1);
+      Object.assign(m.fighters[1], { state, t: 0, stun: 60 });
+      expect(run(m, 20, grab).some((e) => e.type === "throw")).toBe(false);
+    }
+  });
+
+  /** Player two starts blocking `early` frames before a kick lands. */
+  function timed(early: number, id = "stack"): { m: Match; seen: GameEvent[] } {
+    const probe = ready(id, "frank", 1.2);
+    let lands = 0;
+    while (!run(probe, 1, () => ({ ...noInput, kick: lands === 0 })).some((e) => e.type === "hit")) lands++;
+    const m = ready(id, "frank", 1.2);
+    return { m, seen: run(m, lands + 14, tap("kick", 0), (f) => ({ ...noInput, block: f >= lands - early })) };
+  }
+
+  test.each(fighters.map((f) => f.id))("%s: a block timed to the hit parries it, and punch then lands for free", (id) => {
+    const { m, seen } = timed(3, id);
+    expect(seen.some((e) => e.type === "parry" && e.side === 1)).toBe(true);
+    expect(m.fighters[1].hp).toBe(MAX_HP);
+    expect(m.fighters[1].guard).toBe(100);
+    expect(m.fighters[0].state).toBe("hitstun");
+    run(m, 30, guard, tap("punch", 0));
+    expect(m.fighters[0].hp).toBeLessThan(MAX_HP);
+  });
+
+  test("blocking early is only a block, and hammering block never parries", () => {
+    const early = timed(12).seen;
+    expect(early.some((e) => e.type === "parry")).toBe(false);
+    expect(early.some((e) => e.type === "block")).toBe(true);
+    for (const every of [4, 6, 10, 16]) {
+      const m = ready("stack", "frank", 1.2);
+      // The very first tap is a fair one, so it goes by before the kicks start.
+      const seen = run(m, 300, (f) => ({ ...noInput, x: 1, kick: f > 30 && f % 40 < 2 }), (f) => ({ ...noInput, block: f % every < every / 2 }));
+      expect(seen.some((e) => e.type === "parry" && e.side === 1)).toBe(false);
+    }
+  });
+
+  test("a parried jump attack knocks them out of the air, and a finisher is not staggered", () => {
+    const m = ready("stack", "frank", 1.3);
+    let tapped = false;
+    const seen: GameEvent[] = [];
+    for (let f = 0; f < 60; f++) {
+      const [a] = m.fighters;
+      if (a.move === "air" && a.t >= 2) tapped = true;
+      seen.push(...run(m, 1, () => ({ ...noInput, y: f < 3 ? 1 : 0, punch: f === 22 }), () => ({ ...noInput, block: tapped })));
+      if (seen.some((e) => e.type === "parry")) break;
+    }
+    expect(seen.some((e) => e.type === "parry")).toBe(true);
+    expect(m.fighters[0].state).toBe("launched");
+    run(m, 60);
+    expect(m.fighters[0].y).toBe(0);
+    const fin = ready("isaw", "frank", 1.3);
+    fin.fighters[0].meter = 100;
+    const caught = run(fin, 60, tap("kick", 0), (f) => ({ ...noInput, block: f >= 36 }));
+    expect(caught.some((e) => e.type === "parry")).toBe(true);
+    expect(fin.fighters[0].state).toBe("attack");
   });
 
   test("blocking forever breaks the guard", () => {

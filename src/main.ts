@@ -239,6 +239,9 @@ function react(e: GameEvent): void {
       break;
     }
     case "block": sfx.block(); break;
+    case "parry": sfx.parry(); ui.announce("Parry!", 0.45); break;
+    case "throw": sfx.whiff(); break;
+    case "throwBreak": sfx.block(); ui.announce("Broke free!", 0.5); break;
     case "whiff": sfx.whiff(); break;
     case "finisher": sfx.special(); ui.announce(`${match.fighters[e.side].spec.finisherName}!`, 0.8); break;
     case "shoot": sfx.shoot(); break;

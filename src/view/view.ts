@@ -244,6 +244,15 @@ export class View {
       case "block":
         this.effects.flash(e, "#8fe3ff", 0.42);
         break;
+      case "parry":
+        this.effects.flash(e, "#ffffff", 1.1, 0.28);
+        this.effects.flash(e, "#d4ec4a", 0.8, 0.34);
+        this.quake = Math.max(this.quake, 0.5);
+        break;
+      case "throwBreak":
+        this.effects.flash(e, "#ffb238", 0.9, 0.25);
+        this.quake = Math.max(this.quake, 0.5);
+        break;
       case "slam":
         this.quake = 1.2;
         this.effects.crumble({ x: e.x, y: 0.1, z: e.z }, ["#fff3e2", "#ff8fb0", "#ffffff"], 30, 4);

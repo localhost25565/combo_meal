@@ -182,12 +182,19 @@ export const kits: Record<FighterId, Kit> = {
   },
 };
 
+/** Everyone's throw. It goes straight through a block, but misses anyone in the air and is slow to recover. */
+const grab: Move = {
+  anim: "strikeBoth", height: "mid", startup: 7, active: 3, recovery: 27, range: 1, damage: 13, hitstun: 30, push: 0.13,
+  launch: 0.1, heavy: true, lunge: 0.05, spin: false,
+};
+
 export function moveFor(spec: FighterSpec, id: Exclude<MoveId, "finisher">): Move {
   const kit = kits[spec.id];
   if (id === "kick") return kit.kick;
   if (id === "launcher") return kit.launcher;
   if (id === "low") return kit.low;
   if (id === "air") return kit.air;
+  if (id === "throw") return grab;
   return kit.combo[Number(id.slice(1))]!;
 }
 

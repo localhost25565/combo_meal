@@ -23,6 +23,11 @@ const JUMP_SPEED = 0.148;
 const JUMP_DRIFT = 0.062;
 const GRAVITY = 0.0072;
 const BUFFER_FRAMES = 10;
+/** How long after tapping block a hit is parried, and how long before another tap can parry again. */
+const PARRY_FRAMES = 6;
+const PARRY_REST = 24;
+/** How long an attacker staggers after being parried. */
+const PARRY_STAGGER = 30;
 const MAX_JUGGLE = 5;
 /** The two biggest finishers do this much of their damage to someone already in the air, as it is a sure hit. */
 const JUGGLE_SLAM = 0.65;
@@ -35,7 +40,7 @@ function makeFighter(side: Side, spec: FighterSpec): Fighter {
   const f: Fighter = {
     side, spec, x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, hx: 1, hz: 0,
     hp: MAX_HP, meter: 50, guard: MAX_GUARD, state: "idle", t: 0, stun: 0,
-    move: null, moveHits: 0, hurtHigh: false, combo: 0, juggle: 0, servedBy: null, prev: noInput, buffer: null, bufferAge: 0,
+    move: null, moveHits: 0, hurtHigh: false, combo: 0, juggle: 0, servedBy: null, parry: -PARRY_REST, prev: noInput, buffer: null, bufferAge: 0,
     stats: { hits: 0, bestCombo: 0, damage: 0, blocks: 0 },
   };
   resetForRound(f);
@@ -58,6 +63,7 @@ function resetForRound(f: Fighter): void {
   f.moveHits = 0;
   f.move = null;
   f.servedBy = null;
+  f.parry = -PARRY_REST;
   setState(f, "idle");
 }
 
@@ -143,8 +149,10 @@ function readButtons(f: Fighter, input: Input): void {
   if (f.buffer && ++f.bufferAge > BUFFER_FRAMES) f.buffer = null;
   const pressed: MoveButton | null =
     input.kick && !f.prev.kick ? "kick"
-    : input.punch && !f.prev.punch ? "punch"
+    : input.punch && !f.prev.punch ? (input.block ? "throw" : "punch")
     : null;
+  // Tapping again too soon starts the rest over, so hammering block never parries.
+  if (input.block && !f.prev.block) f.parry = f.parry <= -PARRY_REST ? PARRY_FRAMES : 0;
   if (pressed) {
     f.buffer = pressed;
     f.bufferAge = 0;
@@ -162,6 +170,7 @@ function face(m: Match, f: Fighter): void {
 
 function updateFighter(m: Match, f: Fighter, input: Input, live: boolean): void {
   f.t++;
+  if (f.parry > -PARRY_REST) f.parry--;
   if (f.state !== "guard" && f.state !== "blockstun" && f.state !== "dizzy") {
     f.guard = Math.min(MAX_GUARD, f.guard + 0.45);
   }
@@ -260,7 +269,7 @@ function actFreely(m: Match, f: Fighter, input: Input): void {
   const duck = input.y < 0;
   if (f.buffer) {
     const kick = f.buffer === "kick";
-    startMove(m, f, kick && f.meter >= MAX_METER ? "finisher" : duck ? (kick ? "low" : "launcher") : kick ? "kick" : "p0");
+    startMove(m, f, f.buffer === "throw" ? "throw" : kick && f.meter >= MAX_METER ? "finisher" : duck ? (kick ? "low" : "launcher") : kick ? "kick" : "p0");
     return;
   }
   if (input.block) {
@@ -326,8 +335,8 @@ function updateAttack(m: Match, f: Fighter): void {
     }
     // A buffered press continues the string once this hit is out.
     if (f.t > startup + move.active && f.buffer) {
-      const finish = f.buffer === "kick" && f.moveHits > 0 && f.meter >= MAX_METER;
-      const next = finish ? "finisher" : nextMove(f.spec, f.move, f.buffer);
+      const finish = f.buffer === "kick" && f.moveHits > 0 && f.meter >= MAX_METER && f.move !== "throw";
+      const next = finish ? "finisher" : f.buffer === "throw" ? null : nextMove(f.spec, f.move, f.buffer);
       if (next) {
         startMove(m, f, next);
         return;
@@ -343,10 +352,31 @@ function updateAttack(m: Match, f: Fighter): void {
 function tryHit(m: Match, f: Fighter, move: Move): void {
   if (f.moveHits > 0 || !inReach(m, f, move.range * f.spec.reach, 0.5)) return;
   const o = other(m, f.side);
+  if (f.move === "throw") return tryThrow(m, f, o, move);
   if (move.height === "high" && ducking(o)) return;
   if (o.state !== "launched" && o.y > (move.height === "low" ? 0.3 : 1.25)) return;
   f.moveHits = 1;
   strike(m, f, { damage: move.damage, hitstun: move.hitstun, push: move.push, launch: move.launch, heavy: move.heavy });
+}
+
+function tryThrow(m: Match, f: Fighter, o: Fighter, move: Move): void {
+  // Nobody can be thrown out of the air, or while already reeling from a hit or a block.
+  if (o.y > 0 || !(canAct(o) || o.state === "attack" || o.state === "dizzy")) return;
+  f.moveHits = 1;
+  if (o.move === "throw" && o.moveHits === 0) {
+    // Both went for it, so they push each other away.
+    m.events.push({ type: "throwBreak", x: (f.x + o.x) / 2, y: 1.2, z: (f.z + o.z) / 2 });
+    for (const one of [f, o]) {
+      setState(one, "blockstun", 16);
+      one.buffer = null;
+      one.vx = -one.hx * 0.13;
+      one.vz = -one.hz * 0.13;
+    }
+    m.hitstop = 6;
+    return;
+  }
+  m.events.push({ type: "throw", side: f.side });
+  strike(m, f, { damage: move.damage, hitstun: move.hitstun, push: move.push, launch: move.launch, heavy: true, grab: true });
 }
 
 function inReach(m: Match, f: Fighter, range: number, width: number): boolean {
@@ -628,6 +658,8 @@ type Blow = {
   launch: number;
   heavy: boolean;
   finisher?: boolean;
+  /** Blocking does not help against a throw. */
+  grab?: boolean;
   /** Where the blow came from, when it is not the attacker's own body. */
   from?: { x: number; z: number };
 };
@@ -650,7 +682,11 @@ function strike(m: Match, attacker: Fighter, blow: Blow): boolean {
   const at = { x: target.x - px * 0.3, y: target.y + (blow.heavy ? 1.05 : 1.3), z: target.z - pz * 0.3 };
 
   // Holding block always works, including on the single idle frame between two blocked hits.
-  const guarding = target.state === "guard" || target.state === "blockstun" || (canAct(target) && target.prev.block);
+  const guarding = !blow.grab && (target.state === "guard" || target.state === "blockstun" || (canAct(target) && (target.prev.block || target.parry > 0)));
+  if (guarding && target.parry > 0) {
+    parried(m, attacker, target, blow, at);
+    return false;
+  }
   if (guarding) {
     target.guard -= blow.damage * 3.4;
     target.stats.blocks++;
@@ -675,7 +711,8 @@ function strike(m: Match, attacker: Fighter, blow: Blow): boolean {
   attacker.combo++;
   // Long combos hurt less per hit so one mistake never costs the whole round.
   const scale = Math.max(0.35, 1 - (attacker.combo - 1) * 0.1);
-  const damage = Math.min(target.hp, blow.damage * attacker.spec.power * scale);
+  // Throws cost the same whoever does them.
+  const damage = Math.min(target.hp, blow.damage * (blow.grab ? 1 : attacker.spec.power) * scale);
   target.hp -= damage;
   if (target.hp < 0.01) target.hp = 0;
   attacker.meter = Math.min(MAX_METER, attacker.meter + (blow.finisher ? 0 : damage * 1.5));
@@ -708,6 +745,24 @@ function strike(m: Match, attacker: Fighter, blow: Blow): boolean {
   m.hitstop = finished ? 16 : blow.heavy ? 7 : 4;
   m.events.push({ type: "hit", side: target.side, ...at, damage, heavy: blow.heavy, combo: attacker.combo });
   return true;
+}
+
+/** A block timed to the hit costs nothing. It also staggers the attacker, unless they threw something or it is a finisher. */
+function parried(m: Match, attacker: Fighter, target: Fighter, blow: Blow, at: { x: number; y: number; z: number }): void {
+  target.meter = Math.min(MAX_METER, target.meter + 10);
+  target.stats.blocks++;
+  target.vx = target.vz = 0;
+  setState(target, "guard");
+  m.hitstop = 10;
+  m.events.push({ type: "parry", side: target.side, ...at });
+  if (blow.finisher) return;
+  attacker.buffer = null;
+  attacker.vx = attacker.vz = 0;
+  if (attacker.y > 0) {
+    // Knocked out of a jump attack.
+    attacker.vy = 0.05;
+    setState(attacker, "launched");
+  } else setState(attacker, "hitstun", PARRY_STAGGER);
 }
 
 /** Keeps fighters apart, on the plate, and always on their own sides. */

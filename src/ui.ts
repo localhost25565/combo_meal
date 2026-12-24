@@ -1,7 +1,7 @@
 import { fighters } from "./data/fighters.ts";
 import { kits } from "./game/moves.ts";
 import { FPS, MAX_GUARD, MAX_METER, WINS_NEEDED } from "./game/sim.ts";
-import { type Training, progress } from "./game/training.ts";
+import { type Training, dummyDoing, progress } from "./game/training.ts";
 import type { FighterId, Match, Side } from "./game/types.ts";
 import { NAME_LENGTH } from "./net/protocol.ts";
 
@@ -42,6 +42,9 @@ function button(className: string, label: string, onClick: () => void): HTMLButt
 
 const keycap = (label: string) => el("kbd", "", label);
 const control = (label: string, ...caps: string[]) => el("li", "", el("span", "caps", ...caps.map(keycap)), label);
+
+/** Keys pressed together, joined with a plus. */
+const together = (keys: string[]) => el("span", "step", ...keys.flatMap((k, i) => (i ? ["+", keycap(k)] : [keycap(k)])));
 
 type Bars = { hp: HTMLElement; ghost: HTMLElement; meter: HTMLElement; guard: HTMLElement; wins: HTMLElement; combo: HTMLElement; side: HTMLElement };
 
@@ -218,7 +221,8 @@ export class UI {
       el("ul", "controls",
         control("Back and forward", "A", "D"),
         control("Jump and duck", "W", "S"),
-        control("Hold to block", "Tab"),
+        control("Hold to block. Tap just before a hit to parry", "Tab"),
+        control("Throw. Beats blocking", "Tab", "Space"),
         control(`Punch. Keep tapping for ${kit.comboName}`, "Space"),
         control("Kick. Launches after a punch", "Enter"),
         control(`Full bar: ${f.finisherName}`, "Enter")));
@@ -247,7 +251,7 @@ export class UI {
   /** The training panel: every move with a tick once landed, and the keys for the current one along the bottom. */
   drawTraining(t: Training): void {
     const at = progress(t);
-    const now = [t.current, at, t.nextIn > 0, t.done.size, t.dummy, t.last.hits, t.last.damage.toFixed(0)].join();
+    const now = [t.current, at, t.nextIn > 0, t.done.size, dummyDoing(t), t.last.hits, t.last.damage.toFixed(0)].join();
     if (now === this.coached) return;
     this.coached = now;
     // A button that kept the focus would be pressed again by Space, so none of them can take it.
@@ -257,7 +261,7 @@ export class UI {
       b.addEventListener("pointerdown", (e) => e.preventDefault());
       return b;
     };
-    const keys = (index: number) => el("span", "caps", ...t.drills[index]!.steps.map((s) => el("span", "step", ...s.keys.map(keycap))));
+    const keys = (index: number) => el("span", "caps", ...t.drills[index]!.steps.map((s) => together(s.keys)));
     this.coach.replaceChildren(
       el("header", "", el("h2", "", "Moves"), el("span", "", `${t.done.size} of ${t.drills.length} landed`)),
       el("ol", "", ...t.drills.map((drill, i) => {
@@ -273,13 +277,13 @@ export class UI {
         press("dummy", "", () => this.handlers.dummy()),
         press("recentre", "", () => this.handlers.recentre()),
         press("leave", "", () => this.handlers.cancel())));
-    this.coach.querySelector(".dummy")!.append(keycap("F"), `Dummy: ${t.dummy}`);
+    this.coach.querySelector(".dummy")!.append(keycap("F"), `Dummy: ${dummyDoing(t)}`);
     this.coach.querySelector(".recentre")!.append(keycap("R"), "Back to the middle");
     this.coach.querySelector(".leave")!.append(keycap("Esc"), "Back to menu");
 
     const drill = t.drills[t.current]!;
     const steps = drill.steps.map((s, i) => {
-      const step = el("span", "step", ...s.keys.map(keycap));
+      const step = together(s.keys);
       step.classList.toggle("hit", i < at);
       step.classList.toggle("next", i === at);
       return step;
@@ -321,6 +325,7 @@ export class UI {
       control("Move", "A", "D"),
       control("Jump, duck", "W", "S"),
       control("Block", "Tab"),
+      control("Throw", "Tab", "Space"),
       control("Punch, keep tapping", "Space"),
       control("Kick, or finisher on a full bar", "Enter"));
     this.tip.classList.add("on");
