@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import type { Skin } from "../data/skins.ts";
 import type { FighterId } from "../game/types.ts";
-import { crinkleFry } from "./looks.ts";
-import { ball, box, mesh, pill, repaint, ribbon, softLathe, toon, tube } from "./toon.ts";
+import { crinkleFry, pineapple } from "./looks.ts";
+import { ball, box, mesh, pill, repaint, ribbon, secondOnly, softLathe, toon, tube } from "./toon.ts";
 
 export type Serving = { group: THREE.Group; /** Whether the loser is laid out flat or left standing in it. */ flat: boolean };
 
@@ -151,7 +151,18 @@ const servings: Record<FighterId, (g: THREE.Group) => "flat" | "standing"> = {
       const a = (i / 9) * Math.PI * 2;
       g.add(mesh(tube(0.17, 0.17, 0.05, 18), toon("#d9412b"), [Math.cos(a) * 0.95, 0.16, Math.sin(a) * 0.95 - 0.4], { inked: false }));
     }
+    const chunk = (x: number, y: number, z: number, turn: number) => {
+      const bit = pineapple(0.24);
+      bit.position.set(x, y, z);
+      bit.rotation.set(-Math.PI / 2, 0, turn);
+      g.add(secondOnly(bit));
+    };
+    for (let i = 0; i < 9; i++) {
+      const a = ((i + 0.5) / 9) * Math.PI * 2;
+      chunk(Math.cos(a) * 1.02, 0.14, Math.sin(a) * 1.02 - 0.4, i * 2);
+    }
     // A few toppings land on the loser too.
+    chunk(-0.18, 0.78, -0.12, 1);
     for (const [x, y, z] of [[0.1, 0.78, 0], [-0.15, 0.78, -0.55]] as const) {
       g.add(mesh(tube(0.17, 0.17, 0.05, 18), toon("#d9412b"), [x, y, z]));
       const leaf = mesh(ball(0.12), toon("#3f9a4a"), [x + 0.2, y + 0.02, z + 0.12]);

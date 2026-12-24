@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { skinFor } from "../data/skins.ts";
 import type { Match, ShotKind } from "../game/types.ts";
 import { crinkleFry } from "./looks.ts";
-import { ball, discard, mesh, repaint, ribbon, toon, tube } from "./toon.ts";
+import { pineapple } from "./looks.ts";
+import { ball, discard, mesh, repaint, ribbon, secondOnly, toon, tube } from "./toon.ts";
 
 type Crumb = { x: number; y: number; z: number; vx: number; vy: number; vz: number; spin: number; size: number; life: number };
 type Flash = { object: THREE.Mesh; age: number; length: number; size: number };
@@ -184,6 +185,10 @@ function pizza(): THREE.Object3D {
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
     pie.add(mesh(tube(0.08, 0.08, 0.04, 14), toon("#d9412b"), [Math.cos(a) * 0.25, 0.035, Math.sin(a) * 0.25], { inked: false }));
+    const chunk = pineapple(0.11);
+    chunk.position.set(Math.cos(a + 0.5) * 0.28, 0.02, Math.sin(a + 0.5) * 0.28);
+    chunk.rotation.set(-Math.PI / 2, 0, i * 2);
+    pie.add(secondOnly(chunk));
   }
   group.add(pie);
   return group;

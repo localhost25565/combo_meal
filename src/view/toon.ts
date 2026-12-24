@@ -36,10 +36,18 @@ export function toon(color: string, options: ToonOptions = {}): THREE.MeshToonMa
   return material;
 }
 
-/** Swaps an object's colors for others. Materials are shared, so it is given new ones. */
+/** Hides a part until its owner is repainted, for things only the second flavor has. */
+export function secondOnly<T extends THREE.Object3D>(part: T): T {
+  part.userData.secondOnly = true;
+  part.visible = false;
+  return part;
+}
+
+/** Swaps an object's colors for others, and shows its second flavor parts. Materials are shared, so it is given new ones. */
 export function repaint<T extends THREE.Object3D>(object: T, paint: Record<string, string> | undefined): T {
   if (!paint) return object;
   object.traverse((node) => {
+    if (node.userData.secondOnly) node.visible = true;
     if (!(node instanceof THREE.Mesh)) return;
     const recipe = recipes.get(node.material);
     const color = recipe && paint[recipe.color];

@@ -4,7 +4,7 @@ import type { Skin } from "../data/skins.ts";
 import type { FighterId, Side } from "../game/types.ts";
 import { wearGloves } from "./gloves.ts";
 import { type Rig, addFace, makeRig } from "./rig.ts";
-import { ball, box, lathe, mesh, pill, ribbon, repaint, softLathe, toon, tube } from "./toon.ts";
+import { ball, box, lathe, mesh, pill, ribbon, repaint, secondOnly, softLathe, toon, tube } from "./toon.ts";
 
 /** Builds a fighter from simple shapes. All of them are food mascots. */
 export function makeLook(id: FighterId, skin: Skin | null = null, side: Side = 0): Rig {
@@ -337,6 +337,12 @@ const looks: Record<FighterId, () => Rig> = {
       pepperoni.rotation.x = Math.PI / 2;
       torso.add(pepperoni);
     }
+    for (const [x, y, turn] of [[-0.13, 0.36, 0.4], [0.16, 0.36, 2.2], [-0.17, 0.83, 3.6], [0.17, 0.85, 5.4], [0.01, 0.03, 1.2]] as const) {
+      const chunk = pineapple(0.15);
+      chunk.position.set(x, y, 0.15);
+      chunk.rotation.z = turn;
+      torso.add(secondOnly(chunk));
+    }
     const crust = mesh(pill(0.13, 1.02), toon("#c98238"), [0, 0.98, -0.02]);
     crust.rotation.z = Math.PI / 2;
     torso.add(crust);
@@ -542,6 +548,19 @@ function ripple(target: THREE.Mesh, waves: number, height: number): void {
     p.setZ(i, p.getZ(i) + Math.sin(Math.atan2(p.getY(i), p.getX(i)) * waves) * height);
   }
   target.geometry.computeVertexNormals();
+}
+
+/** A chunk of pineapple ring, lying flat against z. */
+export function pineapple(size: number): THREE.Mesh {
+  const shape = new THREE.Shape();
+  shape.absarc(0, 0, size, -0.6, 0.6, false);
+  shape.absarc(0, 0, size * 0.35, 0.6, -0.6, true);
+  shape.closePath();
+  const bevel = size * 0.08;
+  const g = new THREE.ExtrudeGeometry(shape, { depth: size * 0.35, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 6 });
+  // Turn it around its own middle.
+  g.translate(-size * 0.65, 0, 0);
+  return mesh(g, toon("#ffc21f"), [0, 0, 0], { inked: false, shadow: false });
 }
 
 export function crinkleFry(length: number): THREE.BufferGeometry {
