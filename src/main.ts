@@ -3,6 +3,7 @@ import { fighterById, fighters } from "./data/fighters.ts";
 import { type Brain, createBrain, think } from "./game/ai.ts";
 import { kits } from "./game/moves.ts";
 import { FPS, createMatch, noInput, step } from "./game/sim.ts";
+import { type Training, chooseDrill, createTraining, createTrainingMatch, nextDummy, resetTraining, stepTraining } from "./game/training.ts";
 import type { GameEvent, Input, Match, Side } from "./game/types.ts";
 import { readInput, setFighting } from "./input.ts";
 import { Online } from "./net/client.ts";
@@ -20,7 +21,7 @@ const MAX_GUESSED_STEPS = 6;
 // Canvas text needs the display font ready before the arena is drawn.
 await document.fonts.load("40px Chango").catch(() => []);
 
-type Mode = "bot" | "online" | "demo";
+type Mode = "bot" | "online" | "demo" | "training";
 
 const saved = { name: localStorage.getItem("name") ?? "", cursor: Number(localStorage.getItem("fighter")) || 0 };
 let playerName = saved.name;
@@ -37,6 +38,10 @@ const ui = new UI(document.querySelector<HTMLElement>("#ui")!, portraits(), play
     online.close();
     startLocal("bot");
   },
+  train: () => startTraining(),
+  drill: (index) => coach((t) => chooseDrill(t, index)),
+  dummy: () => coach(nextDummy),
+  recentre: () => coach(resetTraining),
   cancel: () => openMenu(),
   skipInvite: () => {
     closeInvite();
@@ -53,6 +58,7 @@ const ui = new UI(document.querySelector<HTMLElement>("#ui")!, portraits(), play
 let screen: Screen = "menu";
 let mode: Mode = "bot";
 let match: Match | null = null;
+let training: Training | null = null;
 let viewer: Side = 0;
 let names: [string, string] = ["", ""];
 let brains: [Brain, Brain] = [createBrain(), createBrain()];
@@ -80,6 +86,7 @@ function go(next: Screen): void {
 function openMenu(notice = ""): void {
   online.close();
   match = null;
+  training = null;
   resultsIn = 0;
   view.setViewer(0);
   view.setFighter(0, fighters[cursor]!.id);
@@ -178,7 +185,7 @@ function begin(next: Mode, fresh: Match, who: [string, string], side: Side): voi
   guessed = carry = slow = resultsIn = 0;
   view.setViewer(side);
   for (const f of fresh.fighters) view.setFighter(f.side, f.spec.id);
-  ui.startMatch(fresh, who, side, next === "demo");
+  ui.startMatch(fresh, who, side, next === "demo", next === "training");
   go("fight");
 }
 
@@ -191,6 +198,23 @@ function startLocal(next: "bot" | "demo"): void {
   begin(next, fresh, next === "demo" ? ["Bot", "Bot"] : [cleanName(playerName), "Bot"], 0);
   fresh.events.forEach(react);
   fresh.events = [];
+}
+
+function startTraining(): void {
+  online.close();
+  const mine = fighters[cursor]!;
+  const theirs = fighters[(cursor + 1) % fighters.length]!;
+  training = createTraining(mine);
+  begin("training", createTrainingMatch(mine, theirs), [cleanName(playerName), "Dummy"], 0);
+  ui.drawTraining(training);
+}
+
+/** Changes something about training while it is running. */
+function coach(change: (t: Training, m: Match) => void): void {
+  if (mode !== "training" || screen !== "fight" || !training || !match) return;
+  change(training, match);
+  ui.drawTraining(training);
+  sfx.move();
 }
 
 function rematch(): void {
@@ -265,12 +289,22 @@ function updateFight(dt: number, now: Input): void {
     carry = Math.min(carry + dt * (slow > 0 ? 0.35 : 1), 5 / FPS);
     while (carry >= 1 / FPS) {
       carry -= 1 / FPS;
+      if (training) {
+        const landed = stepTraining(training, match, now, Math.random);
+        match.events.forEach(react);
+        if (landed) {
+          sfx.pick();
+          ui.announce(training.done.size === training.drills.length ? "All landed!" : "Nice!", 0.8);
+        }
+        continue;
+      }
       const one = mode === "demo" ? think(match, 0, brains[0], Math.random) : now;
       step(match, [one, think(match, 1, brains[1], Math.random)]);
       match.events.forEach(react);
     }
   }
   ui.drawHud(match, dt);
+  if (training) ui.drawTraining(training);
   if (resultsIn > 0 && (resultsIn -= dt) <= 0) {
     if (mode === "demo") return openMenu();
     resultsAge = 0;
@@ -326,7 +360,12 @@ window.addEventListener("keydown", (e) => {
     if (e.key === "Enter") e.preventDefault();
     return openMenu();
   }
-  if (e.code === "Escape" && screen !== "menu") openMenu();
+  if (e.code === "Escape" && screen !== "menu") return openMenu();
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === "KeyQ") coach((t) => chooseDrill(t, t.current - 1));
+  else if (e.code === "KeyE") coach((t) => chooseDrill(t, t.current + 1));
+  else if (e.code === "KeyF") coach(nextDummy);
+  else if (e.code === "KeyR") coach(resetTraining);
 });
 // A hidden tab stops drawing, so nothing else would tell the server that the keys were let go.
 document.addEventListener("visibilitychange", () => {

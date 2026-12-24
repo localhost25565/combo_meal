@@ -1,0 +1,188 @@
+import { kits } from "./moves.ts";
+import { FPS, MAX_HP, MAX_METER, ROUND_SECONDS, canAct, createMatch, noInput, step } from "./sim.ts";
+import type { FighterSpec, Finisher, Input, Match, MoveId } from "./types.ts";
+
+/** One hit of a drill, and the keys that throw it. Keys in the same step are held together. */
+export type DrillStep = { move: MoveId; keys: string[] };
+export type Drill = { name: string; hint: string; steps: DrillStep[] };
+
+export const dummyModes = ["Stands still", "Ducks", "Jumps", "Blocks", "Attacks"] as const;
+export type DummyMode = (typeof dummyModes)[number];
+
+export type Training = {
+  drills: Drill[];
+  /** The drill being practised. */
+  current: number;
+  /** Drills landed so far. */
+  done: Set<number>;
+  dummy: DummyMode;
+  /** The moves that have landed in this combo, in order. */
+  landed: MoveId[];
+  last: { hits: number; damage: number };
+  /** Frames until the next drill comes up. 0 when nothing was just finished. */
+  nextIn: number;
+  plan: Input[];
+  wait: number;
+};
+
+const PRAISE_FRAMES = 80;
+/** More than any single blow does, so nobody is ever knocked out. */
+const SAFE_HP = 50;
+
+const punch = (n: number): DrillStep => ({ move: `p${n}`, keys: ["Space"] });
+const launch: DrillStep = { move: "launcher", keys: ["Enter"] };
+const finish: DrillStep = { move: "finisher", keys: ["Enter"] };
+
+/** Finishers that take too long to hit someone who has just been launched. */
+const tooSlow = new Set<Finisher["kind"]>(["slam", "bounce", "beats", "lob"]);
+
+export function drillsFor(spec: FighterSpec): Drill[] {
+  const kit = kits[spec.id];
+  return [
+    { name: kit.comboName, hint: "Keep tapping punch.", steps: kit.combo.map((_, i) => punch(i)) },
+    { name: "Kick", hint: "Reaches further than a punch, and hits people who duck.", steps: [{ move: "kick", keys: ["Enter"] }] },
+    { name: "Trip", hint: "Goes under punches. Jumping beats it.", steps: [{ move: "low", keys: ["S", "Enter"] }] },
+    { name: "Jump attack", hint: "Jump toward them, then punch on the way down.", steps: [{ move: "air", keys: ["W", "Space"] }] },
+    { name: "Launcher", hint: "Sends them up. Risky if they block it.", steps: [{ move: "launcher", keys: ["S", "Space"] }] },
+    { name: "Combo launcher", hint: "Kick after a punch to launch.", steps: [punch(0), punch(1), launch] },
+    { name: "Air combo", hint: "Launch them, then punch before they land.", steps: [punch(0), punch(1), launch, punch(0)] },
+    { name: spec.finisherName, hint: "Your bar is full, so kick is your finisher.", steps: [finish] },
+    ...(tooSlow.has(spec.finisher.kind) ? [] : [
+      { name: "Launcher to finisher", hint: "Kick the moment your launcher hits.", steps: [{ move: "launcher", keys: ["S", "Space"] }, finish] } satisfies Drill,
+    ]),
+  ];
+}
+
+export function createTraining(spec: FighterSpec): Training {
+  return {
+    drills: drillsFor(spec), current: 0, done: new Set(), dummy: "Stands still", landed: [],
+    last: { hits: 0, damage: 0 }, nextIn: 0, plan: [], wait: 0,
+  };
+}
+
+/** A match with no intro, ready to go. */
+export function createTrainingMatch(a: FighterSpec, b: FighterSpec): Match {
+  const m = createMatch(a, b);
+  m.phase = "fight";
+  m.events = [];
+  return m;
+}
+
+/** Puts both fighters back in the middle. */
+export function resetTraining(t: Training, m: Match): void {
+  const { fighters } = createTrainingMatch(m.fighters[0].spec, m.fighters[1].spec);
+  // Buttons still held down must not count as new presses.
+  for (const f of fighters) f.prev = m.fighters[f.side].prev;
+  Object.assign(m.fighters[0], fighters[0]);
+  Object.assign(m.fighters[1], fighters[1]);
+  m.projectiles = [];
+  m.waves = [];
+  m.hitstop = 0;
+  t.landed = [];
+  t.plan = [];
+}
+
+export function chooseDrill(t: Training, index: number): void {
+  t.current = (index + t.drills.length) % t.drills.length;
+  t.landed = [];
+  t.nextIn = 0;
+}
+
+export function nextDummy(t: Training): void {
+  t.dummy = dummyModes[(dummyModes.indexOf(t.dummy) + 1) % dummyModes.length]!;
+  t.plan = [];
+  t.wait = 30;
+}
+
+/** How many steps of the current drill have landed. */
+export function progress(t: Training): number {
+  const { steps } = t.drills[t.current]!;
+  if (t.nextIn > 0) return steps.length;
+  return t.landed.length <= steps.length && t.landed.every((move, i) => move === steps[i]!.move) ? t.landed.length : 0;
+}
+
+/** Advances training by one frame. Returns true when the current drill has just been landed. */
+export function stepTraining(t: Training, m: Match, input: Input, random: () => number): boolean {
+  const [me, dummy] = m.fighters;
+  m.clock = ROUND_SECONDS * FPS;
+  // A full bar turns kick into the finisher, so it is only full for the drills that want that.
+  if (me.move !== "finisher") me.meter = t.drills[t.current]!.steps.some((s) => s.move === "finisher") ? MAX_METER : 0;
+  dummy.meter = 0;
+  for (const f of m.fighters) f.hp = canAct(f) ? MAX_HP : Math.max(SAFE_HP, f.hp);
+
+  step(m, [input, dummyInput(t, m, random)]);
+
+  let finished = false;
+  for (const e of m.events) {
+    if (e.type !== "hit" || e.side !== 1) continue;
+    if (e.combo === 1) {
+      t.landed = [];
+      t.last = { hits: 0, damage: 0 };
+    }
+    t.last.hits = e.combo;
+    t.last.damage += e.damage;
+    // Thrown food can land after the throw is over.
+    const move = me.move ?? "finisher";
+    // Every hit of a finisher counts as the one move.
+    if (move === "finisher" && t.landed.at(-1) === "finisher") continue;
+    t.landed.push(move);
+    t.drills.forEach((drill, i) => {
+      if (drill.steps.length !== t.landed.length || !drill.steps.every((s, at) => s.move === t.landed[at])) return;
+      t.done.add(i);
+      if (i === t.current && t.nextIn === 0) finished = true;
+    });
+  }
+  if (me.combo === 0) t.landed = [];
+
+  if (finished) t.nextIn = PRAISE_FRAMES;
+  else if (t.nextIn > 1) t.nextIn--;
+  else if (t.nextIn === 1 && canAct(me) && canAct(dummy)) chooseDrill(t, nextUndone(t));
+  return finished;
+}
+
+/** The next drill not landed yet, or simply the next one once they all are. */
+function nextUndone(t: Training): number {
+  for (let by = 1; by < t.drills.length; by++) {
+    const i = (t.current + by) % t.drills.length;
+    if (!t.done.has(i)) return i;
+  }
+  return t.current + 1;
+}
+
+const hold = (input: Input, frames: number): Input[] => Array.from({ length: frames }, () => input);
+
+function dummyInput(t: Training, m: Match, random: () => number): Input {
+  const [me, dummy] = m.fighters;
+  switch (t.dummy) {
+    case "Stands still": return noInput;
+    case "Ducks": return { ...noInput, y: -1 };
+    case "Jumps": return { ...noInput, y: m.t % 70 < 2 ? 1 : 0 };
+    case "Blocks": return { ...noInput, block: true };
+    case "Attacks": {
+      if (!canAct(dummy) && dummy.state !== "attack") {
+        t.plan = [];
+        t.wait = 20;
+        return noInput;
+      }
+      const queued = t.plan.shift();
+      if (queued) return queued;
+      if (t.wait > 0) {
+        t.wait--;
+        return noInput;
+      }
+      if (dummy.x - me.x > 1.4) return { ...noInput, x: -1 };
+      // Long enough between attacks to block, hit back and get ready again.
+      t.wait = 50 + Math.floor(random() * 40);
+      const duck = { ...noInput, y: -1 };
+      const tap = [...hold({ ...noInput, punch: true }, 2), ...hold(noInput, 11)];
+      const attacks = [
+        hold({ ...noInput, kick: true }, 2),
+        [...hold(duck, 6), ...hold({ ...duck, kick: true }, 2), ...hold(duck, 4)],
+        [...hold(duck, 6), ...hold({ ...duck, punch: true }, 2)],
+        [...tap, ...tap, ...tap],
+      ];
+      t.plan = attacks[Math.floor(random() * attacks.length)]!;
+      return t.plan.shift()!;
+    }
+  }
+}

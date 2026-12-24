@@ -1,6 +1,7 @@
 import { fighters } from "./data/fighters.ts";
 import { kits } from "./game/moves.ts";
 import { FPS, MAX_GUARD, MAX_METER, WINS_NEEDED } from "./game/sim.ts";
+import { type Training, progress } from "./game/training.ts";
 import type { FighterId, Match, Side } from "./game/types.ts";
 import { NAME_LENGTH } from "./net/protocol.ts";
 
@@ -12,6 +13,10 @@ export type Handlers = {
   create(): void;
   join(code: string): void;
   bot(): void;
+  train(): void;
+  drill(index: number): void;
+  dummy(): void;
+  recentre(): void;
   cancel(): void;
   skipInvite(): void;
   mute(): void;
@@ -50,6 +55,10 @@ export class UI {
   private results = el("section", "results");
   private call = el("div", "call");
   private tip = el("ul", "tip");
+  private coach = el("aside", "coach");
+  private prompt = el("div", "prompt");
+  /** What the training panel was last drawn from, so it is only rebuilt when something changes. */
+  private coached = "";
   private demoNote = el("p", "demo-note", "Press any key to play");
   private notice = el("p", "notice");
   private tiles: HTMLButtonElement[] = [];
@@ -108,7 +117,9 @@ export class UI {
     this.usual = [
       nameLabel, this.name,
       button("go", "Mix & Match", () => handlers.find()),
-      button("bot", "Practice", () => handlers.bot()),
+      el("div", "solo",
+        button("bot", "Practice", () => handlers.bot()),
+        button("create", "Training", () => handlers.train())),
       el("p", "friend", "Play a friend"),
       button("create", "Get a code", () => handlers.create()),
       joinForm,
@@ -140,7 +151,7 @@ export class UI {
       el("div", "middle", this.card, this.play),
       tiles);
     this.call.setAttribute("role", "status");
-    root.append(this.menu, this.waiting, this.hud, this.call, this.tip, this.demoNote, this.results);
+    root.append(this.menu, this.waiting, this.hud, this.coach, this.prompt, this.call, this.tip, this.demoNote, this.results);
   }
 
   private portrait(id: FighterId, className: string): HTMLImageElement {
@@ -233,8 +244,57 @@ export class UI {
     this.show("waiting");
   }
 
+  /** The training panel: every move with a tick once landed, and the keys for the current one along the bottom. */
+  drawTraining(t: Training): void {
+    const at = progress(t);
+    const now = [t.current, at, t.nextIn > 0, t.done.size, t.dummy, t.last.hits, t.last.damage.toFixed(0)].join();
+    if (now === this.coached) return;
+    this.coached = now;
+    // A button that kept the focus would be pressed again by Space, so none of them can take it.
+    const press = (className: string, label: string, onClick: () => void) => {
+      const b = button(className, label, onClick);
+      b.tabIndex = -1;
+      b.addEventListener("pointerdown", (e) => e.preventDefault());
+      return b;
+    };
+    const keys = (index: number) => el("span", "caps", ...t.drills[index]!.steps.map((s) => el("span", "step", ...s.keys.map(keycap))));
+    this.coach.replaceChildren(
+      el("header", "", el("h2", "", "Moves"), el("span", "", `${t.done.size} of ${t.drills.length} landed`)),
+      el("ol", "", ...t.drills.map((drill, i) => {
+        const row = press("drill", "", () => this.handlers.drill(i));
+        row.classList.toggle("on", i === t.current);
+        row.classList.toggle("done", t.done.has(i));
+        row.setAttribute("aria-pressed", String(i === t.current));
+        row.append(el("span", "tick", t.done.has(i) ? "✓" : ""), el("span", "", drill.name), keys(i));
+        return el("li", "", row);
+      })),
+      el("p", "last", t.last.hits ? `Last combo: ${t.last.hits} ${t.last.hits === 1 ? "hit" : "hits"}, ${t.last.damage.toFixed(0)} damage` : "Land a hit to see its damage"),
+      el("div", "coach-keys",
+        press("dummy", "", () => this.handlers.dummy()),
+        press("recentre", "", () => this.handlers.recentre()),
+        press("leave", "", () => this.handlers.cancel())));
+    this.coach.querySelector(".dummy")!.append(keycap("F"), `Dummy: ${t.dummy}`);
+    this.coach.querySelector(".recentre")!.append(keycap("R"), "Back to the middle");
+    this.coach.querySelector(".leave")!.append(keycap("Esc"), "Back to menu");
+
+    const drill = t.drills[t.current]!;
+    const steps = drill.steps.map((s, i) => {
+      const step = el("span", "step", ...s.keys.map(keycap));
+      step.classList.toggle("hit", i < at);
+      step.classList.toggle("next", i === at);
+      return step;
+    });
+    this.prompt.replaceChildren(
+      el("div", "prompt-top", keycap("Q"), el("strong", "", drill.name), keycap("E")),
+      el("div", "steps", ...steps),
+      el("p", "", drill.hint));
+    this.prompt.classList.toggle("landed", t.nextIn > 0);
+  }
+
   /** `viewer` is this screen's player, whose bars go on the left. */
-  startMatch(match: Match, names: [string, string], viewer: Side, demo: boolean): void {
+  startMatch(match: Match, names: [string, string], viewer: Side, demo: boolean, training = false): void {
+    this.coached = "";
+    this.root.dataset.training = String(training);
     this.bars = [];
     match.fighters.forEach((f) => {
       const hp = el("i", "hp-fill");
@@ -255,7 +315,8 @@ export class UI {
     this.hud.replaceChildren(this.bars[viewer]!.side, this.clock, this.bars[viewer === 0 ? 1 : 0]!.side);
     this.comboTimers = [0, 0];
     this.show("fight", demo);
-    if (demo) return;
+    this.tip.classList.remove("on");
+    if (demo || training) return;
     this.tip.replaceChildren(
       control("Move", "A", "D"),
       control("Jump, duck", "W", "S"),
