@@ -1,14 +1,16 @@
 import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Skin } from "../data/skins.ts";
-import type { FighterId } from "../game/types.ts";
+import type { FighterId, Side } from "../game/types.ts";
+import { wearGloves } from "./gloves.ts";
 import { type Rig, addFace, makeRig } from "./rig.ts";
 import { ball, box, lathe, mesh, pill, ribbon, repaint, softLathe, toon, tube } from "./toon.ts";
 
 /** Builds a fighter from simple shapes. All of them are food mascots. */
-export function makeLook(id: FighterId, skin: Skin | null = null): Rig {
+export function makeLook(id: FighterId, skin: Skin | null = null, side: Side = 0): Rig {
   const rig = looks[id]();
   repaint(rig.root, skin?.paint);
+  wearGloves(rig, side);
   return rig;
 }
 
@@ -17,7 +19,7 @@ const looks: Record<FighterId, () => Rig> = {
   stack() {
     const rig = makeRig({
       hip: 0.66, legRadius: 0.13, armLength: 0.78, armRadius: 0.13, shoulder: [0.5, 0.62], headY: 1.02,
-      limb: "#c98a55", leg: "#17695a", hand: "#17695a", handSize: 0.2, shoe: "#f3d34a",
+      limb: "#c98a55", leg: "#17695a", handSize: 0.2, shoe: "#f3d34a",
     });
     const { torso, head } = rig;
     torso.add(mesh(lathe([[0, -0.1], [0.36, -0.08], [0.43, 0.02], [0.42, 0.1], [0, 0.1]]), toon("#e0a04c")));
@@ -56,7 +58,7 @@ const looks: Record<FighterId, () => Rig> = {
   crinkle() {
     const rig = makeRig({
       hip: 0.82, legRadius: 0.085, armLength: 0.78, armRadius: 0.075, shoulder: [0.32, 0.5], headY: 0.82,
-      limb: "#f2c879", leg: "#24408e", hand: "#e0394a", handSize: 0.17, shoe: "#1e1138",
+      limb: "#f2c879", leg: "#24408e", handSize: 0.17, shoe: "#1e1138",
     });
     const { torso, head } = rig;
     const carton = (y: number) => 0.255 + ((y - 0.24) / 0.6) * 0.11;
@@ -99,7 +101,7 @@ const looks: Record<FighterId, () => Rig> = {
   frank() {
     const rig = makeRig({
       hip: 0.86, legRadius: 0.085, armLength: 0.98, armRadius: 0.08, shoulder: [0.35, 0.56], headY: 1,
-      limb: "#eebc74", leg: "#3b4fa8", hand: "#c9452f", handSize: 0.14, shoe: "#ffffff",
+      limb: "#eebc74", leg: "#3b4fa8", handSize: 0.14, shoe: "#ffffff",
     });
     const { torso, head } = rig;
     torso.add(mesh(pill(0.23, 0.98), toon("#d0503a"), [0, 0.5, 0]));
@@ -126,7 +128,7 @@ const looks: Record<FighterId, () => Rig> = {
   hala() {
     const rig = makeRig({
       hip: 0.8, legRadius: 0.08, armLength: 0.76, armRadius: 0.07, shoulder: [0.33, 0.52], headY: 0.84,
-      limb: "#b98563", leg: "#b98563", hand: "#bfeaff", handSize: 0.13, shoe: "#7a4ed1",
+      limb: "#b98563", leg: "#b98563", handSize: 0.13, shoe: "#7a4ed1",
     });
     const { torso, head } = rig;
     const layers: [string, number, number][] = [["#7a2f3a", 0.17, 0.2], ["#ffc93c", 0.2, 0.225], ["#3fb768", 0.225, 0.25], ["#ff7aa2", 0.25, 0.275], ["#8d5be0", 0.275, 0.3]];
@@ -152,7 +154,7 @@ const looks: Record<FighterId, () => Rig> = {
   lakan() {
     const rig = makeRig({
       hip: 0.84, legRadius: 0.085, armLength: 0.8, armRadius: 0.075, shoulder: [0.32, 0.52], headY: 0.82,
-      limb: "#a8714a", leg: "#2c7a4b", hand: "#a8714a", handSize: 0.115, shoe: "#5b2f1c",
+      limb: "#a8714a", leg: "#2c7a4b", handSize: 0.115, grips: true, shoe: "#5b2f1c",
     });
     const { torso, head, arms } = rig;
     torso.add(mesh(lathe([[0, -0.1], [0.2, -0.08], [0.22, 0.1], [0.29, 0.42], [0.25, 0.57], [0, 0.6]]), toon("#e3ab4f")));
@@ -184,7 +186,7 @@ const looks: Record<FighterId, () => Rig> = {
   pao() {
     const rig = makeRig({
       hip: 0.56, legRadius: 0.12, armLength: 0.66, armRadius: 0.12, shoulder: [0.55, 0.55], headY: 0.86,
-      limb: "#fff4e2", leg: "#fff4e2", hand: "#f0567c", handSize: 0.19, shoe: "#f0567c",
+      limb: "#fff4e2", leg: "#fff4e2", handSize: 0.19, shoe: "#f0567c",
     });
     const { torso, head } = rig;
     torso.add(mesh(softLathe([[0, -0.2], [0.4, -0.16], [0.6, 0.06], [0.64, 0.32], [0.54, 0.62], [0.32, 0.84], [0.12, 0.93], [0, 0.94]]), toon("#fff4e2")));
@@ -209,7 +211,7 @@ const looks: Record<FighterId, () => Rig> = {
   dina() {
     const rig = makeRig({
       hip: 0.8, legRadius: 0.09, armLength: 0.78, armRadius: 0.08, shoulder: [0.35, 0.5], headY: 0.82,
-      limb: "#8f5b3d", leg: "#2b57a8", hand: "#8f5b3d", handSize: 0.12, shoe: "#8fe3ff",
+      limb: "#8f5b3d", leg: "#2b57a8", handSize: 0.12, grips: true, shoe: "#8fe3ff",
     });
     const { torso, head, arms } = rig;
     torso.add(mesh(softLathe([[0, -0.1], [0.23, -0.08], [0.25, 0.1], [0.3, 0.34], [0.27, 0.54], [0.1, 0.62], [0, 0.62]]), toon("#d98a35")));
@@ -246,7 +248,7 @@ const looks: Record<FighterId, () => Rig> = {
   kwek() {
     const rig = makeRig({
       hip: 0.6, legRadius: 0.11, armLength: 0.74, armRadius: 0.1, shoulder: [0.46, 0.42], headY: 0.92,
-      limb: "#ffab45", leg: "#ffab45", hand: "#f58220", handSize: 0.18, shoe: "#7a3f1d",
+      limb: "#ffab45", leg: "#ffab45", handSize: 0.18, shoe: "#7a3f1d",
     });
     const { torso, head } = rig;
     const batter: [string, string] = ["#f58220", "#ffab45"];
@@ -284,7 +286,7 @@ const looks: Record<FighterId, () => Rig> = {
   cone() {
     const rig = makeRig({
       hip: 0.78, legRadius: 0.085, armLength: 0.78, armRadius: 0.08, shoulder: [0.37, 0.48], headY: 0.8,
-      limb: "#e0a458", leg: "#e0a458", hand: "#ff9dbd", handSize: 0.15, shoe: "#6d3a24",
+      limb: "#e0a458", leg: "#e0a458", handSize: 0.15, shoe: "#6d3a24",
     });
     const { torso, head } = rig;
     const radius = (y: number) => 0.17 + ((y + 0.14) / 0.72) * 0.2;
@@ -326,7 +328,7 @@ const looks: Record<FighterId, () => Rig> = {
   pizza() {
     const rig = makeRig({
       hip: 0.72, legRadius: 0.09, armLength: 0.78, armRadius: 0.085, shoulder: [0.47, 0.6], headY: 1,
-      limb: "#e0a458", leg: "#3f9a4a", hand: "#d9412b", handSize: 0.16, shoe: "#ffffff",
+      limb: "#e0a458", leg: "#3f9a4a", handSize: 0.16, shoe: "#ffffff",
     });
     const { torso, head } = rig;
     torso.add(mesh(slice(0.6, 1.2, 0.2), toon("#e0a458"), [0, -0.26, -0.13]));
@@ -357,7 +359,7 @@ const looks: Record<FighterId, () => Rig> = {
   boba() {
     const rig = makeRig({
       hip: 0.68, legRadius: 0.09, armLength: 0.76, armRadius: 0.085, shoulder: [0.42, 0.5], headY: 0.88,
-      limb: "#c99566", leg: "#3a2130", hand: "#7a4ed1", handSize: 0.165, shoe: "#7a4ed1",
+      limb: "#c99566", leg: "#3a2130", handSize: 0.165, shoe: "#7a4ed1",
     });
     const { torso, head } = rig;
     const radius = (y: number) => 0.27 + ((y + 0.16) / 0.92) * 0.13;
@@ -385,7 +387,7 @@ const looks: Record<FighterId, () => Rig> = {
   isaw() {
     const rig = makeRig({
       hip: 0.84, legRadius: 0.075, armLength: 1, armRadius: 0.07, shoulder: [0.36, 0.56], headY: 0.98,
-      limb: "#dd9455", leg: "#dd9455", hand: "#d3203f", handSize: 0.13, shoe: "#d3203f",
+      limb: "#dd9455", leg: "#dd9455", handSize: 0.13, shoe: "#d3203f",
     });
     const { torso, head } = rig;
     // Rows running side to side, joined at alternate ends.
@@ -423,7 +425,7 @@ const looks: Record<FighterId, () => Rig> = {
   donut() {
     const rig = makeRig({
       hip: 0.6, legRadius: 0.1, armLength: 0.72, armRadius: 0.1, shoulder: [0.54, 0.42], headY: 0.98,
-      limb: "#d08a3c", leg: "#d08a3c", hand: "#d08a3c", handSize: 0.17, shoe: "#8a4d26",
+      limb: "#d08a3c", leg: "#d08a3c", handSize: 0.17, shoe: "#8a4d26",
     });
     const { torso, head } = rig;
     const y = DONUT.middle;
@@ -459,7 +461,7 @@ const looks: Record<FighterId, () => Rig> = {
     const skin = "#c4532a";
     const rig = makeRig({
       hip: 0.62, legRadius: 0.13, armLength: 0.74, armRadius: 0.13, shoulder: [0.56, 0.6], headY: 1.08,
-      limb: skin, leg: skin, hand: "#8a2f16", handSize: 0.19, shoe: "#5a2412",
+      limb: skin, leg: skin, handSize: 0.19, shoe: "#5a2412",
     });
     const { torso, head } = rig;
     torso.add(mesh(softLathe([[0, -0.2], [0.36, -0.16], [0.56, 0.08], [0.6, 0.32], [0.52, 0.62], [0.32, 0.86], [0, 0.94]]), toon(skin)));

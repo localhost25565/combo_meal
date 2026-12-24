@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { fighterById, fighters } from "../src/data/fighters.ts";
 import { dishName, skinFor, skins } from "../src/data/skins.ts";
 import { createMatch } from "../src/game/sim.ts";
+import { gloveColors } from "../src/view/gloves.ts";
 import { makeLook } from "../src/view/looks.ts";
 
 const match = (a: string, b: string) => createMatch(fighterById(a), fighterById(b));
@@ -14,6 +15,18 @@ function colors(root: THREE.Object3D): Set<string> {
   });
   return seen;
 }
+
+describe("gloves", () => {
+  for (const { id, name } of fighters) {
+    test(`${name} wears red as player one and blue as player two, in either flavor`, () => {
+      for (const skin of [null, skins[id]]) for (const side of [0, 1] as const) {
+        const seen = colors(makeLook(id, skin, side).root);
+        expect(seen.has(gloveColors[side])).toBe(true);
+        expect(seen.has(gloveColors[side === 0 ? 1 : 0])).toBe(false);
+      }
+    });
+  }
+});
 
 describe("second flavors", () => {
   test("two ice creams are strawberry and matcha", () => {

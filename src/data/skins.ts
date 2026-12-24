@@ -23,11 +23,11 @@ export const skins: Record<FighterId, Skin> = {
   },
   frank: {
     name: "Bratwurst",
-    paint: { "#d0503a": "#ecc59a", "#eebc74": "#8a5230", "#c9452f": "#d99a6a", "#3b4fa8": "#2f8a4f", "#ffce2e": "#c9541f" },
+    paint: { "#d0503a": "#ecc59a", "#eebc74": "#8a5230", "#3b4fa8": "#2f8a4f", "#ffce2e": "#c9541f" },
   },
   hala: {
     name: "Mango Halo-Halo",
-    paint: { "#8d5be0": "#ff9a2e", "#ff7aa2": "#ffd75a", "#3fb768": "#fff3da", "#eefaff": "#ffe08a", "#bfeaff": "#ffd75a", "#7a4ed1": "#e8702a", "#5a34a8": "#8a3d12" },
+    paint: { "#8d5be0": "#ff9a2e", "#ff7aa2": "#ffd75a", "#3fb768": "#fff3da", "#eefaff": "#ffe08a", "#7a4ed1": "#e8702a", "#5a34a8": "#8a3d12" },
   },
   lakan: {
     name: "Fresh Lumpia",

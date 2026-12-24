@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { openHands } from "./gloves.ts";
 import type { Pose } from "./pose.ts";
 import { INK, ball, box, mesh, pill, toon } from "./toon.ts";
 
@@ -14,8 +15,9 @@ export type Build = {
   headY: number;
   limb: string;
   leg: string;
-  hand: string;
   handSize: number;
+  /** Holds something, so the hands never open. */
+  grips?: boolean;
   shoe: string;
 };
 
@@ -27,6 +29,8 @@ export type Rig = {
   head: THREE.Group;
   arms: [Limb, Limb];
   legs: [Limb, Limb];
+  /** Glove fingers, which open and close. */
+  fingers: THREE.Group[];
   build: Build;
 };
 
@@ -47,7 +51,6 @@ export function makeRig(build: Build): Rig {
   const arm = (sign: number): Limb => {
     const limb = makeLimb(build.armLength, build.armRadius, build.limb);
     limb.top.position.set(sign * build.shoulder[0], build.shoulder[1], 0);
-    limb.end.add(mesh(ball(build.handSize), toon(build.hand)));
     torso.add(limb.top);
     return limb;
   };
@@ -59,7 +62,7 @@ export function makeRig(build: Build): Rig {
     return limb;
   };
 
-  return { root, body, torso, head, arms: [arm(1), arm(-1)], legs: [leg(1), leg(-1)], build };
+  return { root, body, torso, head, arms: [arm(1), arm(-1)], legs: [leg(1), leg(-1)], fingers: [], build };
 }
 
 function makeLimb(length: number, radius: number, color: string): Limb {
@@ -110,6 +113,7 @@ export function applyPose(rig: Rig, pose: Pose): void {
   setLimb(arms[1], pose.armR, -1, -1);
   setLimb(legs[0], pose.legL, 1, 1);
   setLimb(legs[1], pose.legR, -1, 1);
+  openHands(rig, pose.open);
   body.scale.set(1 + pose.squash * 0.5, 1 - pose.squash, 1 + pose.squash * 0.5);
 }
 

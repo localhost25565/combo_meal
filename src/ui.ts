@@ -160,7 +160,7 @@ export class UI {
     root.append(this.menu, this.waiting, this.hud, this.coach, this.prompt, this.call, this.tip, this.replayNote, this.demoNote, this.results);
   }
 
-  private portrait(id: FighterId, className: string, flavor: "usual" | "second" = "usual"): HTMLImageElement {
+  private portrait(id: FighterId, className: string, flavor: keyof Portraits[FighterId] = "usual"): HTMLImageElement {
     const image = el("img", className);
     image.alt = "";
     image.src = this.portraits[id][flavor];
@@ -320,7 +320,7 @@ export class UI {
       const wins = el("span", "wins");
       const combo = el("div", "combo");
       const side = el("div", `side ${f.side === viewer ? "mine" : "theirs"}`,
-        this.portrait(f.spec.id, "portrait", skinFor(match, f.side) ? "second" : "usual"),
+        this.portrait(f.spec.id, "portrait", f.side === 0 ? "usual" : skinFor(match, f.side) ? "second" : "away"),
         el("div", "bars",
           el("div", "names", el("strong", "", names[f.side]), el("span", "", dishName(match, f.side)), wins),
           el("div", "hp", ghost, hp),

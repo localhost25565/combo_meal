@@ -86,7 +86,7 @@ export class View {
       this.actors[side] = null;
     }
     if (!id) return;
-    const rig = makeLook(id, skin);
+    const rig = makeLook(id, skin, side);
     const ice = iceBlock();
     const stars = dizzyStars();
     rig.root.add(ice, stars);
