@@ -107,7 +107,7 @@ export class UI {
     this.notice.setAttribute("role", "alert");
     this.usual = [
       nameLabel, this.name,
-      button("go", "Find an opponent", () => handlers.find()),
+      button("go", "Mix and match", () => handlers.find()),
       button("bot", "Fight a bot", () => handlers.bot()),
       el("p", "friend", "Play a friend"),
       button("create", "Get a code", () => handlers.create()),
