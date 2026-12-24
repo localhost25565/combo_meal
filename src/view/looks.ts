@@ -445,10 +445,10 @@ const looks: Record<FighterId, () => Rig> = {
   // An iced ring donut whose hole is a wide open mouth.
   donut() {
     const rig = makeRig({
-      hip: 0.6, legRadius: 0.1, armLength: 0.72, armRadius: 0.1, shoulder: [0.54, 0.42], headY: 0.98,
+      hip: 0.6, legRadius: 0.1, armLength: 0.72, armRadius: 0.1, shoulder: [0.54, 0.42], headY: 0.85,
       limb: "#d08a3c", leg: "#d08a3c", handSize: 0.17, shoe: "#8a4d26",
     });
-    const { torso, head } = rig;
+    const { torso } = rig;
     const y = DONUT.middle;
     torso.add(mesh(new THREE.TorusGeometry(0.37, 0.2, 18, 48), toon("#d08a3c"), [0, y, 0]));
     const glaze = new THREE.TorusGeometry(0.37, 0.215, 24, 90);
@@ -468,11 +468,6 @@ const looks: Record<FighterId, () => Rig> = {
     const tongue = mesh(ball(0.1), toon("#e0506a"), [0, y - 0.09, 0.02], { inked: false, shadow: false });
     tongue.scale.set(1.1, 0.6, 0.5);
     torso.add(tongue);
-    // A donut hole for a topknot.
-    head.add(mesh(ball(0.12), toon("#d08a3c"), [0, 0.1, 0]));
-    const cap = mesh(ball(0.115), toon("#fff0d2"), [0, 0.14, 0.01], { inked: false });
-    cap.scale.y = 0.85;
-    head.add(cap);
     addFace(torso, [0, y + 0.34, 0.2], { gap: 0.13, size: 0.07, mouth: false });
     return rig;
   },
