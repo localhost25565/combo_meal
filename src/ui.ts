@@ -110,6 +110,12 @@ export class UI {
     code.autocomplete = "off";
     code.setAttribute("aria-label", "Friend's code");
     const joinForm = el("form", "join", code, el("button", "", "Join"));
+    code.addEventListener("keydown", (e) => {
+      // W and S are letters in here, so an empty box also lets go on Enter.
+      if (e.key !== "Escape" && !(e.key === "Enter" && !code.value.trim())) return;
+      e.preventDefault();
+      this.focusMain();
+    });
     joinForm.addEventListener("submit", (e) => {
       e.preventDefault();
       const typed = code.value.trim();
@@ -120,9 +126,11 @@ export class UI {
     });
 
     this.notice.setAttribute("role", "alert");
+    const find = button("go", "Mix & Match", () => handlers.find());
+    find.append(el("small", "", "Fight someone online"));
     this.usual = [
       nameLabel, this.name,
-      button("go", "Mix & Match", () => handlers.find()),
+      find,
       el("div", "solo",
         button("bot", "Practice", () => handlers.bot()),
         button("create", "Training", () => handlers.train())),
@@ -153,7 +161,10 @@ export class UI {
     });
 
     this.menu.append(
-      el("header", "", el("h1", "", "Combo Meal"), this.muteButton),
+      el("header", "", el("h1", "", "Combo Meal"),
+        el("ul", "menu-keys", control("Fighter", "A", "D"), control("Buttons", "W", "S"), control("Press", "Space")),
+        el("ul", "menu-keys typing", control("Leave the box", "Esc")),
+        this.muteButton),
       el("div", "middle", this.card, this.play),
       tiles);
     this.call.setAttribute("role", "status");
@@ -307,6 +318,11 @@ export class UI {
     this.prompt.classList.toggle("landed", t.nextIn > 0);
   }
 
+  /** How much of the right of the screen the training panel hides, in pixels. */
+  covered(): number {
+    return this.root.dataset.training === "true" ? innerWidth - this.coach.offsetLeft : 0;
+  }
+
   /** `viewer` is this screen's player, whose bars go on the left. */
   startMatch(match: Match, names: [string, string], viewer: Side, demo: boolean, training = false): void {
     this.coached = "";
@@ -412,7 +428,7 @@ export class UI {
         button("back", "Back to menu", () => this.handlers.cancel())),
       el("div", "printer", el("div", "receipt",
         el("p", "receipt-top", "Combo Meal"),
-        el("h2", "", winner === null ? "It's a draw" : `${names[winner]} wins`),
+        el("h2", "", winner === null ? "It's a draw" : winner === viewer ? "You win!" : `${names[winner]} wins`),
         table)));
     this.show("results");
   }

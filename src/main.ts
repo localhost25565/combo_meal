@@ -94,6 +94,7 @@ function go(next: Screen): void {
 function openMenu(notice = ""): void {
   online.close();
   match = null;
+  view.setCovered(0);
   training = null;
   replay = null;
   ui.setReplay(false);
@@ -201,6 +202,7 @@ function begin(next: Mode, fresh: Match, who: [string, string], side: Side): voi
   for (const f of fresh.fighters) view.setFighter(f.side, f.spec.id, skinFor(fresh, f.side));
   ui.startMatch(fresh, who, side, next === "demo", next === "training");
   go("fight");
+  view.setCovered(0);
 }
 
 function startLocal(next: "bot" | "demo"): void {
@@ -359,7 +361,10 @@ function updateFight(dt: number, now: Input): void {
     unrecorded = [];
   }
   ui.drawHud(match, dt);
-  if (training) ui.drawTraining(training);
+  if (training) {
+    ui.drawTraining(training);
+    view.setCovered(ui.covered());
+  }
   if (resultsIn > 0 && (resultsIn -= dt) <= 0) {
     if (mode === "demo") return openMenu();
     resultsAge = 0;

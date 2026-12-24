@@ -40,6 +40,7 @@ const damp = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 export class View {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
+  private covered = 0;
   private camera = new THREE.PerspectiveCamera(36, 1, 0.1, 80);
   private stage: Stage;
   private effects: Effects;
@@ -64,7 +65,7 @@ export class View {
     const fit = () => {
       this.renderer.setSize(innerWidth, innerHeight, false);
       this.camera.aspect = innerWidth / innerHeight;
-      this.camera.updateProjectionMatrix();
+      this.frame();
     };
     addEventListener("resize", fit);
     fit();
@@ -117,13 +118,25 @@ export class View {
     this.render(null, time, dt);
   }
 
+  /** Keeps the fight in the middle of what a panel on the right leaves free. `width` is in pixels. */
+  setCovered(width: number): void {
+    if (width === this.covered) return;
+    this.covered = width;
+    this.frame();
+  }
+
+  private frame(): void {
+    // This also updates the projection.
+    this.camera.setViewOffset(innerWidth, innerHeight, this.covered / 2, 0, innerWidth, innerHeight);
+  }
+
   drawMatch(match: Match, time: number, dt: number): void {
     for (const f of match.fighters) this.drawFighter(match, f, time, dt);
 
     const [a, b] = match.fighters;
     const side = this.lens();
     const gap = Math.hypot(b.x - a.x, b.z - a.z);
-    const narrow = Math.max(1, 1.5 / this.camera.aspect);
+    const narrow = Math.max(1, 1.5 / (this.camera.aspect * (1 - this.covered / innerWidth)));
     const closing = match.phase === "roundEnd" || match.phase === "matchEnd";
     this.zoom += ((closing ? 1 : 0) - this.zoom) * damp(3, dt);
     const distance = (4.5 + gap * 0.78 - this.zoom * 0.9) * narrow;
