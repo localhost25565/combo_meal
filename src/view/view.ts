@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { type Skin, skinFor } from "../data/skins.ts";
 import type { Fighter, FighterId, GameEvent, Match, Side } from "../game/types.ts";
 import { Effects, dizzyStars, iceBlock } from "./fx.ts";
 import { makeLook } from "./looks.ts";
@@ -9,7 +10,7 @@ import { DONUT } from "./looks.ts";
 import { type Stage, makeStage } from "./stage.ts";
 import { discard } from "./toon.ts";
 
-type Actor = { id: FighterId; rig: Rig; pose: Pose; ice: THREE.Object3D; stars: THREE.Group; shake: number; serving: Serving | null; servingAge: number };
+type Actor = { id: FighterId; skin: Skin | null; rig: Rig; pose: Pose; ice: THREE.Object3D; stars: THREE.Group; shake: number; serving: Serving | null; servingAge: number };
 
 const crumbColors: Record<FighterId, string[]> = {
   stack: ["#e0a04c", "#7ccf4a", "#ffc93c", "#6d3a24"],
@@ -27,6 +28,12 @@ const crumbColors: Record<FighterId, string[]> = {
   lechon: ["#c4532a", "#e8843f", "#8a2f16", "#4fa33f"],
   donut: ["#d08a3c", "#fff0d2", "#b8732c"],
 };
+
+/** The crumbs that fly off this side's fighter. */
+function crumbsOf(match: Match, side: Side): string[] {
+  const paint = skinFor(match, side)?.paint;
+  return crumbColors[match.fighters[side].spec.id].map((color) => paint?.[color] ?? color);
+}
 
 const damp = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
@@ -71,20 +78,20 @@ export class View {
     this.eye.set(-this.eye.x, this.eye.y, -this.eye.z);
   }
 
-  setFighter(side: Side, id: FighterId | null): void {
+  setFighter(side: Side, id: FighterId | null, skin: Skin | null = null): void {
     const old = this.actors[side];
-    if (old?.id === id) return;
+    if (old?.id === id && old.skin === skin) return;
     if (old) {
       discard(old.rig.root);
       this.actors[side] = null;
     }
     if (!id) return;
-    const rig = makeLook(id);
+    const rig = makeLook(id, skin);
     const ice = iceBlock();
     const stars = dizzyStars();
     rig.root.add(ice, stars);
     this.scene.add(rig.root);
-    this.actors[side] = { id, rig, pose: restPose(), ice, stars, shake: 0, serving: null, servingAge: 0 };
+    this.actors[side] = { id, skin, rig, pose: restPose(), ice, stars, shake: 0, serving: null, servingAge: 0 };
   }
 
   /** The chosen fighter alone on the plate. */
@@ -205,7 +212,7 @@ export class View {
       body.position.y = DONUT.radius - DONUT.middle * Math.cos(roll);
       body.position.z = -DONUT.middle * Math.sin(roll);
     }
-    this.drawServing(actor, f, dt);
+    this.drawServing(match, actor, f, dt);
 
     actor.shake = match.hitstop > 0 && (f.state === "hitstun" || f.state === "launched") ? 0.05 : 0;
     if (actor.shake) actor.rig.body.position.x = (Math.random() - 0.5) * actor.shake * 2;
@@ -223,10 +230,11 @@ export class View {
   }
 
   /** Drops the finisher's dish over a beaten fighter. */
-  private drawServing(actor: Actor, f: Fighter, dt: number): void {
+  private drawServing(match: Match, actor: Actor, f: Fighter, dt: number): void {
     if (!f.servedBy || f.state !== "ko") return this.clearServing(actor);
+    const server: Side = f.side === 0 ? 1 : 0;
     if (!actor.serving) {
-      actor.serving = makeServing(f.servedBy);
+      actor.serving = makeServing(f.servedBy, skinFor(match, server));
       actor.servingAge = 0;
       actor.rig.root.add(actor.serving.group);
     }
@@ -240,7 +248,7 @@ export class View {
     group.scale.y = t < 1 ? 1 : 1 - Math.sin(settle * Math.PI) * 0.16;
     if (before < 0.34 && actor.servingAge >= 0.34) {
       this.quake = 0.9;
-      this.effects.crumble({ x: f.x, y: 0.2, z: f.z }, crumbColors[f.servedBy], 34, 4);
+      this.effects.crumble({ x: f.x, y: 0.2, z: f.z }, crumbsOf(match, server), 34, 4);
     }
   }
 
@@ -263,7 +271,7 @@ export class View {
     if (document.hidden) return;
     switch (e.type) {
       case "hit": {
-        const colors = crumbColors[match.fighters[e.side].spec.id];
+        const colors = crumbsOf(match, e.side);
         this.effects.crumble(e, colors, e.heavy ? 22 : 9, e.heavy ? 4.2 : 2.6);
         this.effects.flash(e, "#ffffff", e.heavy ? 0.85 : 0.5);
         this.effects.flash(e, e.heavy ? "#ffb238" : "#ffe58a", e.heavy ? 0.62 : 0.34, 0.2);

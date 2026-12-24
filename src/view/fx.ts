@@ -1,7 +1,8 @@
 import * as THREE from "three";
+import { skinFor } from "../data/skins.ts";
 import type { Match, ShotKind } from "../game/types.ts";
 import { crinkleFry } from "./looks.ts";
-import { ball, discard, mesh, ribbon, toon, tube } from "./toon.ts";
+import { ball, discard, mesh, repaint, ribbon, toon, tube } from "./toon.ts";
 
 type Crumb = { x: number; y: number; z: number; vx: number; vy: number; vz: number; spin: number; size: number; life: number };
 type Flash = { object: THREE.Mesh; age: number; length: number; size: number };
@@ -95,7 +96,7 @@ export class Effects {
     });
 
     this.sync(this.shots, match?.projectiles ?? [], (p) => {
-      const object = shotLooks[p.kind]();
+      const object = repaint(shotLooks[p.kind](), skinFor(match!, p.owner)?.paint);
       object.rotation.y = Math.atan2(p.vx, p.vz);
       // Tip the pie toward the camera so the toppings show.
       if (p.kind === "pizza") object.children[0]!.rotation.z = 0.7 * Math.sign(p.vx * camera.position.z);
@@ -125,7 +126,7 @@ export class Effects {
       const length = f.moveHits > 0 ? gap : f.t < 18 ? Math.min(gap, (s.range * (f.t - 11)) / 7) : s.range * (1 - (f.t - 18) / 12);
       return length > 0.3 ? [{ id: f.side, f, length }] : [];
     });
-    this.sync(this.reels, live, isawRope, (rope, { f, length }) => {
+    this.sync(this.reels, live, ({ f }) => repaint(isawRope(), skinFor(match!, f.side)?.paint), (rope, { f, length }) => {
       rope.position.set(f.x, 1.2, f.z);
       rope.rotation.y = Math.atan2(f.hx, f.hz);
       rope.scale.z = length / ROPE_LENGTH;

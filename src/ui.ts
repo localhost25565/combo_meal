@@ -1,9 +1,11 @@
 import { fighters } from "./data/fighters.ts";
+import { dishName, skinFor } from "./data/skins.ts";
 import { kits } from "./game/moves.ts";
 import { FPS, MAX_GUARD, MAX_METER, WINS_NEEDED } from "./game/sim.ts";
 import { type Training, dummyDoing, progress } from "./game/training.ts";
 import type { FighterId, Match, Side } from "./game/types.ts";
 import { NAME_LENGTH } from "./net/protocol.ts";
+import type { Portraits } from "./view/portraits.ts";
 
 export type Screen = "menu" | "waiting" | "fight" | "results";
 
@@ -51,7 +53,7 @@ type Bars = { hp: HTMLElement; ghost: HTMLElement; meter: HTMLElement; guard: HT
 export class UI {
   private root: HTMLElement;
   private handlers: Handlers;
-  private portraits: Record<FighterId, string>;
+  private portraits: Portraits;
   private menu = el("section", "menu");
   private waiting = el("section", "waiting");
   private hud = el("section", "hud");
@@ -81,7 +83,7 @@ export class UI {
   private callTimer = 0;
   private tipTimer = 0;
 
-  constructor(root: HTMLElement, portraits: Record<FighterId, string>, name: string, handlers: Handlers) {
+  constructor(root: HTMLElement, portraits: Portraits, name: string, handlers: Handlers) {
     this.root = root;
     this.handlers = handlers;
     this.portraits = portraits;
@@ -158,10 +160,10 @@ export class UI {
     root.append(this.menu, this.waiting, this.hud, this.coach, this.prompt, this.call, this.tip, this.replayNote, this.demoNote, this.results);
   }
 
-  private portrait(id: FighterId, className: string): HTMLImageElement {
+  private portrait(id: FighterId, className: string, flavor: "usual" | "second" = "usual"): HTMLImageElement {
     const image = el("img", className);
     image.alt = "";
-    image.src = this.portraits[id];
+    image.src = this.portraits[id][flavor];
     return image;
   }
 
@@ -318,9 +320,9 @@ export class UI {
       const wins = el("span", "wins");
       const combo = el("div", "combo");
       const side = el("div", `side ${f.side === viewer ? "mine" : "theirs"}`,
-        this.portrait(f.spec.id, "portrait"),
+        this.portrait(f.spec.id, "portrait", skinFor(match, f.side) ? "second" : "usual"),
         el("div", "bars",
-          el("div", "names", el("strong", "", names[f.side]), el("span", "", f.spec.name), wins),
+          el("div", "names", el("strong", "", names[f.side]), el("span", "", dishName(match, f.side)), wins),
           el("div", "hp", ghost, hp),
           el("div", "low", el("div", "meter", meter, el("span", "", f.side === viewer && !demo ? "Press Enter" : "Finisher ready")), el("div", "guard", guard))),
         combo);

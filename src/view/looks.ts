@@ -1,12 +1,15 @@
 import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import type { Skin } from "../data/skins.ts";
 import type { FighterId } from "../game/types.ts";
 import { type Rig, addFace, makeRig } from "./rig.ts";
-import { ball, box, lathe, mesh, pill, ribbon, softLathe, toon, tube } from "./toon.ts";
+import { ball, box, lathe, mesh, pill, ribbon, repaint, softLathe, toon, tube } from "./toon.ts";
 
 /** Builds a fighter from simple shapes. All of them are food mascots. */
-export function makeLook(id: FighterId): Rig {
-  return looks[id]();
+export function makeLook(id: FighterId, skin: Skin | null = null): Rig {
+  const rig = looks[id]();
+  repaint(rig.root, skin?.paint);
+  return rig;
 }
 
 const looks: Record<FighterId, () => Rig> = {

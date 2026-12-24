@@ -1,5 +1,6 @@
 import { playMusic, sfx, toggleMute, unlockAudio } from "./audio.ts";
 import { fighterById, fighters } from "./data/fighters.ts";
+import { skinFor } from "./data/skins.ts";
 import { type Brain, createBrain, think } from "./game/ai.ts";
 import { kits } from "./game/moves.ts";
 import { FPS, createMatch, noInput, step } from "./game/sim.ts";
@@ -197,7 +198,7 @@ function begin(next: Mode, fresh: Match, who: [string, string], side: Side): voi
   replay = null;
   ui.setReplay(false);
   view.setViewer(side);
-  for (const f of fresh.fighters) view.setFighter(f.side, f.spec.id);
+  for (const f of fresh.fighters) view.setFighter(f.side, f.spec.id, skinFor(fresh, f.side));
   ui.startMatch(fresh, who, side, next === "demo", next === "training");
   go("fight");
 }

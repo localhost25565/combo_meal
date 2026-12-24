@@ -8,9 +8,13 @@ const ramp = new THREE.DataTexture(new Uint8Array([120, 190, 255]), 3, 1, THREE.
 ramp.minFilter = ramp.magFilter = THREE.NearestFilter;
 ramp.needsUpdate = true;
 
-const cache = new Map<string, THREE.MeshToonMaterial>();
+type ToonOptions = { opacity?: number; glow?: number; hollow?: boolean };
 
-export function toon(color: string, options: { opacity?: number; glow?: number; hollow?: boolean } = {}): THREE.MeshToonMaterial {
+const cache = new Map<string, THREE.MeshToonMaterial>();
+/** What each material was asked for, so it can be made again in another color. */
+const recipes = new Map<THREE.Material, { color: string; options: ToonOptions }>();
+
+export function toon(color: string, options: ToonOptions = {}): THREE.MeshToonMaterial {
   const key = `${color}/${options.opacity ?? 1}/${options.glow ?? 0}/${options.hollow ?? false}`;
   let material = cache.get(key);
   if (!material) {
@@ -27,8 +31,21 @@ export function toon(color: string, options: { opacity?: number; glow?: number; 
       material.emissiveIntensity = options.glow;
     }
     cache.set(key, material);
+    recipes.set(material, { color, options });
   }
   return material;
+}
+
+/** Swaps an object's colors for others. Materials are shared, so it is given new ones. */
+export function repaint<T extends THREE.Object3D>(object: T, paint: Record<string, string> | undefined): T {
+  if (!paint) return object;
+  object.traverse((node) => {
+    if (!(node instanceof THREE.Mesh)) return;
+    const recipe = recipes.get(node.material);
+    const color = recipe && paint[recipe.color];
+    if (color) node.material = toon(color, recipe.options);
+  });
+  return object;
 }
 
 /** Ink outline: the same shape, turned inside out and pushed along its normals. */

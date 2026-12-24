@@ -1,14 +1,16 @@
 import * as THREE from "three";
+import type { Skin } from "../data/skins.ts";
 import type { FighterId } from "../game/types.ts";
 import { crinkleFry } from "./looks.ts";
-import { ball, box, mesh, pill, ribbon, softLathe, toon, tube } from "./toon.ts";
+import { ball, box, mesh, pill, repaint, ribbon, softLathe, toon, tube } from "./toon.ts";
 
 export type Serving = { group: THREE.Group; /** Whether the loser is laid out flat or left standing in it. */ flat: boolean };
 
 /** What the loser ends up in when this fighter lands the KO with their finisher. */
-export function makeServing(id: FighterId): Serving {
+export function makeServing(id: FighterId, skin: Skin | null = null): Serving {
   const group = new THREE.Group();
   const flat = servings[id](group) === "flat";
+  repaint(group, skin?.paint);
   group.visible = false;
   return { group, flat };
 }
