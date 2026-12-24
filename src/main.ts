@@ -39,6 +39,10 @@ const ui = new UI(document.querySelector<HTMLElement>("#ui")!, portraits(), play
     startLocal("bot");
   },
   cancel: () => openMenu(),
+  skipInvite: () => {
+    closeInvite();
+    openMenu();
+  },
   mute: () => ui.setMuted(toggleMute()),
   rematch,
   rename: (name) => {
@@ -65,10 +69,14 @@ let resultsAge = 0;
 /** What the rematch line says. News can arrive before the receipt has printed. */
 let news: { text: string; canAsk: boolean } | null = null;
 let deck: string[] = [];
+let connecting = false;
+/** The code from a friend's link. The menu asks for a name and fighter before joining with it. */
+let invite = new URLSearchParams(location.search).get("code")?.trim() || null;
 
 function go(next: Screen): void {
   screen = next;
   idle = 0;
+  connecting = false;
   setFighting(next === "fight" && mode !== "demo");
 }
 
@@ -80,6 +88,7 @@ function openMenu(notice = ""): void {
   view.setFighter(0, fighters[cursor]!.id);
   view.setFighter(1, null);
   ui.drawMenu(cursor);
+  ui.setInvite(invite);
   ui.setNotice(notice);
   ui.show("menu");
   go("menu");
@@ -95,7 +104,17 @@ function pick(index: number): void {
 
 type Request = { t: "find" } | { t: "create" } | { t: "join"; code: string };
 
+/** The code stays in the address until it is used, so refreshing the page keeps the invite. */
+function closeInvite(): void {
+  if (!invite) return;
+  invite = null;
+  history.replaceState(null, "", "/");
+}
+
 function enter(request: Request): void {
+  // A second press would hang up on the match the first one is joining.
+  if (connecting || screen !== "menu") return;
+  connecting = true;
   ui.setNotice("Connecting...");
   sfx.pick();
   online.enter({ ...request, name: cleanName(playerName), fighter: fighters[cursor]!.id });
@@ -108,6 +127,7 @@ function receive(message: ServerMessage): void {
       go("waiting");
       break;
     case "start": {
+      closeInvite();
       const [a, b] = message.fighters;
       begin("online", createMatch(fighterById(a), fighterById(b)), message.names, message.side);
       break;
@@ -131,6 +151,7 @@ function receive(message: ServerMessage): void {
       else openMenu(`${rival()} left the match.`);
       break;
     case "error":
+      if (!message.dropped) closeInvite();
       if (matchOver()) tell("The connection dropped", false);
       else openMenu(message.message);
       break;
@@ -231,7 +252,7 @@ function updateMenu(dt: number, now: Input): void {
   idle += dt;
   if (now.x !== 0 && now.x !== last.x) pick(cursor + now.x);
   walkMenu(now);
-  if (idle > IDLE_SECONDS_BEFORE_DEMO) startLocal("demo");
+  if (idle > IDLE_SECONDS_BEFORE_DEMO && !invite) startLocal("demo");
 }
 
 function updateFight(dt: number, now: Input): void {
@@ -324,10 +345,3 @@ document.addEventListener("visibilitychange", () => {
 
 openMenu();
 requestAnimationFrame(frame);
-
-// A friend's link carries their code and joins them straight away, with the name and fighter they last used.
-const invited = new URLSearchParams(location.search).get("code");
-if (invited) {
-  history.replaceState(null, "", "/");
-  enter({ t: "join", code: invited });
-}

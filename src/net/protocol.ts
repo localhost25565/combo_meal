@@ -17,7 +17,8 @@ export type ServerMessage =
   | { t: "over"; question: string }
   | { t: "rematchWanted" }
   | { t: "left" }
-  | { t: "error"; message: string };
+  /** `dropped` means the connection failed, so the same request may well work next time. */
+  | { t: "error"; message: string; dropped?: true };
 
 type Hidden = "spec" | "prev" | "buffer" | "bufferAge";
 type PackedFighter = Omit<Fighter, Hidden>;

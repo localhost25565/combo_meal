@@ -13,6 +13,7 @@ export type Handlers = {
   join(code: string): void;
   bot(): void;
   cancel(): void;
+  skipInvite(): void;
   mute(): void;
   rematch(): void;
   rename(name: string): void;
@@ -54,6 +55,10 @@ export class UI {
   private tiles: HTMLButtonElement[] = [];
   private card = el("div", "card");
   private name = el("input");
+  private play = el("div", "play");
+  private usual: HTMLElement[];
+  private invited: HTMLElement[];
+  private invite: string | null = null;
   private rematchNote = el("p", "rematch-note");
   private rematchButton: HTMLButtonElement | null = null;
   private muteButton: HTMLButtonElement;
@@ -100,14 +105,21 @@ export class UI {
     });
 
     this.notice.setAttribute("role", "alert");
-    const play = el("div", "play",
+    this.usual = [
       nameLabel, this.name,
       button("go", "Find an opponent", () => handlers.find()),
       button("bot", "Fight a bot", () => handlers.bot()),
       el("p", "friend", "Play a friend"),
       button("create", "Get a code", () => handlers.create()),
       joinForm,
-      this.notice);
+      this.notice];
+    this.invited = [
+      el("h2", "", "A friend invited you"),
+      nameLabel, this.name,
+      el("p", "", "Choose your fighter below."),
+      button("go", "Join your friend", () => { if (this.invite) handlers.join(this.invite); }),
+      button("create", "Other ways to play", () => handlers.skipInvite()),
+      this.notice];
 
     const tiles = el("div", "tiles");
     fighters.forEach((f, i) => {
@@ -125,7 +137,7 @@ export class UI {
 
     this.menu.append(
       el("header", "", el("h1", "", "Combo Meal"), this.muteButton),
-      el("div", "middle", this.card, play),
+      el("div", "middle", this.card, this.play),
       tiles);
     this.call.setAttribute("role", "status");
     root.append(this.menu, this.waiting, this.hud, this.call, this.tip, this.demoNote, this.results);
@@ -145,7 +157,9 @@ export class UI {
       this.call.classList.remove("on");
       this.tip.classList.remove("on");
     }
-    if (screen === "menu" || screen === "waiting") this.focusMain();
+    // A first-time guest types their name first. Everyone else can press the main button straight away.
+    if (screen === "menu" && this.invite && !this.name.value) this.name.focus();
+    else if (screen === "menu" || screen === "waiting") this.focusMain();
     else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   }
 
@@ -167,6 +181,12 @@ export class UI {
 
   setMuted(muted: boolean): void {
     this.muteButton.textContent = muted ? "Sound off" : "Sound on";
+  }
+
+  /** With a friend's code, the menu only asks who you are and which fighter you want. */
+  setInvite(code: string | null): void {
+    this.invite = code;
+    this.play.replaceChildren(...(code ? this.invited : this.usual));
   }
 
   /** Shows why something did not work, next to the buttons that can fix it. */

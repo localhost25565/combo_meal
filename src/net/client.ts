@@ -29,7 +29,7 @@ export class Online {
     socket.onclose = () => {
       if (this.socket !== socket) return;
       this.socket = null;
-      this.receive({ t: "error", message: "The connection dropped. Check your internet, then try again." });
+      this.receive({ t: "error", message: "The connection dropped. Check your internet, then try again.", dropped: true });
     };
   }
 
