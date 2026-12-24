@@ -52,6 +52,8 @@ You are always on the left of your own screen, so D is always toward your oppone
 - **Training** has no clock and no K.O. It lists your fighter's moves, shows the keys for one at a time and ticks each
   off as you land it. Q and E change move, F changes what the dummy does and R puts you both back in the middle.
 
+The K.O. that wins a match is shown again in slow motion before the results. Punch or kick skips it.
+
 After 45 idle seconds on the menu, two bots play a demo.
 
 ## How online play works
@@ -67,6 +69,7 @@ Matches live in memory on one server, so a restart or new deploy ends them.
 | Fighter foods, stats, finishers | `src/data/fighters.ts` |
 | Combos, kicks, jump and duck attacks | `src/game/moves.ts` |
 | Training drills and dummy | `src/game/training.ts` |
+| Replay length and speed | top of `src/replay.ts` |
 | How fighters look | `src/view/looks.ts` |
 | What losers are served in | `src/view/servings.ts` |
 | Round length, rounds to win | top of `src/game/sim.ts` |

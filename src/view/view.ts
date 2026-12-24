@@ -40,6 +40,8 @@ export class View {
   private eye = new THREE.Vector3(0, 1.6, 7);
   private target = new THREE.Vector3(0, 1, 0);
   private quake = 0;
+  /** The camera is on a replay, so it cuts to and from there instead of flying. */
+  private filming = false;
   private zoom = 0;
   /** Which fighter this screen belongs to. They always stand on the left. */
   private viewer: Side = 0;
@@ -135,8 +137,35 @@ export class View {
       cz += (star.z - cz) * 0.8;
       close = distance * 0.62;
     }
-    this.eye.lerp(new THREE.Vector3(cx + side.x * close, 1.55 + lift - this.zoom * 0.35, cz + side.z * close), damp(this.spotlight && this.spotlight.left > 0 ? 12 : 6, dt));
-    this.target.lerp(new THREE.Vector3(cx, 1.12 + lift, cz), damp(9, dt));
+    this.eye.lerp(new THREE.Vector3(cx + side.x * close, 1.55 + lift - this.zoom * 0.35, cz + side.z * close), this.filming ? 1 : damp(this.spotlight && this.spotlight.left > 0 ? 12 : 6, dt));
+    this.target.lerp(new THREE.Vector3(cx, 1.12 + lift, cz), this.filming ? 1 : damp(9, dt));
+    this.filming = false;
+    this.render(match, time, dt);
+  }
+
+  /**
+   * The K.O. again, from low down and over the winner's shoulder. `dt` is slowed with the action, `real` is not.
+   * `progress` goes from 0 to 1 and swings the camera round.
+   */
+  drawReplay(match: Match, time: number, dt: number, real: number, progress: number): void {
+    for (const f of match.fighters) this.drawFighter(match, f, time, dt);
+    const [a, b] = match.fighters;
+    const side = this.lens();
+    const winner = a.hp > 0 ? a : b;
+    const loser = winner === a ? b : a;
+    const behind = winner.x < loser.x ? -1 : 1;
+    const angle = this.calm ? 0.45 : 0.2 + progress * 0.55;
+    const distance = (3.7 + Math.abs(b.x - a.x) * 0.6) * Math.max(1, 1.5 / this.camera.aspect);
+    const cx = (a.x + b.x) / 2;
+    const lift = Math.max(a.y, b.y) * 0.35;
+    const eye = new THREE.Vector3(cx + behind * Math.sin(angle) * distance, 0.95 + lift * 0.5, side.z * Math.cos(angle) * distance);
+    const target = new THREE.Vector3(cx, 1.1 + lift, 0);
+    // A cut, not a flight, from wherever the camera was.
+    this.eye.lerp(eye, this.filming ? damp(8, real) : 1);
+    this.target.lerp(target, this.filming ? damp(8, real) : 1);
+    this.filming = true;
+    this.spotlight = null;
+    this.zoom = 1;
     this.render(match, time, dt);
   }
 

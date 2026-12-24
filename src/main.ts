@@ -8,6 +8,7 @@ import type { GameEvent, Input, Match, Side } from "./game/types.ts";
 import { readInput, setFighting } from "./input.ts";
 import { Online } from "./net/client.ts";
 import { type ServerMessage, cleanName, fromBits, unpack } from "./net/protocol.ts";
+import { type Replay, Tape } from "./replay.ts";
 import { type Screen, UI } from "./ui.ts";
 import { portraits } from "./view/portraits.ts";
 import { View } from "./view/view.ts";
@@ -17,6 +18,8 @@ const IDLE_SECONDS_BEFORE_DEMO = 45;
 const BOT_SKILL = 0.35;
 /** How far to carry on by ourselves when the server's updates are late. */
 const MAX_GUESSED_STEPS = 6;
+/** People are often still mashing when a replay starts, so it cannot be skipped straight away. */
+const SKIP_AFTER = 0.7;
 
 // Canvas text needs the display font ready before the arena is drawn.
 await document.fonts.load("40px Chango").catch(() => []);
@@ -59,6 +62,10 @@ let screen: Screen = "menu";
 let mode: Mode = "bot";
 let match: Match | null = null;
 let training: Training | null = null;
+const tape = new Tape();
+/** What happened since the tape last recorded. */
+let unrecorded: GameEvent[] = [];
+let replay: Replay | null = null;
 let viewer: Side = 0;
 let names: [string, string] = ["", ""];
 let brains: [Brain, Brain] = [createBrain(), createBrain()];
@@ -87,6 +94,8 @@ function openMenu(notice = ""): void {
   online.close();
   match = null;
   training = null;
+  replay = null;
+  ui.setReplay(false);
   resultsIn = 0;
   view.setViewer(0);
   view.setFighter(0, fighters[cursor]!.id);
@@ -183,6 +192,10 @@ function begin(next: Mode, fresh: Match, who: [string, string], side: Side): voi
   news = null;
   remote = [noInput, noInput];
   guessed = carry = slow = resultsIn = 0;
+  tape.clear();
+  unrecorded = [];
+  replay = null;
+  ui.setReplay(false);
   view.setViewer(side);
   for (const f of fresh.fighters) view.setFighter(f.side, f.spec.id);
   ui.startMatch(fresh, who, side, next === "demo", next === "training");
@@ -223,40 +236,70 @@ function rematch(): void {
   ui.setRematch(`Waiting for ${rival()}`, false);
 }
 
+/** The sounds that a replay plays again. */
+function playSound(e: GameEvent): void {
+  switch (e.type) {
+    case "hit": if (e.heavy) sfx.heavy(); else sfx.hit(); break;
+    case "block": case "throwBreak": sfx.block(); break;
+    case "parry": sfx.parry(); break;
+    case "whiff": case "throw": sfx.whiff(); break;
+    case "finisher": sfx.special(); break;
+    case "shoot": sfx.shoot(); break;
+    case "slam": sfx.slam(); break;
+    case "freeze": sfx.freeze(); break;
+    case "guardbreak": sfx.crack(); break;
+    case "land": sfx.land(); break;
+    case "ko": sfx.ko(); break;
+  }
+}
+
+function endReplay(): void {
+  if (!replay) return;
+  replay = null;
+  ui.setReplay(false);
+  sfx.win();
+}
+
+/** Shows the winning hit again before the results. Everyone's browser does this for itself. */
+function updateReplay(dt: number, now: Input): void {
+  if (!replay) return;
+  ui.setReplay(true);
+  const { match: past } = replay;
+  for (const e of replay.advance(dt)) {
+    view.react(past, e);
+    playSound(e);
+  }
+  const pressed = (now.punch && !last.punch) || (now.kick && !last.kick);
+  if (replay.done || (pressed && replay.age > SKIP_AFTER)) endReplay();
+}
+
 function react(e: GameEvent): void {
   if (!match) return;
+  unrecorded.push(e);
   view.react(match, e);
+  playSound(e);
   switch (e.type) {
     case "round": ui.announce(`Round ${e.round}`, 0.95); break;
     case "fight": ui.announce("Fight!", 0.7); sfx.bell(); break;
     case "hit": {
-      if (e.heavy) sfx.heavy();
-      else sfx.hit();
       const attacker = match.fighters[e.side === 0 ? 1 : 0];
       const kit = kits[attacker.spec.id];
       const whole = e.heavy && e.combo >= kit.combo.length && attacker.move === `p${kit.combo.length - 1}`;
       ui.combo(attacker.side, e.combo, whole ? kit.comboName : null);
       break;
     }
-    case "block": sfx.block(); break;
-    case "parry": sfx.parry(); ui.announce("Parry!", 0.45); break;
-    case "throw": sfx.whiff(); break;
-    case "throwBreak": sfx.block(); ui.announce("Broke free!", 0.5); break;
-    case "whiff": sfx.whiff(); break;
-    case "finisher": sfx.special(); ui.announce(`${match.fighters[e.side].spec.finisherName}!`, 0.8); break;
-    case "shoot": sfx.shoot(); break;
-    case "slam": sfx.slam(); break;
-    case "freeze": sfx.freeze(); break;
-    case "guardbreak": sfx.crack(); ui.announce("Guard broken!", 0.8); break;
-    case "land": sfx.land(); break;
+    case "parry": ui.announce("Parry!", 0.45); break;
+    case "throwBreak": ui.announce("Broke free!", 0.5); break;
+    case "finisher": ui.announce(`${match.fighters[e.side].spec.finisherName}!`, 0.8); break;
+    case "guardbreak": ui.announce("Guard broken!", 0.8); break;
     case "ko":
-      sfx.ko();
       if (mode !== "online") slow = 0.75;
       ui.announce(e.served ? "Served!" : e.perfect ? "Not a crumb!" : "K.O.!", 1.8);
       break;
     case "timeup": sfx.bell(); ui.announce("Time's up!", 1.6); break;
     case "matchEnd":
-      sfx.win();
+      replay = match.winner === null ? null : tape.replay(match);
+      if (!replay) sfx.win();
       if (mode !== "online") resultsIn = mode === "demo" ? 2.5 : 1.6;
       break;
   }
@@ -275,6 +318,8 @@ function updateMenu(dt: number, now: Input): void {
 
 function updateFight(dt: number, now: Input): void {
   if (!match) return;
+  if (replay) return updateReplay(dt, now);
+  let moved = mode === "online" ? dt : 0;
   if (mode === "online") {
     // Player two sees the ring from the other side, so their left and right are swapped.
     online.input(viewer === 0 ? now : { ...now, x: -now.x });
@@ -292,6 +337,7 @@ function updateFight(dt: number, now: Input): void {
     carry = Math.min(carry + dt * (slow > 0 ? 0.35 : 1), 5 / FPS);
     while (carry >= 1 / FPS) {
       carry -= 1 / FPS;
+      moved += 1 / FPS;
       if (training) {
         const landed = stepTraining(training, match, now, Math.random);
         match.events.forEach(react);
@@ -305,6 +351,10 @@ function updateFight(dt: number, now: Input): void {
       step(match, [one, think(match, 1, brains[1], Math.random)]);
       match.events.forEach(react);
     }
+  }
+  if (moved > 0 && !training && !replay) {
+    tape.record(match, unrecorded, moved);
+    unrecorded = [];
   }
   ui.drawHud(match, dt);
   if (training) ui.drawTraining(training);
@@ -343,7 +393,8 @@ function frame(time: number): void {
   else walkMenu(now);
   last = now;
 
-  if (match && screen !== "waiting") view.drawMatch(match, time / 1000, dt);
+  if (replay) view.drawReplay(replay.match, time / 1000, dt * replay.speed, dt, replay.progress);
+  else if (match && screen !== "waiting") view.drawMatch(match, time / 1000, dt);
   else view.drawMenu(time / 1000, dt, screen === "waiting");
   playMusic(screen === "fight" && mode !== "demo");
   requestAnimationFrame(frame);
@@ -353,6 +404,7 @@ window.addEventListener("pointerdown", () => {
   unlockAudio();
   idle = 0;
   if (mode === "demo" && screen === "fight") openMenu();
+  else if (replay && replay.age > SKIP_AFTER) endReplay();
 });
 window.addEventListener("keydown", (e) => {
   unlockAudio();
