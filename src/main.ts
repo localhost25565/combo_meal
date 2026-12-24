@@ -206,7 +206,8 @@ function begin(next: Mode, fresh: Match, who: [string, string], side: Side): voi
 function startLocal(next: "bot" | "demo"): void {
   const random = () => Math.floor(Math.random() * fighters.length);
   const mine = next === "demo" ? random() : cursor;
-  const theirs = (mine + 1 + Math.floor(Math.random() * (fighters.length - 1))) % fighters.length;
+  // The practice bot may pick your fighter, in its second flavor. The demo always shows two different ones.
+  const theirs = next === "bot" ? random() : (mine + 1 + Math.floor(Math.random() * (fighters.length - 1))) % fighters.length;
   const fresh = createMatch(fighters[mine]!, fighters[theirs]!);
   brains = [createBrain(), next === "bot" ? createBrain(BOT_SKILL, true) : createBrain()];
   begin(next, fresh, next === "demo" ? ["Bot", "Bot"] : [cleanName(playerName), "Bot"], 0);
