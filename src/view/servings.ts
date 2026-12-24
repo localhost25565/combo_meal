@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Skin } from "../data/skins.ts";
 import type { FighterId } from "../game/types.ts";
 import { bacon, fry, pineapple } from "./looks.ts";
-import { ball, box, mesh, pill, repaint, ribbon, secondOnly, softLathe, toon, tube } from "./toon.ts";
+import { ball, box, mesh, pill, repaint, ribbon, secondOnly, softLathe, toon, tube, usualOnly } from "./toon.ts";
 
 export type Serving = { group: THREE.Group; /** Whether the loser is laid out flat or left standing in it. */ flat: boolean };
 
@@ -50,15 +50,25 @@ const servings: Record<FighterId, (g: THREE.Group) => "flat" | "standing"> = {
     }
     return "standing";
   },
-  // Tucked into a long roll with mustard.
+  // Tucked into a long roll with mustard, or flattened by a giant corn dog.
   frank(g) {
+    const roll = new THREE.Group();
     for (const s of [-1, 1]) {
       const half = mesh(pill(0.36, 1.7), toon("#eebc74"), [s * 0.46, 0.34, -0.45]);
       half.rotation.x = Math.PI / 2;
-      g.add(half);
+      roll.add(half);
     }
     const line: [number, number, number][] = Array.from({ length: 11 }, (_, i) => [i % 2 ? 0.2 : -0.2, 0.86, 0.5 - i * 0.19]);
-    g.add(mesh(ribbon(line, 0.055), toon("#ffce2e")));
+    roll.add(mesh(ribbon(line, 0.055), toon("#ffce2e")));
+
+    const cornDog = new THREE.Group();
+    const batter = mesh(pill(0.48, 1.2), toon("#d0503a"));
+    const stick = mesh(tube(0.09, 0.09, 0.9, 14), toon("#f3dcae"), [1.4, 0, 0]);
+    batter.rotation.z = stick.rotation.z = Math.PI / 2;
+    const across: [number, number, number][] = Array.from({ length: 11 }, (_, i) => [i * 0.15 - 0.75, 0.47, i % 2 ? 0.14 : -0.14]);
+    cornDog.add(batter, stick, mesh(ribbon(across, 0.05), toon("#ffce2e"), [0, 0, 0], { inked: false }));
+    cornDog.position.set(0, 0.48, -0.5);
+    g.add(usualOnly(roll), secondOnly(cornDog));
     return "flat";
   },
   // Frozen solid with a scoop on top.

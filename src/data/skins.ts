@@ -26,8 +26,10 @@ export const skins: Record<FighterId, Skin> = {
     paint: { "#ffd15c": "#ffbe3d", "#f7b733": "#ee9a2b", "#e0394a": "#128f80", "#b3202f": "#0b665c", "#d3202f": "#fff3da" },
   },
   frank: {
-    name: "Bratwurst",
-    paint: { "#d0503a": "#ecc59a", "#eebc74": "#8a5230", "#3b4fa8": "#2f8a4f", "#ffce2e": "#c9541f" },
+    // Loses the bun for a coat of batter and a stick.
+    name: "Corn Dog",
+    usual: "Hot Dog",
+    paint: { "#d0503a": "#cf8630", "#eebc74": "#cf8630", "#3b4fa8": "#c9302c" },
   },
   hala: {
     name: "Mango Halo-Halo",

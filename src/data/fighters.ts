@@ -26,7 +26,7 @@ export const fighters: FighterSpec[] = [
   },
   {
     id: "frank",
-    name: "Footlong",
+    name: "Sausage",
     finisherName: "Mustard dash",
     blurb: "Longest arms on the menu.",
     color: "#e2543f",

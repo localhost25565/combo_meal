@@ -114,7 +114,7 @@ const looks: Record<FighterId, () => Rig> = {
     return rig;
   },
 
-  // Tall and lanky, a sausage in an open bun jacket.
+  // Tall and lanky, a sausage in an open bun jacket. As a corn dog, it wears batter and has a stick on top.
   frank() {
     const rig = makeRig({
       hip: 0.86, legRadius: 0.085, armLength: 0.98, armRadius: 0.08, shoulder: [0.35, 0.56], headY: 1,
@@ -125,10 +125,15 @@ const looks: Record<FighterId, () => Rig> = {
     for (const s of [-1, 1]) {
       const bun = mesh(pill(0.17, 0.46), toon("#eebc74"), [s * 0.21, 0.32, -0.05]);
       bun.scale.z = 1.25;
-      torso.add(bun);
+      torso.add(usualOnly(bun));
     }
-    const squiggle: [number, number, number][] = Array.from({ length: 9 }, (_, i) => [i % 2 ? 0.075 : -0.075, 0.02 + i * 0.075, 0.232]);
-    torso.add(mesh(ribbon(squiggle, 0.026), toon("#ffce2e"), [0, 0, 0], { inked: false }));
+    const mustard = (z: number) => {
+      const squiggle: [number, number, number][] = Array.from({ length: 9 }, (_, i) => [i % 2 ? 0.075 : -0.075, 0.02 + i * 0.075, z]);
+      return mesh(ribbon(squiggle, 0.026), toon("#ffce2e"), [0, 0, 0], { inked: false });
+    };
+    torso.add(usualOnly(mustard(0.232)), secondOnly(mustard(0.29)));
+    torso.add(secondOnly(mesh(softLathe([[0, -0.27], [0.17, -0.24], [0.28, -0.08], [0.3, 0.2], [0.295, 0.6], [0.26, 0.82], [0.2, 0.92]]), toon("#d0503a"))));
+    torso.add(secondOnly(mesh(tube(0.045, 0.045, 0.5, 12), toon("#f3dcae"), [0, 1.36, 0])));
     const band = mesh(new THREE.TorusGeometry(0.232, 0.04, 8, 32), toon("#3b4fa8"), [0, 0.09, 0]);
     band.rotation.x = Math.PI / 2;
     head.add(band);

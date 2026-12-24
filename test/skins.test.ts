@@ -58,6 +58,11 @@ describe("second flavors", () => {
     expect([dishName(m, 0), dishName(m, 1)]).toEqual(["Vanilla Donut", "Chocolate Donut"]);
   });
 
+  test("two sausages are a hot dog and a corn dog", () => {
+    const m = match("frank", "frank");
+    expect([dishName(m, 0), dishName(m, 1)]).toEqual(["Hot Dog", "Corn Dog"]);
+  });
+
   test("different fighters keep their usual look and name", () => {
     const m = match("cone", "stack");
     expect([skinFor(m, 0), skinFor(m, 1)]).toEqual([null, null]);

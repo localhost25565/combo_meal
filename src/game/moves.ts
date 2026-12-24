@@ -85,7 +85,7 @@ export const kits: Record<FighterId, Kit> = {
     air: dive("cross", 8),
   },
   frank: {
-    comboName: "The full foot",
+    comboName: "Link by link",
     combo: [light("jab", 5, { range: 1.5 }), light("backhand", 6, { range: 1.5 }), ender("headbutt", 10, { lunge: 0.07 })],
     kick: boot("kick", 11, { range: 1.8 }),
     launcher: lift("knee", 8),
