@@ -3,7 +3,9 @@ import { fighters } from "../data/fighters.ts";
 import type { Side } from "../game/types.ts";
 import { bake, ball, box, lathe, mesh, toon, tube } from "./toon.ts";
 
-const TRAY_RADIUS = 6.5;
+/** The flat part of the plate, which holds the whole arena, and how far its rim spreads and rises. */
+const PLATE = { flat: 6.1, edge: 7.5, height: 0.42 };
+const GLAZE = "#fff3e2";
 const STALLS = 16;
 
 /** Each stall sells one of the fighters, with the game's own name every eighth stall. */
@@ -14,11 +16,11 @@ function stallName(stall: number): string {
 
 export type Stage = {
   update(time: number): void;
-  /** Turns the tray paper and the main light to this player's side, so both see the same picture. */
+  /** Turns the plate and the main light to this player's side, so both see the same picture. */
   face(side: Side): void;
 };
 
-/** A night food market, with a giant serving tray as the ring. */
+/** A night food market, with a giant plate as the ring. */
 export function makeStage(scene: THREE.Scene): Stage {
   scene.background = new THREE.Color("#2b1763");
   scene.fog = new THREE.Fog("#2b1763", 16, 38);
@@ -36,13 +38,17 @@ export function makeStage(scene: THREE.Scene): Stage {
   ground.position.y = -0.55;
   scene.add(ground);
 
-  const tray = mesh(lathe([[0, -0.5], [6, -0.5], [6.5, -0.3], [6.75, 0.08], [6.62, 0.12], [6.4, -0.02], [0, -0.02]]), toon("#12a594"), [0, 0, 0], { shadow: false });
-  tray.receiveShadow = true;
-  scene.add(tray);
-  const liner = new THREE.Mesh(new THREE.CircleGeometry(TRAY_RADIUS - 0.4, 64), new THREE.MeshToonMaterial({ map: checkerPaper() }));
-  liner.rotation.x = -Math.PI / 2;
-  liner.receiveShadow = true;
-  scene.add(liner);
+  // The underside, the rolled lip and the painted rim, then the flat middle.
+  const { flat, edge, height } = PLATE;
+  const under = mesh(turned([[3.6, -0.52], [4, -0.52], [4.1, -0.3], [flat, -0.22], [edge, height - 0.12], [edge + 0.07, height - 0.03], [edge, height + 0.03]]), toon(GLAZE), [0, 0, 0], { shadow: false });
+  scene.add(under);
+  const rim = new THREE.Mesh(turned([[edge, height + 0.03], [flat + 0.35, 0.09], [flat, 0]]), new THREE.MeshToonMaterial({ map: rimPattern() }));
+  rim.receiveShadow = true;
+  scene.add(rim);
+  const middle = new THREE.Mesh(new THREE.CircleGeometry(flat, 96), new THREE.MeshToonMaterial({ map: platePattern() }));
+  middle.rotation.x = -Math.PI / 2;
+  middle.receiveShadow = true;
+  scene.add(middle);
 
   addStalls(scene);
   addBanners(scene);
@@ -50,29 +56,49 @@ export function makeStage(scene: THREE.Scene): Stage {
   const face = (side: Side) => {
     const near = side === 0 ? 1 : -1;
     key.position.set(4 * near, 10, 6 * near);
-    liner.rotation.z = side === 0 ? 0 : Math.PI;
+    middle.rotation.z = side === 0 ? 0 : Math.PI;
   };
   face(0);
   return { update: addLights(scene), face };
 }
 
-/** Greaseproof tray paper: a checkerboard with the game's name in the middle. */
-function checkerPaper(): THREE.Texture {
+/** Like lathe, but with enough sides for something this big to look round. */
+function turned(points: [number, number][]): THREE.LatheGeometry {
+  return new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), 96);
+}
+
+/** The flat of the plate: plain glaze, a few painted rings and the game's name. */
+function platePattern(): THREE.Texture {
   const size = 1024;
   const { canvas, g } = canvas2d(size, size);
-  const cells = 16;
-  const c = size / cells;
-  for (let y = 0; y < cells; y++) for (let x = 0; x < cells; x++) {
-    g.fillStyle = (x + y) % 2 ? "#ffd9e4" : "#ff8fb0";
-    g.fillRect(x * c, y * c, c, c);
+  const ring = (radius: number, width: number, color: string) => {
+    g.beginPath();
+    g.arc(size / 2, size / 2, radius, 0, Math.PI * 2);
+    g.lineWidth = width;
+    g.strokeStyle = color;
+    g.stroke();
+  };
+  g.fillStyle = GLAZE;
+  g.fillRect(0, 0, size, size);
+  // Where the middle dips to meet the rim.
+  ring(506, 14, "#e3cdb8");
+  ring(478, 9, "#e0396c");
+  ring(462, 4, "#12a594");
+  ring(330, 3, "#f0dcc6");
+  // Little painted leaves, which also show how fast you are moving.
+  for (let i = 0; i < 28; i++) {
+    g.save();
+    g.translate(size / 2, size / 2);
+    g.rotate((i / 28) * Math.PI * 2);
+    g.translate(0, -262);
+    g.rotate(i % 2 ? 0.7 : -0.7);
+    g.fillStyle = i % 2 ? "#f79bb5" : "#7fd0c4";
+    g.beginPath();
+    g.ellipse(0, 0, 9, 24, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
   }
-  g.fillStyle = "#ffd9e4";
-  g.beginPath();
-  g.arc(size / 2, size / 2, 176, 0, Math.PI * 2);
-  g.fill();
-  g.lineWidth = 10;
-  g.strokeStyle = "#e0396c";
-  g.stroke();
+  ring(178, 9, "#e0396c");
   g.fillStyle = "#e0396c";
   g.textAlign = "center";
   g.textBaseline = "middle";
@@ -80,6 +106,38 @@ function checkerPaper(): THREE.Texture {
   g.fillText("Combo", size / 2, size / 2 - 42);
   g.fillText("Meal", size / 2, size / 2 + 46);
   return texture(canvas);
+}
+
+/** One repeat of the painted rim. The top of the picture is the inside edge. */
+function rimPattern(): THREE.Texture {
+  const { canvas, g } = canvas2d(256, 256);
+  g.fillStyle = GLAZE;
+  g.fillRect(0, 0, 256, 256);
+  g.fillStyle = "#e0396c";
+  g.fillRect(0, 214, 256, 42);
+  g.fillStyle = "#12a594";
+  g.fillRect(0, 194, 256, 10);
+  // A flower between two leaves.
+  for (const s of [-1, 1]) {
+    g.beginPath();
+    g.ellipse(128 + s * 78, 118, 38, 16, s * 0.35, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = "#ff8fb0";
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+    g.beginPath();
+    g.arc(128 + Math.cos(a) * 24, 112 + Math.sin(a) * 24, 19, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = "#ffb238";
+  g.beginPath();
+  g.arc(128, 112, 14, 0, Math.PI * 2);
+  g.fill();
+  const t = texture(canvas);
+  t.wrapS = THREE.RepeatWrapping;
+  t.repeat.x = 28;
+  return t;
 }
 
 function addStalls(scene: THREE.Scene): void {
@@ -120,7 +178,7 @@ function addBanners(scene: THREE.Scene): void {
     const angle = (i / STALLS) * Math.PI * 2;
     const material = new THREE.MeshBasicMaterial({ map: bannerTexture(stallName(i), colors[i % colors.length]!), side: THREE.DoubleSide });
     const banner = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 0.87), material);
-    banner.position.set(Math.sin(angle) * 8.4, 0.35, Math.cos(angle) * 8.4);
+    banner.position.set(Math.sin(angle) * 8.6, 0.72, Math.cos(angle) * 8.6);
     banner.rotation.y = angle + Math.PI;
     // The near side would block the view, so banners vanish when seen from behind.
     material.side = THREE.FrontSide;

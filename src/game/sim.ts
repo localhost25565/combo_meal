@@ -700,7 +700,7 @@ function strike(m: Match, attacker: Fighter, blow: Blow): boolean {
   return true;
 }
 
-/** Keeps fighters apart, on the tray, and always on their own sides. */
+/** Keeps fighters apart, on the plate, and always on their own sides. */
 function separate(m: Match): void {
   const [a, b] = m.fighters;
   const apart = Math.abs(a.y - b.y) > 0.9 ? BODY_RADIUS : BODY_RADIUS * 2;

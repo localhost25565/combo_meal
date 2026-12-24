@@ -85,7 +85,7 @@ export class View {
     this.actors[side] = { id, rig, pose: restPose(), ice, stars, shake: 0, serving: null, servingAge: 0 };
   }
 
-  /** The chosen fighter alone on the tray. */
+  /** The chosen fighter alone on the plate. */
   drawMenu(time: number, dt: number, cheering: boolean): void {
     const actor = this.actors[0];
     if (actor) {
@@ -246,7 +246,7 @@ export class View {
         break;
       case "slam":
         this.quake = 1.2;
-        this.effects.crumble({ x: e.x, y: 0.1, z: e.z }, ["#ffd9e4", "#ff8fb0", "#ffffff"], 30, 4);
+        this.effects.crumble({ x: e.x, y: 0.1, z: e.z }, ["#fff3e2", "#ff8fb0", "#ffffff"], 30, 4);
         break;
       case "land":
         this.quake = Math.max(this.quake, 0.5);

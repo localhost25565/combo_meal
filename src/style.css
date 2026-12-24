@@ -36,7 +36,7 @@ button:focus-visible, input:focus-visible { outline: 4px solid #fff; outline-off
 kbd { font: 700 1rem/1 var(--body); min-width: 29px; padding: 6px 8px; text-align: center; border-radius: 6px; background: #fff; color: var(--ink); box-shadow: 0 3px 0 #a995d6; }
 .caps { display: flex; gap: 4px; }
 
-/* Menu: your fighter stands on the tray, with moves to the left and ways to play to the right. */
+/* Menu: your fighter stands on the plate, with moves to the left and ways to play to the right. */
 .menu { position: absolute; inset: 0; flex-direction: column; padding: clamp(12px, 2.4vh, 28px) clamp(16px, 2.6vw, 40px); }
 .menu header { display: flex; justify-content: space-between; align-items: flex-start; }
 .menu h1 { font: 400 clamp(2rem, 4.6vw, 4.2rem)/0.95 var(--display); color: var(--calamansi); text-shadow: 0 5px 0 var(--ink); }
