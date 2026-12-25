@@ -379,6 +379,13 @@ export class View {
         this.quake = 1.2;
         this.effects.crumble({ x: e.x, y: 0.1, z: e.z }, ["#fff3e2", "#ff8fb0", "#ffffff"], 30, 4);
         break;
+      case "dash": {
+        // Dust kicked up from under the shoes, on the side they push off from.
+        const f = match.fighters[e.side];
+        const behind = e.back ? 0.3 : -0.3;
+        this.effects.crumble({ x: f.x + f.hx * behind, y: 0.08, z: f.z + 0.1 }, ["#fff3e2", "#ffd9e4", "#ffffff"], 9, 1.7);
+        break;
+      }
       case "land":
         this.quake = Math.max(this.quake, 0.5);
         this.effects.crumble({ x: e.x, y: 0.1, z: e.z }, ["#ffd9e4", "#ffffff"], 10, 2);

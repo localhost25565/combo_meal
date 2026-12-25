@@ -313,6 +313,8 @@ export function moodFor(f: Fighter, time: number, rival?: Fighter): Mood {
       return moods.windup;
     case "win":
       return moods.joy;
+    case "dash":
+    case "backdash":
     case "crouch":
     case "jump":
       return moods.focus;

@@ -20,6 +20,8 @@ export type MoveId = `p${number}` | "kick" | "launcher" | "low" | "air" | "throw
 export type StateName =
   | "idle"
   | "walk"
+  | "dash"
+  | "backdash"
   | "guard"
   | "crouch"
   | "jump"
@@ -94,6 +96,12 @@ export type Fighter = {
   parry: number;
   buffer: MoveButton | null;
   bufferAge: number;
+  /** The last tap of A or D, as 1 toward the opponent or -1 away, and its age. 0 when nothing is waiting for a second tap. */
+  tap: number;
+  tapAge: number;
+  /** A double tap waiting to become a dash (1) or a backdash (-1), and its age. */
+  dash: number;
+  dashAge: number;
   stats: Stats;
 };
 
@@ -140,6 +148,7 @@ export type GameEvent =
   | { type: "parry"; side: Side; x: number; y: number; z: number }
   | { type: "throw"; side: Side }
   | { type: "throwBreak"; x: number; y: number; z: number }
+  | { type: "dash"; side: Side; back: boolean }
   | { type: "whiff"; side: Side; heavy: boolean }
   | { type: "finisher"; side: Side }
   | { type: "shoot"; side: Side; kind: ShotKind }

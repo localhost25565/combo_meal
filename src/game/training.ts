@@ -2,8 +2,8 @@ import { kits } from "./moves.ts";
 import { FPS, MAX_HP, MAX_METER, ROUND_SECONDS, canAct, createMatch, noInput, step } from "./sim.ts";
 import type { FighterSpec, Input, Match, MoveId } from "./types.ts";
 
-/** One hit of a drill, and the keys that throw it. Keys in the same step are held together. */
-export type DrillStep = { move: MoveId | "parry"; keys: string[] };
+/** One part of a drill, and the keys that throw it. Keys in the same step are held together. */
+export type DrillStep = { move: MoveId | "parry" | "dash" | "backdash"; keys: string[]; /** Tap the key twice. */ twice?: true };
 export type Drill = {
   name: string;
   hint: string;
@@ -25,6 +25,8 @@ export type Training = {
   /** The moves that have landed in this combo, in order. */
   landed: DrillStep["move"][];
   last: { hits: number; damage: number };
+  /** Frames left to hit with something for it to count as coming out of a dash. */
+  dashing: number;
   /** Frames until the next drill comes up. 0 when nothing was just finished. */
   nextIn: number;
   plan: Input[];
@@ -32,6 +34,7 @@ export type Training = {
 };
 
 const PRAISE_FRAMES = 80;
+const DASH_COUNTS_FOR = 45;
 /** More than any single blow does, so nobody is ever knocked out. */
 const SAFE_HP = 50;
 
@@ -44,6 +47,8 @@ export function drillsFor(spec: FighterSpec): Drill[] {
   return [
     { name: kit.comboName, hint: "Keep tapping punch.", steps: kit.combo.map((_, i) => punch(i)) },
     { name: "Kick", hint: "Reaches further than a punch, and hits people who duck.", steps: [{ move: "kick", keys: ["Enter"] }] },
+    { name: "Dash punch", hint: "Tap D twice to dash in, then punch.", steps: [{ move: "dash", keys: ["D"], twice: true }, punch(0)] },
+    { name: "Backdash", hint: "Tap A twice. You cannot block until it ends.", steps: [{ move: "backdash", keys: ["A"], twice: true }] },
     { name: "Trip", hint: "Goes under punches. Jumping beats it.", steps: [{ move: "low", keys: ["S", "Enter"] }] },
     { name: "Jump attack", hint: "Jump toward them, then punch on the way down.", steps: [{ move: "air", keys: ["W", "Space"] }] },
     { name: "Launcher", hint: "Sends them up. Risky if they block it.", steps: [{ move: "launcher", keys: ["S", "Space"] }] },
@@ -59,7 +64,7 @@ export function drillsFor(spec: FighterSpec): Drill[] {
 export function createTraining(spec: FighterSpec): Training {
   return {
     drills: drillsFor(spec), current: 0, done: new Set(), dummy: "Stands still", landed: [],
-    last: { hits: 0, damage: 0 }, nextIn: 0, plan: [], wait: 0,
+    last: { hits: 0, damage: 0 }, dashing: 0, nextIn: 0, plan: [], wait: 0,
   };
 }
 
@@ -109,11 +114,18 @@ export function dummyDoing(t: Training): DummyMode {
   return t.drills[t.current]!.dummy ?? t.dummy;
 }
 
+/** What has landed, as this drill sees it. Dashing in first is fine for the drills that do not ask for it. */
+function landedFor(t: Training, drill: Drill): DrillStep["move"][] {
+  return t.landed[0] === "dash" && drill.steps[0]!.move !== "dash" ? t.landed.slice(1) : t.landed;
+}
+
 /** How many steps of the current drill have landed. */
 export function progress(t: Training): number {
-  const { steps } = t.drills[t.current]!;
+  const drill = t.drills[t.current]!;
+  const { steps } = drill;
+  const landed = landedFor(t, drill);
   if (t.nextIn > 0) return steps.length;
-  return t.landed.length <= steps.length && t.landed.every((move, i) => move === steps[i]!.move) ? t.landed.length : 0;
+  return landed.length <= steps.length && landed.every((move, i) => move === steps[i]!.move) ? landed.length : 0;
 }
 
 /** Advances training by one frame. Returns true when the current drill has just been landed. */
@@ -128,11 +140,27 @@ export function stepTraining(t: Training, m: Match, input: Input, random: () => 
   step(m, [input, dummyInput(t, m, random)]);
 
   let finished = false;
+  const land = (move: DrillStep["move"]) => {
+    t.landed.push(move);
+    t.drills.forEach((drill, i) => {
+      const landed = landedFor(t, drill);
+      if (drill.steps.length !== landed.length || !drill.steps.every((s, at) => s.move === landed[at])) return;
+      t.done.add(i);
+      if (i === t.current && t.nextIn === 0) finished = true;
+    });
+  };
+  if (t.dashing > 0) t.dashing--;
   for (const e of m.events) {
     if (e.type === "parry" && e.side === 0) t.landed = ["parry"];
+    // Dashing after a parry or in the middle of a combo does not start anything new.
+    if (e.type === "dash" && e.side === 0 && me.combo === 0 && t.landed[0] !== "parry") {
+      t.landed = [];
+      t.dashing = DASH_COUNTS_FOR;
+      land(e.back ? "backdash" : "dash");
+    }
     if (e.type !== "hit" || e.side !== 1) continue;
     if (e.combo === 1) {
-      if (t.landed[0] !== "parry") t.landed = [];
+      if (t.landed[0] !== "parry" && t.landed[0] !== "dash") t.landed = [];
       t.last = { hits: 0, damage: 0 };
     }
     t.last.hits = e.combo;
@@ -141,15 +169,10 @@ export function stepTraining(t: Training, m: Match, input: Input, random: () => 
     const move = me.move ?? "finisher";
     // Every hit of a finisher counts as the one move.
     if (move === "finisher" && t.landed.at(-1) === "finisher") continue;
-    t.landed.push(move);
-    t.drills.forEach((drill, i) => {
-      if (drill.steps.length !== t.landed.length || !drill.steps.every((s, at) => s.move === t.landed[at])) return;
-      t.done.add(i);
-      if (i === t.current && t.nextIn === 0) finished = true;
-    });
+    land(move);
   }
-  // A parry counts for as long as it leaves the dummy open.
-  if (me.combo === 0 && !(t.landed[0] === "parry" && !canAct(dummy))) t.landed = [];
+  // A parry counts for as long as it leaves the dummy open, and a dash for a moment.
+  if (me.combo === 0 && !(t.landed[0] === "parry" && !canAct(dummy)) && !(t.landed[0] === "dash" && t.dashing > 0)) t.landed = [];
 
   if (finished) t.nextIn = PRAISE_FRAMES;
   else if (t.nextIn > 1) t.nextIn--;

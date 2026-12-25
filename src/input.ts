@@ -17,7 +17,9 @@ window.addEventListener("keydown", (e) => {
   // A held key must not press a menu button over and over.
   if (fighting || (e.repeat && e.code !== "Tab")) e.preventDefault();
   held.add(e.code);
-  if (!e.repeat) tapped.add(e.code);
+  if (e.repeat) return;
+  tapped.add(e.code);
+  if (e.code === "KeyA" || e.code === "KeyD") latest = e.code;
 });
 window.addEventListener("keyup", (e) => {
   held.delete(e.code);
@@ -28,16 +30,32 @@ window.addEventListener("keyup", (e) => {
 window.addEventListener("blur", () => held.clear());
 document.addEventListener("visibilitychange", () => held.clear());
 
+/** Whichever of A and D went down last. It wins while both are held, so changing direction never looks like letting go. */
+let latest = "";
+/** The way walked last frame. */
+let lastX = 0;
+
+function readX(): number {
+  const down = (code: string) => held.has(code) || tapped.has(code);
+  const [a, d] = [down("KeyA"), down("KeyD")];
+  return a && d ? (latest === "KeyD" ? 1 : -1) : Number(d) - Number(a);
+}
+
 /** Reads the player's input for this frame. D is always toward the opponent. */
 export function readInput(): Input {
   const down = (code: string) => held.has(code) || tapped.has(code);
+  const way = readX();
+  // On a slow computer a key can be let go and pressed again within one frame. Show it up first, so a double tap counts.
+  const again = way !== 0 && way === lastX && tapped.has(way > 0 ? "KeyD" : "KeyA");
   const input = {
-    x: Number(down("KeyD")) - Number(down("KeyA")),
+    x: again ? 0 : way,
     y: Number(down("KeyW")) - Number(down("KeyS")),
     block: down("Tab"),
     punch: down("Space"),
     kick: down("Enter"),
   };
   tapped.clear();
+  if (again) tapped.add(way > 0 ? "KeyD" : "KeyA");
+  lastX = input.x;
   return input;
 }
