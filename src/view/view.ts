@@ -34,13 +34,21 @@ function crumbsOf(match: Match, side: Side): string[] {
   return crumbColors[match.fighters[side].spec.id].map((color) => paint?.[color] ?? color);
 }
 
+/** How much of the scene the lens takes in from top to bottom, in degrees. */
+const LENS = 36;
+
+/** Very wide windows, `shape` times wider than they are tall, have room at the sides. The camera need not back away as far there. */
+const backing = (gap: number, shape: number) => gap * Math.min(1, 2 / shape);
+
 const damp = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
 export class View {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private covered = 0;
-  private camera = new THREE.PerspectiveCamera(36, 1, 0.1, 80);
+  /** How many times more the lens takes in than usual. */
+  private wide = 1;
+  private camera = new THREE.PerspectiveCamera(LENS, 1, 0.1, 80);
   private stage: Stage;
   private effects: Effects;
   private actors: [Actor | null, Actor | null] = [null, null];
@@ -109,6 +117,7 @@ export class View {
       actor.ice.visible = actor.stars.visible = false;
       this.clearServing(actor);
     }
+    this.widen(1);
     const tall = this.camera.aspect < 0.9;
     this.eye.lerp(new THREE.Vector3(0, 1.7, tall ? 8.6 : 6.6), damp(4, dt));
     this.target.lerp(new THREE.Vector3(0, tall ? 0.35 : 0.6, 0), damp(4, dt));
@@ -124,7 +133,15 @@ export class View {
     this.frame();
   }
 
+  /** Takes in more from the same spot. Backing away instead would put the camera behind the lights and condiments. */
+  private widen(by: number): void {
+    if (by === this.wide) return;
+    this.wide = by;
+    this.frame();
+  }
+
   private frame(): void {
+    this.camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(LENS / 2)) * this.wide));
     // This also updates the projection.
     this.camera.setViewOffset(innerWidth, innerHeight, this.covered / 2, 0, innerWidth, innerHeight);
   }
@@ -135,10 +152,11 @@ export class View {
     const [a, b] = match.fighters;
     const side = this.lens();
     const gap = Math.hypot(b.x - a.x, b.z - a.z);
-    const narrow = Math.max(1, 1.5 / (this.camera.aspect * (1 - this.covered / innerWidth)));
+    const shape = this.camera.aspect * (1 - this.covered / innerWidth);
+    this.widen(Math.max(1, 1.5 / shape));
     const closing = match.phase === "roundEnd" || match.phase === "matchEnd";
     this.zoom += ((closing ? 1 : 0) - this.zoom) * damp(3, dt);
-    const distance = (4.5 + gap * 0.78 - this.zoom * 0.9) * narrow;
+    const distance = 4.5 + backing(gap, shape) * 0.78 - this.zoom * 0.9;
     const lift = Math.max(a.y, b.y) * 0.25;
 
     let cx = (a.x + b.x) / 2;
@@ -174,7 +192,8 @@ export class View {
     const loser = winner === a ? b : a;
     const behind = winner.x < loser.x ? -1 : 1;
     const angle = this.calm ? 0.45 : 0.2 + progress * 0.55;
-    const distance = (3.7 + Math.abs(b.x - a.x) * 0.6) * Math.max(1, 1.5 / this.camera.aspect);
+    this.widen(Math.max(1, 1.5 / this.camera.aspect));
+    const distance = 3.7 + backing(Math.abs(b.x - a.x), this.camera.aspect) * 0.6;
     const cx = (a.x + b.x) / 2;
     const lift = Math.max(a.y, b.y) * 0.35;
     const eye = new THREE.Vector3(cx + behind * Math.sin(angle) * distance, 0.95 + lift * 0.5, side.z * Math.cos(angle) * distance);

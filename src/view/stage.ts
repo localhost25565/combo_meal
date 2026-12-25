@@ -156,8 +156,8 @@ const SPOTS = 16;
 const FIRST_SPOT = 3;
 const LAST_SPOT = 13;
 
-/** The corners of the space the camera moves in on player one's side. Narrow windows push it a long way back. */
-const EYES = [2, 45].flatMap((z) => [-1, 1].flatMap((s) => [0.6, 3.2].map((y) => new THREE.Vector3(s * (z + 6.5), y, z))));
+/** The corners of the space the camera moves in on player one's side. */
+const EYES = [2, 14].flatMap((z) => [-1, 1].flatMap((s) => [0.6, 3.2].map((y) => new THREE.Vector3(s * (z + 6.5), y, z))));
 
 /** Only what is behind the fight. It turns with the plate, so both players see the same table. */
 function addCondiments(scenery: THREE.Group): void {
