@@ -172,6 +172,8 @@ export type Match = {
   hitstop: number;
   roundWinner: Side | null;
   winner: Side | null;
+  /** The two sides have traded flavors, so player one wears the second. Only training does this. */
+  swapped?: boolean;
   nextId: number;
   events: GameEvent[];
 };

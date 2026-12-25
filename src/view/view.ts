@@ -99,7 +99,13 @@ export class View {
     const stars = dizzyStars();
     rig.root.add(ice, stars);
     this.scene.add(rig.root);
-    this.actors[side] = { id, skin, rig, pose: restPose(), ice, stars, shake: 0, serving: null, servingAge: 0 };
+    const same = old?.id === id ? old : null;
+    if (same) {
+      // Only the flavor changed, so carry on from the same spot.
+      rig.root.position.copy(same.rig.root.position);
+      rig.root.rotation.copy(same.rig.root.rotation);
+    }
+    this.actors[side] = { id, skin, rig, pose: same?.pose ?? restPose(), ice, stars, shake: 0, serving: null, servingAge: 0 };
   }
 
   /** The chosen fighter alone on the plate. */

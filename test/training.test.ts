@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { fighterById, fighters } from "../src/data/fighters.ts";
 import { moveFor, scaled } from "../src/game/moves.ts";
 import { MAX_HP, noInput } from "../src/game/sim.ts";
-import { type Training, chooseDrill, createTraining, createTrainingMatch, dummyModes, nextDummy, progress, resetTraining, stepTraining } from "../src/game/training.ts";
+import { dishName, skinFor, skins } from "../src/data/skins.ts";
+import { type Training, chooseDrill, createTraining, createTrainingMatch, dummyModes, nextDummy, progress, resetTraining, stepTraining, swapFlavors } from "../src/game/training.ts";
 import type { Input, Match } from "../src/game/types.ts";
 
 const start = (id = "stack", rival = "frank"): { t: Training; m: Match } => ({ t: createTraining(fighterById(id)), m: createTrainingMatch(fighterById(id), fighterById(rival)) });
@@ -26,6 +27,17 @@ function follow(t: Training, m: Match, f: number, gap: number): Input {
 }
 
 describe("training", () => {
+  test("you can switch to the second flavor and back, and keep it when you go back to the middle", () => {
+    const { t, m } = start("stack", "stack");
+    const dishes = () => [dishName(m, 0), dishName(m, 1)];
+    swapFlavors(m);
+    resetTraining(t, m);
+    expect(dishes()).toEqual(["Bacon Burger", "Cheese Burger"]);
+    expect([skinFor(m, 0), skinFor(m, 1)]).toEqual([skins.stack, null]);
+    swapFlavors(m);
+    expect(dishes()).toEqual(["Cheese Burger", "Bacon Burger"]);
+  });
+
   test.each(fighters.map((f) => f.id))("%s: every drill can be landed by following the prompt", (id) => {
     // The game uses a copy of your own fighter. The rest are here so the moves work on any build.
     for (const rival of [id, "frank", "stack", "lakan"]) for (const gap of [8, 11]) {

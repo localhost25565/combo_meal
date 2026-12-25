@@ -3,15 +3,15 @@ import type { FighterId, Match, Side } from "../game/types.ts";
 export type Paint = Record<string, string>;
 
 export type Skin = {
-  /** Shown over player two's health bar. */
+  /** Shown over the health bar of whoever wears it. */
   name: string;
-  /** What player one's flavor is called, when it is more than the fighter's own name. */
+  /** What the usual flavor is called, when it is more than the fighter's own name. */
   usual?: string;
   /** Colors from the usual look, and what each becomes. */
   paint: Paint;
 };
 
-/** A second flavor of every fighter, always worn by player two. */
+/** A second flavor of every fighter, worn by player two unless training has swapped them. */
 export const skins: Record<FighterId, Skin> = {
   stack: {
     // Its bacon is modelled with the burger and only shows in this flavor.
@@ -78,13 +78,13 @@ export const skins: Record<FighterId, Skin> = {
   },
 };
 
-/** Player two always wears the second flavor. Both players' screens agree on who that is. */
+/** Player two wears the second flavor, unless training has swapped them. Both players' screens agree on who that is. */
 export function skinFor(match: Match, side: Side): Skin | null {
-  return side === 1 ? skins[match.fighters[1].spec.id] : null;
+  return side === (match.swapped ? 0 : 1) ? skins[match.fighters[side].spec.id] : null;
 }
 
 /** The dish to name over a health bar. */
 export function dishName(match: Match, side: Side): string {
   const { spec } = match.fighters[side];
-  return side === 1 ? skins[spec.id].name : (skins[spec.id].usual ?? spec.name);
+  return skinFor(match, side)?.name ?? skins[spec.id].usual ?? spec.name;
 }

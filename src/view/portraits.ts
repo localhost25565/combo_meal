@@ -6,7 +6,8 @@ import { makeLook } from "./looks.ts";
 import { restPose } from "./pose.ts";
 import { applyPose } from "./rig.ts";
 
-export type Portraits = Record<FighterId, { usual: string; second: string }>;
+/** Each flavor in player one's gloves, then player two's. */
+export type Portraits = Record<FighterId, { usual: [string, string]; second: [string, string] }>;
 
 /** Photographs each fighter in both flavors and glove colors once at startup, so menu pictures always match the 3D models. */
 export function portraits(): Portraits {
@@ -30,7 +31,10 @@ export function portraits(): Portraits {
     renderer.render(scene, camera);
     return renderer.domElement.toDataURL("image/png");
   };
-  for (const { id } of fighters) shots[id] = { usual: shoot(id, null, 0), second: shoot(id, skins[id], 1) };
+  for (const { id } of fighters) {
+    const both = (skin: Skin | null): [string, string] => [shoot(id, skin, 0), shoot(id, skin, 1)];
+    shots[id] = { usual: both(null), second: both(skins[id]) };
+  }
   renderer.dispose();
   renderer.forceContextLoss();
   return shots;

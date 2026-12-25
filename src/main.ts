@@ -4,7 +4,7 @@ import { skinFor } from "./data/skins.ts";
 import { type Brain, createBrain, think } from "./game/ai.ts";
 import { kits } from "./game/moves.ts";
 import { FPS, createMatch, noInput, step } from "./game/sim.ts";
-import { type Training, chooseDrill, createTraining, createTrainingMatch, nextDummy, resetTraining, stepTraining } from "./game/training.ts";
+import { type Training, chooseDrill, createTraining, createTrainingMatch, nextDummy, resetTraining, stepTraining, swapFlavors } from "./game/training.ts";
 import type { GameEvent, Input, Match, Side } from "./game/types.ts";
 import { readInput, setFighting } from "./input.ts";
 import { Online } from "./net/client.ts";
@@ -46,6 +46,7 @@ const ui = new UI(document.querySelector<HTMLElement>("#ui")!, portraits(), play
   drill: (index) => coach((t) => chooseDrill(t, index)),
   dummy: () => coach(nextDummy),
   recentre: () => coach(resetTraining),
+  flavor: () => coach(switchFlavor),
   cancel: () => openMenu(),
   skipInvite: () => {
     closeInvite();
@@ -199,10 +200,15 @@ function begin(next: Mode, fresh: Match, who: [string, string], side: Side): voi
   replay = null;
   ui.setReplay(false);
   view.setViewer(side);
-  for (const f of fresh.fighters) view.setFighter(f.side, f.spec.id, skinFor(fresh, f.side));
+  dress(fresh);
   ui.startMatch(fresh, who, side, next === "demo", next === "training");
   go("fight");
   view.setCovered(0);
+}
+
+/** Shows both fighters in the flavors they are wearing. */
+function dress(m: Match): void {
+  for (const f of m.fighters) view.setFighter(f.side, f.spec.id, skinFor(m, f.side));
 }
 
 function startLocal(next: "bot" | "demo"): void {
@@ -221,7 +227,7 @@ function startTraining(): void {
   online.close();
   const mine = fighters[cursor]!;
   training = createTraining(mine);
-  // The dummy is the same fighter in its second flavor.
+  // The dummy is the same fighter in the flavor you are not wearing.
   begin("training", createTrainingMatch(mine, mine), [cleanName(playerName), "Dummy"], 0);
   ui.drawTraining(training);
 }
@@ -232,6 +238,12 @@ function coach(change: (t: Training, m: Match) => void): void {
   change(training, match);
   ui.drawTraining(training);
   sfx.move();
+}
+
+function switchFlavor(_: Training, m: Match): void {
+  swapFlavors(m);
+  dress(m);
+  ui.drawFlavors(m);
 }
 
 function rematch(): void {
@@ -428,6 +440,7 @@ window.addEventListener("keydown", (e) => {
   else if (e.code === "KeyE") coach((t) => chooseDrill(t, t.current + 1));
   else if (e.code === "KeyF") coach(nextDummy);
   else if (e.code === "KeyR") coach(resetTraining);
+  else if (e.code === "KeyC") coach(switchFlavor);
 });
 // A hidden tab stops drawing, so nothing else would tell the server that the keys were let go.
 document.addEventListener("visibilitychange", () => {

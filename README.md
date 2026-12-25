@@ -51,12 +51,12 @@ You are always on the left of your own screen, so D is always toward your oppone
 
 - **Training** has no clock and no K.O. It lists your fighter's moves, shows the keys for one at a time and ticks each
   off as you land it. Q and E change move, F changes what the dummy does and R puts you both back in the middle.
-  The dummy is a copy of your fighter in its second flavor.
+  The dummy is a copy of your fighter in its second flavor. C switches flavors, so you wear the second one instead.
 
 The K.O. that wins a match is shown again in slow motion before the results. Punch or kick skips it.
 
 Player one always wears red gloves and the usual flavor. Player two wears blue gloves and the second flavor, so a
-player one Ice Cream is strawberry and a player two Ice Cream is matcha.
+player one Ice Cream is strawberry and a player two Ice Cream is matcha. Only training lets you switch flavors.
 
 After 45 idle seconds on the menu, two bots play a demo.
 

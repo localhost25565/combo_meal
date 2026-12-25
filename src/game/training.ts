@@ -85,6 +85,11 @@ export function resetTraining(t: Training, m: Match): void {
   t.plan = [];
 }
 
+/** You and the dummy trade flavors. */
+export function swapFlavors(m: Match): void {
+  m.swapped = !m.swapped;
+}
+
 export function chooseDrill(t: Training, index: number): void {
   t.current = (index + t.drills.length) % t.drills.length;
   t.plan = [];

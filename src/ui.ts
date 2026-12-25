@@ -19,6 +19,7 @@ export type Handlers = {
   drill(index: number): void;
   dummy(): void;
   recentre(): void;
+  flavor(): void;
   cancel(): void;
   skipInvite(): void;
   mute(): void;
@@ -48,7 +49,7 @@ const control = (label: string, ...caps: string[]) => el("li", "", el("span", "c
 /** Keys pressed together, joined with a plus. */
 const together = (keys: string[]) => el("span", "step", ...keys.flatMap((k, i) => (i ? ["+", keycap(k)] : [keycap(k)])));
 
-type Bars = { hp: HTMLElement; ghost: HTMLElement; meter: HTMLElement; guard: HTMLElement; wins: HTMLElement; combo: HTMLElement; side: HTMLElement };
+type Bars = { hp: HTMLElement; ghost: HTMLElement; meter: HTMLElement; guard: HTMLElement; wins: HTMLElement; combo: HTMLElement; side: HTMLElement; portrait: HTMLImageElement; dish: HTMLElement };
 
 export class UI {
   private root: HTMLElement;
@@ -155,7 +156,7 @@ export class UI {
       // A and D already walk through these, so W and S skip them.
       tile.tabIndex = -1;
       tile.style.setProperty("--tint", f.color);
-      tile.append(this.portrait(f.id, ""), el("span", "tile-name", f.name));
+      tile.append(this.portrait(f.id), el("span", "tile-name", f.name));
       this.tiles.push(tile);
       tiles.append(tile);
     });
@@ -171,10 +172,10 @@ export class UI {
     root.append(this.menu, this.waiting, this.hud, this.coach, this.prompt, this.call, this.tip, this.replayNote, this.demoNote, this.results);
   }
 
-  private portrait(id: FighterId, className: string, flavor: keyof Portraits[FighterId] = "usual"): HTMLImageElement {
+  private portrait(id: FighterId, className = ""): HTMLImageElement {
     const image = el("img", className);
     image.alt = "";
-    image.src = this.portraits[id][flavor];
+    image.src = this.portraits[id].usual[0];
     return image;
   }
 
@@ -298,9 +299,11 @@ export class UI {
       el("p", "last", t.last.hits ? `Last combo: ${t.last.hits} ${t.last.hits === 1 ? "hit" : "hits"}, ${t.last.damage.toFixed(0)} damage` : "Land a hit to see its damage"),
       el("div", "coach-keys",
         press("dummy", "", () => this.handlers.dummy()),
+        press("flavor", "", () => this.handlers.flavor()),
         press("recentre", "", () => this.handlers.recentre()),
         press("leave", "", () => this.handlers.cancel())));
     this.coach.querySelector(".dummy")!.append(keycap("F"), `Dummy: ${dummyDoing(t)}`);
+    this.coach.querySelector(".flavor")!.append(keycap("C"), "Switch flavor");
     this.coach.querySelector(".recentre")!.append(keycap("R"), "Back to the middle");
     this.coach.querySelector(".leave")!.append(keycap("Esc"), "Back to menu");
 
@@ -335,15 +338,18 @@ export class UI {
       const guard = el("i", "guard-fill");
       const wins = el("span", "wins");
       const combo = el("div", "combo");
+      const portrait = this.portrait(f.spec.id, "portrait");
+      const dish = el("span");
       const side = el("div", `side ${f.side === viewer ? "mine" : "theirs"}`,
-        this.portrait(f.spec.id, "portrait", skinFor(match, f.side) ? "second" : "usual"),
+        portrait,
         el("div", "bars",
-          el("div", "names", el("strong", "", names[f.side]), el("span", "", dishName(match, f.side)), wins),
+          el("div", "names", el("strong", "", names[f.side]), dish, wins),
           el("div", "hp", ghost, hp),
           el("div", "low", el("div", "meter", meter, el("span", "", f.side === viewer && !demo ? "Press Enter" : "Finisher ready")), el("div", "guard", guard))),
         combo);
-      this.bars.push({ hp, ghost, meter, guard, wins, combo, side });
+      this.bars.push({ hp, ghost, meter, guard, wins, combo, side, portrait, dish });
     });
+    this.drawFlavors(match);
     this.hud.replaceChildren(this.bars[viewer]!.side, this.clock, this.bars[viewer === 0 ? 1 : 0]!.side);
     this.comboTimers = [0, 0];
     this.show("fight", demo);
@@ -358,6 +364,15 @@ export class UI {
       control("Kick, or finisher on a full bar", "Enter"));
     this.tip.classList.add("on");
     this.tipTimer = 9;
+  }
+
+  /** The picture and dish name by each health bar. */
+  drawFlavors(match: Match): void {
+    for (const { side, spec } of match.fighters) {
+      const { portrait, dish } = this.bars[side]!;
+      portrait.src = this.portraits[spec.id][skinFor(match, side) ? "second" : "usual"][side];
+      dish.textContent = dishName(match, side);
+    }
   }
 
   drawHud(match: Match, dt: number): void {
