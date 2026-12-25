@@ -194,26 +194,43 @@ export function applyPose(rig: Rig, pose: Pose): void {
   const { body, torso, head, arms, legs, build } = rig;
   // Low poses leave room for the shoes under the body, and lying down leaves room for its back.
   const wanted = build.hip * pose.hip;
-  const floor = Math.max(0, Math.cos(pose.tip)) * (build.under + SHOE) + Math.abs(Math.sin(pose.tip)) * build.back;
-  const lift = Math.max(0, Math.min(floor, build.hip) - wanted);
-  body.position.y = wanted + lift;
-  body.position.z = 0;
-  body.rotation.set(pose.tip, 0, pose.roll);
+  const upright = Math.max(0, Math.cos(pose.tip));
+  const floor = upright * (build.under + SHOE) + Math.abs(Math.sin(pose.tip)) * build.back;
+  let lift = Math.max(0, Math.min(floor, build.hip) - wanted);
   torso.rotation.set(pose.lean, pose.twist, 0);
   const neck = build.neck ?? 1;
   head.rotation.set(pose.nod * neck, -pose.twist * 0.7 * neck, 0);
   setArm(rig, arms[0], pose.armL, 1);
   setArm(rig, arms[1], pose.armR, -1);
   toTorso.copy(torso.quaternion).invert();
-  setLeg(rig, legs[0], pose.legL, 1, lift);
-  setLeg(rig, legs[1], pose.legR, -1, lift);
+  // The body also rises until neither shoe is pushed through the floor.
+  const standing = THREE.MathUtils.clamp((upright - 0.6) / 0.4, 0, 1);
+  const steps = [placeFoot(rig, feet[0], pose.legL, 1, wanted, lift, standing), placeFoot(rig, feet[1], pose.legR, -1, wanted, lift, standing)];
+  const more = Math.max(...steps) * standing;
+  lift += more;
+  // The other foot reaches down to stay where it was.
+  feet.forEach((foot, i) => { foot.at.y -= Math.max(0, more - steps[i]!) * (1 - foot.raised); });
+  setLeg(rig, legs[0], feet[0], pose, 1);
+  setLeg(rig, legs[1], feet[1], pose, -1);
   // A body held up off its shoes squashes instead, so it still ducks as low.
-  const squash = pose.squash + Math.max(0, Math.cos(pose.tip)) * lift * 0.6;
+  const squash = pose.squash + upright * lift * 0.6;
   body.scale.set(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5);
+  // Squashing draws the shoes up toward the hips, so the hips come down to keep them on the floor.
+  body.position.set(0, wanted + lift - squash * Math.max(0, wanted + lift - SOLE) * standing, 0);
+  body.rotation.set(pose.tip, 0, pose.roll);
 }
 
 /** Height a shoe needs under the body. */
 const SHOE = 0.16;
+/** Height of a foot above the bottom of its shoe. */
+const SOLE = 0.1;
+
+/** Where a foot goes, around the hips. `raised` is 1 for kicks and high knees, and 0 for a foot under the body. */
+type Foot = { at: THREE.Vector3; tilt: number; bend: number; raised: number };
+const feet: [Foot, Foot] = [
+  { at: new THREE.Vector3(), tilt: 0, bend: 0, raised: 0 },
+  { at: new THREE.Vector3(), tilt: 0, bend: 0, raised: 0 },
+];
 
 const toTorso = new THREE.Quaternion();
 const spot = new THREE.Vector3();
@@ -249,36 +266,97 @@ function setArm({ build }: Rig, limb: Limb, [swing, out, bend]: readonly [number
   limb.bend(-bend, 1);
 }
 
-/** A bent leg that would poke into the body straightens and squeezes shorter instead, like a foam leg. */
-function setLeg({ build }: Rig, limb: Limb, [swing, out, bend]: readonly [number, number, number], sign: number, lift: number): void {
-  const half = (build.hip - 0.1) / 2;
-  const reach = (k: number) => Math.cos(swing * k) + Math.cos((bend - swing) * k);
-  // Straight kicks and high knees are meant to come up in front.
-  const most = Math.min(1, bend / 0.8) * THREE.MathUtils.clamp((1.7 - swing) / 0.2, 0, 1) * 0.9;
-  // A straight kick stretches instead, until the shoe is clear of a big belly.
-  const kick = THREE.MathUtils.clamp((swing - 0.9) / 0.4, 0, 1) * THREE.MathUtils.clamp(1 - bend / 0.6, 0, 1);
-  let [tuck, squeeze, stretch] = [0, 1, 0];
-  for (let n = 0; n < 10; n++) {
-    const k = 1 - tuck;
-    squeeze = 1 + stretch;
-    if (most > 0.01 && reach(k) > 0.1) squeeze += (THREE.MathUtils.clamp((reach(1) + lift / half) / reach(k), 0.4, 1) - 1) * (most / 0.9);
-    turned.set(-swing * k, 0, sign * out);
-    upper.set(0, -half * squeeze, 0).applyEuler(turned);
+/**
+ * Finds where a leg wants its foot, then moves the shoe out of the body: forward for kicks and high knees, down for the
+ * rest. Returns how far that took it through the floor.
+ */
+function placeFoot({ build }: Rig, foot: Foot, [swing, out, bend]: readonly [number, number, number], sign: number, hip: number, lift: number, standing: number): number {
+  const length = build.hip - 0.1;
+  const { at } = foot;
+  turned.set(-swing, 0, sign * out);
+  at.set(0, -(1 + Math.cos(bend)) / 2, -Math.sin(bend) / 2).applyEuler(turned);
+  foot.raised = 1 - THREE.MathUtils.smoothstep(-at.y, 0.3, 0.42);
+  at.multiplyScalar(length);
+  at.x += sign * (build.hips ?? 0.17);
+  at.y -= lift * (1 - foot.raised);
+  const floor = SOLE - hip - lift;
+  if (standing > 0) at.y += Math.max(0, floor - at.y) * standing;
+  foot.bend = bend;
+  // A shoe with no room to tip its toe down stays flat.
+  const tip = () => Math.min(bend - swing, 0.6 * THREE.MathUtils.clamp((at.y - floor) / 0.1, 0, 1) * standing + 0.6 * (1 - standing));
+  foot.tilt = tip();
+
+  push.set(0, 0, 1).applyQuaternion(toBody.copy(toTorso).invert()).multiplyScalar(foot.raised);
+  push.y -= 1 - foot.raised;
+  push.normalize();
+  for (let n = 0; n < 16; n++) {
+    const [c, s] = [Math.cos(foot.tilt), Math.sin(foot.tilt)];
     let inside = 0;
-    for (const [along, ahead, r] of [[0, 0, build.legRadius], [0.5, 0, build.legRadius], [1, 0.12, 0.13]] as const) {
-      const [y, z] = [-half * squeeze * along, ahead];
-      const [c, s] = [Math.cos(bend * k), Math.sin(bend * k)];
-      spot.set(0, y * c - z * s, y * s + z * c).applyEuler(turned).add(upper);
-      spot.x += sign * (build.hips ?? 0.17);
-      spot.applyQuaternion(toTorso);
-      inside = Math.max(inside, depth(build.bulk, r));
+    // The heel and the toe.
+    for (const ahead of [0, 0.17]) {
+      spot.set(at.x, at.y + 0.015 * c - ahead * s, at.z + 0.015 * s + ahead * c).applyQuaternion(toTorso);
+      inside = Math.max(inside, depth(build.bulk, 0.155));
     }
-    if (inside < 0.01) break;
-    tuck = Math.min(most, tuck + inside * 1.5);
-    stretch = Math.min(0.9 * kick, stretch + (inside / half) * 0.6 * kick);
+    if (inside < 0.003) break;
+    at.addScaledVector(push, inside);
+    foot.tilt = tip();
   }
-  const k = 1 - tuck;
-  limb.top.rotation.set(-swing * k, 0, sign * out);
-  limb.joint.rotation.x = bend * k;
-  limb.bend(bend * k, squeeze);
+  // A straight kick stretches past the body.
+  at.addScaledVector(push, 0.18 * foot.raised * THREE.MathUtils.clamp(1 - bend / 0.6, 0, 1));
+  return Math.max(0, floor - at.y);
+}
+
+const push = new THREE.Vector3();
+const toBody = new THREE.Quaternion();
+const root = new THREE.Vector3();
+const facing = new THREE.Quaternion();
+
+/** How far from `from` along y or z the body still covers the middle of a leg. */
+function cover(bulk: Field, [x, y, z]: Point, dy: number, dz: number): number {
+  let far = 0;
+  while (far < 0.6 && bulk(x, y + dy * (far + 0.01), z + dz * (far + 0.01)) < -0.06) far += 0.01;
+  return far;
+}
+
+/** Where a leg starts inside the underside of the body, and how far forward a kick can start. */
+const roots = new WeakMap<Build, { drop: number; front: number }>();
+function rootOf(build: Build): { drop: number; front: number } {
+  let found = roots.get(build);
+  if (!found) {
+    const x = build.hips ?? 0.17;
+    const drop = cover(build.bulk, [x, 0, 0], -1, 0);
+    found = { drop, front: cover(build.bulk, [x, -drop, 0], 0, 1) };
+    roots.set(build, found);
+  }
+  return found;
+}
+
+/** How far a shin tips back from its shoe, in radians. */
+const ANKLE = 0.6;
+
+/** Runs a leg from the underside of the body to its foot. It squeezes or stretches to reach, like foam. */
+function setLeg({ build }: Rig, limb: Limb, foot: Foot, pose: Pose, sign: number): void {
+  const { drop, front } = rootOf(build);
+  // The underside swings with the body as it leans, and partly as it twists.
+  turned.set(pose.lean, pose.twist * 0.5, 0);
+  root.set(sign * (build.hips ?? 0.17), -drop, front * foot.raised).applyEuler(turned);
+  limb.top.position.copy(root);
+  const way = spot.copy(foot.at).sub(root);
+  const far = Math.max(0.02, way.length());
+  const length = build.hip - 0.1;
+  // The less room there is, the straighter the leg, so its knee stays under the body.
+  const ahead = Math.atan2(way.z, -way.y);
+  const room = foot.bend * THREE.MathUtils.clamp((far / length - 0.35) / 0.55, 0, 1);
+  // Nor does it bend further than the ankle can, or a flat shoe would tip into the floor.
+  const bend = Math.min(room, Math.max(0, 2 * (foot.tilt + ahead + ANKLE)));
+  const half = bend / 2;
+  const out = Math.asin(THREE.MathUtils.clamp(way.x / (far * Math.cos(half)), -1, 1));
+  const swing = ahead + Math.atan2(Math.sin(half), Math.cos(out) * Math.cos(half));
+  limb.top.rotation.set(-swing, 0, out);
+  limb.joint.rotation.x = bend;
+  limb.bend(bend, far / (length * Math.cos(half)));
+  // The shoe keeps its own angle.
+  turned.set(foot.tilt, 0, sign * 0.1);
+  facing.copy(limb.top.quaternion).multiply(limb.joint.quaternion).invert();
+  limb.end.quaternion.setFromEuler(turned).premultiply(facing);
 }
