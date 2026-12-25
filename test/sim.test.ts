@@ -223,9 +223,9 @@ describe("fighting", () => {
     expect(m.fighters[0].state).toBe("launched");
     run(m, 60);
     expect(m.fighters[0].y).toBe(0);
-    const fin = ready("isaw", "frank", 1.3);
+    const fin = ready("frank", "stack", 1.3);
     fin.fighters[0].meter = 100;
-    const caught = run(fin, 60, tap("kick", 0), (f) => ({ ...noInput, block: f >= 36 }));
+    const caught = run(fin, 60, tap("kick", 0), (f) => ({ ...noInput, block: f >= 35 }));
     expect(caught.some((e) => e.type === "parry")).toBe(true);
     expect(fin.fighters[0].state).toBe("attack");
   });

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { skinFor } from "../data/skins.ts";
 import type { Match, ShotKind } from "../game/types.ts";
 import { fry, pineapple } from "./looks.ts";
-import { ball, discard, mesh, repaint, ribbon, secondOnly, toon, tube } from "./toon.ts";
+import { ball, discard, mesh, repaint, ribbon, secondOnly, toon, tube, usualOnly } from "./toon.ts";
 
 type Crumb = { x: number; y: number; z: number; vx: number; vy: number; vz: number; spin: number; size: number; life: number };
 type Flash = { object: THREE.Mesh; age: number; length: number; size: number };
@@ -17,7 +17,6 @@ export class Effects {
   private flashes: Flash[] = [];
   private shots = new Map<number, THREE.Object3D>();
   private waves = new Map<number, THREE.Mesh>();
-  private reels = new Map<number, THREE.Object3D>();
   private spot = new THREE.Object3D();
   private next = 0;
   private burstShape = burst();
@@ -105,7 +104,6 @@ export class Effects {
       object.position.set(p.x, p.y, p.z);
       object.children[0]!.rotation[p.kind === "ice" || p.kind === "pizza" ? "y" : p.kind === "egg" ? "x" : "z"] += dt * 14;
     });
-    this.drawReels(match);
     this.sync(this.waves, match?.waves ?? [], () => {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.11, 8, 48), toon("#ffc93c", { opacity: 0.9 }));
       ring.rotation.x = Math.PI / 2;
@@ -113,23 +111,6 @@ export class Effects {
     }, (ring, w) => {
       ring.position.set(w.x, 0.12, w.z);
       ring.scale.set(w.r, w.r, 1.6 * (1 - w.r / w.max) + 0.3);
-    });
-  }
-
-  /** The isaw's stretched arm: out to full length, then back in with whoever it caught. */
-  private drawReels(match: Match | null): void {
-    const live = (match?.fighters ?? []).flatMap((f) => {
-      const s = f.spec.finisher;
-      if (s.kind !== "reel" || f.state !== "attack" || f.move !== "finisher" || f.t < 12 || f.t > 40) return [];
-      const foe = match!.fighters[f.side === 0 ? 1 : 0];
-      const gap = Math.hypot(foe.x - f.x, foe.z - f.z);
-      const length = f.moveHits > 0 ? gap : f.t < 18 ? Math.min(gap, (s.range * (f.t - 11)) / 7) : s.range * (1 - (f.t - 18) / 12);
-      return length > 0.3 ? [{ id: f.side, f, length }] : [];
-    });
-    this.sync(this.reels, live, ({ f }) => repaint(isawRope(), skinFor(match!, f.side)?.paint), (rope, { f, length }) => {
-      rope.position.set(f.x, 1.2, f.z);
-      rope.rotation.y = Math.atan2(f.hx, f.hz);
-      rope.scale.z = length / ROPE_LENGTH;
     });
   }
 
@@ -159,16 +140,23 @@ function thrownFry(): THREE.Object3D {
   return group;
 }
 
-function egg(): THREE.Object3D {
+/** Something hot off the cart: a battered egg, or a stick of isaw for the second flavor. */
+function streetFood(): THREE.Object3D {
   const group = new THREE.Group();
-  const shape = mesh(ball(0.25), toon("#f58220"));
-  shape.scale.set(0.9, 0.9, 1.15);
+  const shape = new THREE.Group();
+  const egg = mesh(ball(0.25), toon("#f58220"));
+  egg.scale.set(0.9, 0.9, 1.15);
   for (let i = 0; i < 8; i++) {
     const a = i * 2.4;
     const y = -0.18 + i * 0.05;
     const r = Math.sqrt(0.0625 - y * y);
-    shape.add(mesh(ball(0.06), toon(i % 2 ? "#f58220" : "#ffab45"), [Math.cos(a) * r, y, Math.sin(a) * r], { inked: false, shadow: false }));
+    egg.add(mesh(ball(0.06), toon(i % 2 ? "#f58220" : "#ffab45"), [Math.cos(a) * r, y, Math.sin(a) * r], { inked: false, shadow: false }));
   }
+  const isaw = new THREE.Group();
+  const folds = Array.from({ length: 9 }, (_, i): [number, number, number] => [0, i * 0.055 - 0.22, i % 2 ? 0.13 : -0.13]);
+  isaw.add(mesh(ribbon(folds, 0.06), toon("#dd9455")));
+  isaw.add(mesh(tube(0.025, 0.025, 0.85, 8), toon("#f3dcae"), [0, -0.08, 0]));
+  shape.add(usualOnly(egg), secondOnly(isaw));
   group.add(shape);
   return group;
 }
@@ -201,17 +189,8 @@ function pearl(): THREE.Object3D {
   return group;
 }
 
-const ROPE_LENGTH = 2.5;
-
 /** Stretched to fit when drawn. */
-function isawRope(): THREE.Object3D {
-  const group = new THREE.Group();
-  const line: [number, number, number][] = Array.from({ length: 15 }, (_, i) => [0, i % 2 ? 0.07 : -0.07, (i / 14) * ROPE_LENGTH]);
-  group.add(mesh(ribbon(line, 0.06), toon("#dd9455")));
-  return group;
-}
-
-const shotLooks: Record<ShotKind, () => THREE.Object3D> = { fry: thrownFry, ice: iceBall, egg, pizza, pearl };
+const shotLooks: Record<ShotKind, () => THREE.Object3D> = { fry: thrownFry, ice: iceBall, egg: streetFood, pizza, pearl };
 
 function iceBall(): THREE.Object3D {
   const group = new THREE.Group();

@@ -8,7 +8,7 @@ import { ball, box, lathe, mesh, pill, ribbon, repaint, secondOnly, softLathe, t
 
 /** Builds a fighter from simple shapes. All of them are food mascots. */
 export function makeLook(id: FighterId, skin: Skin | null = null, side: Side = 0): Rig {
-  const rig = looks[id]();
+  const rig = ((skin && secondLooks[id]) ?? looks[id])();
   // Gloves put held things in the hands, which must happen before they are repainted.
   wearGloves(rig, side);
   repaint(rig.root, skin?.paint);
@@ -409,44 +409,6 @@ const looks: Record<FighterId, () => Rig> = {
     return rig;
   },
 
-  // Grilled isaw folded back and forth along its stick, with long arms to match.
-  isaw() {
-    const rig = makeRig({
-      hip: 0.84, legRadius: 0.075, armLength: 1, armRadius: 0.07, shoulder: [0.36, 0.56], headY: 0.98,
-      limb: "#dd9455", leg: "#dd9455", handSize: 0.13, shoe: "#d3203f",
-    });
-    const { torso, head } = rig;
-    // Rows running side to side, joined at alternate ends.
-    const rows = 5;
-    const folds: [number, number, number][] = [];
-    for (let i = 0; i < rows; i++) {
-      const s = i % 2 ? -1 : 1;
-      const y = -0.08 + i * 0.17;
-      folds.push([-s * 0.2, y, 0], [0, y + 0.01, 0.03], [s * 0.2, y, 0], [s * 0.27, y + 0.085, 0]);
-    }
-    torso.add(mesh(ribbon(folds.slice(0, -1), 0.082), toon("#dd9455")));
-    torso.add(mesh(tube(0.032, 0.032, 2.05, 8), toon("#f3dcae"), [0, 0.63, -0.07]));
-    torso.add(mesh(new THREE.ConeGeometry(0.032, 0.12, 8), toon("#f3dcae"), [0, 1.71, -0.07]));
-    // Grill marks.
-    for (let i = 0; i < rows; i++) for (const x of [-0.13, 0.02, 0.15]) {
-      const char = mesh(pill(0.016, 0.07), toon("#7a3b1a"), [x, -0.075 + i * 0.17, 0.1], { inked: false, shadow: false });
-      char.rotation.z = -0.5;
-      torso.add(char);
-    }
-    const face = mesh(pill(0.19, 0.2), toon("#dd9455"));
-    face.rotation.z = Math.PI / 2;
-    face.scale.z = 0.85;
-    head.add(face);
-    const top = mesh(pill(0.095, 0.24), toon("#dd9455"), [0, 0.27, 0]);
-    top.rotation.z = Math.PI / 2;
-    head.add(top);
-    // Chilli and onion from the vinegar.
-    head.add(mesh(new THREE.TorusGeometry(0.05, 0.02, 8, 18), toon("#d3203f"), [-0.1, 0.32, 0.08], { inked: false }));
-    head.add(mesh(new THREE.TorusGeometry(0.045, 0.018, 8, 18), toon("#f3e3f7"), [0.09, 0.28, 0.09], { inked: false }));
-    addFace(head, [0, 0.01, 0.15], { gap: 0.1, size: 0.06, brow: "#3a1d0e" });
-    return rig;
-  },
-
   // An iced ring donut whose hole is a wide open mouth.
   donut() {
     const rig = makeRig({
@@ -529,6 +491,47 @@ const looks: Record<FighterId, () => Rig> = {
     return rig;
   },
 };
+
+// Grilled isaw folded back and forth along its stick, with long arms to match.
+function isaw(): Rig {
+  const rig = makeRig({
+    hip: 0.84, legRadius: 0.075, armLength: 1, armRadius: 0.07, shoulder: [0.36, 0.56], headY: 0.98,
+    limb: "#dd9455", leg: "#dd9455", handSize: 0.13, shoe: "#d3203f",
+  });
+  const { torso, head } = rig;
+  // Rows running side to side, joined at alternate ends.
+  const rows = 5;
+  const folds: [number, number, number][] = [];
+  for (let i = 0; i < rows; i++) {
+    const s = i % 2 ? -1 : 1;
+    const y = -0.08 + i * 0.17;
+    folds.push([-s * 0.2, y, 0], [0, y + 0.01, 0.03], [s * 0.2, y, 0], [s * 0.27, y + 0.085, 0]);
+  }
+  torso.add(mesh(ribbon(folds.slice(0, -1), 0.082), toon("#dd9455")));
+  torso.add(mesh(tube(0.032, 0.032, 2.05, 8), toon("#f3dcae"), [0, 0.63, -0.07]));
+  torso.add(mesh(new THREE.ConeGeometry(0.032, 0.12, 8), toon("#f3dcae"), [0, 1.71, -0.07]));
+  // Grill marks.
+  for (let i = 0; i < rows; i++) for (const x of [-0.13, 0.02, 0.15]) {
+    const char = mesh(pill(0.016, 0.07), toon("#7a3b1a"), [x, -0.075 + i * 0.17, 0.1], { inked: false, shadow: false });
+    char.rotation.z = -0.5;
+    torso.add(char);
+  }
+  const face = mesh(pill(0.19, 0.2), toon("#dd9455"));
+  face.rotation.z = Math.PI / 2;
+  face.scale.z = 0.85;
+  head.add(face);
+  const top = mesh(pill(0.095, 0.24), toon("#dd9455"), [0, 0.27, 0]);
+  top.rotation.z = Math.PI / 2;
+  head.add(top);
+  // Chilli and onion from the vinegar.
+  head.add(mesh(new THREE.TorusGeometry(0.05, 0.02, 8, 18), toon("#d3203f"), [-0.1, 0.32, 0.08], { inked: false }));
+  head.add(mesh(new THREE.TorusGeometry(0.045, 0.018, 8, 18), toon("#f3e3f7"), [0.09, 0.28, 0.09], { inked: false }));
+  addFace(head, [0, 0.01, 0.15], { gap: 0.1, size: 0.06, brow: "#3a1d0e" });
+  return rig;
+}
+
+/** Second flavors that are a different dish, not just a repaint. */
+const secondLooks: Partial<Record<FighterId, () => Rig>> = { kwek: isaw };
 
 /** The donut's ring: its outer radius, and the height of its middle above the hips. */
 export const DONUT = { radius: 0.6, middle: 0.4 };

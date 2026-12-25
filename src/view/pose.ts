@@ -233,8 +233,6 @@ function finisherPose(f: Fighter): { pose: Pose; speed: number } {
       return f.t < 16 ? { pose: poses.throwWind, speed: 24 } : f.t < 38 ? { pose: poses.throwOut, speed: 40 } : { pose: stance, speed: 10 };
     case "stream":
       return f.t < 14 ? { pose: poses.palmWind, speed: 24 } : f.t < 20 + f.spec.finisher.count * 4 ? { pose: poses.palm, speed: 40 } : { pose: stance, speed: 10 };
-    case "reel":
-      return f.t < 12 ? { pose: poses.throwWind, speed: 24 } : f.t < 30 ? { pose: poses.throwOut, speed: 44 } : f.t < 40 ? { pose: poses.crossWind, speed: 30 } : f.t < 52 ? { pose: poses.cross, speed: 48 } : { pose: stance, speed: 10 };
     case "drill":
       return f.t < DRILL_START - 5 ? { pose: poses.crouch, speed: 22 } : f.t < DRILL_START + f.spec.finisher.hits * DRILL_BEAT ? { pose: poses.drill, speed: 34 } : { pose: stance, speed: 12 };
     case "roll":

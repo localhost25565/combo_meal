@@ -48,8 +48,10 @@ export const skins: Record<FighterId, Skin> = {
     paint: { "#d98a35": "#c9341f", "#f0b45a": "#ec6a35", "#b86a24": "#8a1f14", "#3f7fe0": "#ffce2e", "#2b57a8": "#3a3340", "#8fe3ff": "#ffce2e" },
   },
   kwek: {
-    name: "Pandan Kwek-Kwek",
-    paint: { "#f58220": "#5fae4a", "#ffab45": "#8fd06a", "#e0394a": "#f0a62b" },
+    // A different street food altogether, with its own model. The paint is for its crumbs.
+    name: "Isaw",
+    usual: "Kwek-Kwek",
+    paint: { "#f58220": "#dd9455", "#ffab45": "#7a3b1a", "#e0394a": "#d3203f", "#ffd23f": "#f3dcae" },
   },
   cone: {
     name: "Matcha Ice Cream",
@@ -64,10 +66,6 @@ export const skins: Record<FighterId, Skin> = {
   boba: {
     name: "Taro Milk Tea",
     paint: { "#dcae80": "#b79be0", "#c99566": "#a184d0", "#d9a877": "#b79be0", "#7a4ed1": "#2f9e8a", "#ff5c8a": "#ffce2e" },
-  },
-  isaw: {
-    name: "Spicy Isaw",
-    paint: { "#dd9455": "#b8402a", "#7a3b1a": "#4a1410", "#d3203f": "#3f9a4a" },
   },
   donut: {
     name: "Chocolate Donut",

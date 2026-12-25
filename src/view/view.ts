@@ -24,7 +24,6 @@ const crumbColors: Record<FighterId, string[]> = {
   cone: ["#ff9dbd", "#fff3da", "#d9974a", "#6d3a24"],
   pizza: ["#ffcf4a", "#d9412b", "#d9974a", "#3f9a4a"],
   boba: ["#3a2130", "#d9a877", "#fff3da"],
-  isaw: ["#dd9455", "#7a3b1a", "#f3dcae"],
   lechon: ["#c4532a", "#e8843f", "#8a2f16", "#4fa33f"],
   donut: ["#d08a3c", "#fff0d2", "#b8732c"],
 };

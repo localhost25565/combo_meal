@@ -493,24 +493,6 @@ function updateFinisher(m: Match, f: Fighter): void {
       if (since >= 0 && since % 4 === 0 && since / 4 < s.count) shoot(m, f, "pearl", 0.25, 0, s.damage);
       break;
     }
-    case "reel": {
-      // Grab from far away, pull them in, then hit. Ducking beats the grab.
-      if (f.t <= 16) face(m, f);
-      if (f.t === 18 && !ducking(o) && inReach(m, f, s.range, 0.5)) {
-        f.moveHits = 1;
-        strike(m, f, { damage: s.damage, hitstun: 44, push: 0, launch: 0, heavy: false, finisher: true });
-      }
-      if (f.moveHits === 0) break;
-      const d = Math.hypot(o.x - f.x, o.z - f.z);
-      if (f.t > 20 && f.t <= 38 && d > 1.1) {
-        o.x -= ((o.x - f.x) / d) * Math.min(0.24, d - 1.1);
-        o.z -= ((o.z - f.z) / d) * Math.min(0.24, d - 1.1);
-      }
-      if (f.t === 42 && inReach(m, f, 1.6, 0.6)) {
-        strike(m, f, { damage: s.slam, hitstun: 40, push: 0.12, launch: 0.14, heavy: true, finisher: true });
-      }
-      break;
-    }
     case "drill": {
       // Charges headfirst, shoving the target back with every hit. Jumping clears it.
       if (f.t <= DRILL_START) face(m, f);

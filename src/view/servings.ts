@@ -9,7 +9,7 @@ export type Serving = { group: THREE.Group; /** Whether the loser is laid out fl
 /** What the loser ends up in when this fighter lands the KO with their finisher. */
 export function makeServing(id: FighterId, skin: Skin | null = null): Serving {
   const group = new THREE.Group();
-  const flat = servings[id](group) === "flat";
+  const flat = ((skin && secondServings[id]) ?? servings[id])(group) === "flat";
   repaint(group, skin?.paint);
   group.visible = false;
   return { group, flat };
@@ -194,17 +194,6 @@ const servings: Record<FighterId, (g: THREE.Group) => "flat" | "standing"> = {
     g.add(straw);
     return "standing";
   },
-  // Wound up on a stick like the rest of the batch.
-  isaw(g) {
-    const coil: [number, number, number][] = Array.from({ length: 37 }, (_, i) => {
-      const a = (i / 12) * Math.PI * 2;
-      return [Math.cos(a) * 0.62, 0.16 + i * 0.031, Math.sin(a) * 0.62];
-    });
-    g.add(mesh(ribbon(coil, 0.15), toon("#dd9455")));
-    g.add(mesh(tube(0.05, 0.05, 2.7, 8), toon("#f3dcae"), [0, 1.35, -0.42]));
-    g.add(mesh(new THREE.ConeGeometry(0.05, 0.2, 8), toon("#f3dcae"), [0, 2.8, -0.42]));
-    return "standing";
-  },
   // Stuck in a donut like a pool ring.
   donut(g) {
     const ring = mesh(new THREE.TorusGeometry(0.72, 0.32, 18, 48), toon("#d08a3c"), [0, 0.7, 0]);
@@ -231,3 +220,18 @@ const servings: Record<FighterId, (g: THREE.Group) => "flat" | "standing"> = {
     return "flat";
   },
 };
+
+// Wound up on a stick like the rest of the batch.
+function isaw(g: THREE.Group): "standing" {
+  const coil: [number, number, number][] = Array.from({ length: 37 }, (_, i) => {
+    const a = (i / 12) * Math.PI * 2;
+    return [Math.cos(a) * 0.62, 0.16 + i * 0.031, Math.sin(a) * 0.62];
+  });
+  g.add(mesh(ribbon(coil, 0.15), toon("#dd9455")));
+  g.add(mesh(tube(0.05, 0.05, 2.7, 8), toon("#f3dcae"), [0, 1.35, -0.42]));
+  g.add(mesh(new THREE.ConeGeometry(0.05, 0.2, 8), toon("#f3dcae"), [0, 2.8, -0.42]));
+  return "standing";
+}
+
+/** Second flavors that serve something else entirely. */
+const secondServings: Partial<Record<FighterId, (g: THREE.Group) => "flat" | "standing">> = { kwek: isaw };

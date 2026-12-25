@@ -63,6 +63,12 @@ describe("second flavors", () => {
     expect([dishName(m, 0), dishName(m, 1)]).toEqual(["Hot Dog", "Corn Dog"]);
   });
 
+  test("tusok-tusok is kwek-kwek or isaw, each with its own body", () => {
+    const m = match("kwek", "kwek");
+    expect([dishName(m, 0), dishName(m, 1)]).toEqual(["Kwek-Kwek", "Isaw"]);
+    expect(makeLook("kwek", skins.kwek, 1).build.hip).not.toBe(makeLook("kwek").build.hip);
+  });
+
   test("different fighters keep their usual look and name", () => {
     const m = match("cone", "stack");
     expect([skinFor(m, 0), skinFor(m, 1)]).toEqual([null, null]);

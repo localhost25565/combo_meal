@@ -125,7 +125,7 @@ export const kits: Record<FighterId, Kit> = {
     air: dive("overhead", 9),
   },
   kwek: {
-    comboName: "Tusok-tusok",
+    comboName: "Ihaw-ihaw",
     combo: [light("hook", 6, { startup: 7 }), light("uppercut", 7, { startup: 8 }), ender("shoulder", 11, { lunge: 0.09, push: 0.16 })],
     kick: boot("roundhouse", 12, { startup: 14 }),
     launcher: lift("headbutt", 9),
@@ -155,14 +155,6 @@ export const kits: Record<FighterId, Kit> = {
     launcher: lift("uppercut", 8),
     low: trip("knee", 8),
     air: dive("knee", 9),
-  },
-  isaw: {
-    comboName: "Ihaw-ihaw",
-    combo: [light("jab", 4, { range: 1.5 }), light("hook", 5, { range: 1.5 }), light("backhand", 5, { range: 1.5 }), ender("uppercut", 9, { spin: true })],
-    kick: boot("kick", 11, { range: 1.8 }),
-    launcher: lift("palm", 8),
-    low: trip("hook", 8, { range: 1.7 }),
-    air: dive("hook", 9),
   },
   donut: {
     comboName: "Baker's dozen",
@@ -237,7 +229,6 @@ export function finisherLength(spec: FighterSpec): number {
     case "swirl": return 18 + s.hits * SWIRL_BEAT + 18;
     case "boomerang": return 64;
     case "stream": return 18 + s.count * 4 + 16;
-    case "reel": return 64;
     case "drill": return DRILL_START + s.hits * DRILL_BEAT + 22;
     case "roll": return ROLL_START + ROLL_FRAMES + 14;
   }
