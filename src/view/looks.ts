@@ -20,7 +20,7 @@ const looks: Record<FighterId, () => Rig> = {
   stack() {
     const rig = makeRig({
       hip: 0.66, legRadius: 0.13, armLength: 0.78, armRadius: 0.13, shoulder: [0.5, 0.62], headY: 1.02,
-      limb: "#c98a55", leg: "#17695a", handSize: 0.2, shoe: "#f3d34a",
+      limb: "#c98a55", leg: "#1f56a0", handSize: 0.2, shoe: "#f3d34a",
     });
     const { torso, head } = rig;
     torso.add(mesh(lathe([[0, -0.1], [0.36, -0.08], [0.43, 0.02], [0.42, 0.1], [0, 0.1]]), toon("#e0a04c")));
@@ -46,7 +46,7 @@ const looks: Record<FighterId, () => Rig> = {
       const seed = mesh(ball(0.024), toon("#fff1cf"), [Math.cos(a) * r, 0.815 - r * r * 0.62, Math.sin(a) * r], { inked: false, shadow: false });
       torso.add(seed);
     }
-    head.add(mesh(ball(0.25), toon("#1f8a74")));
+    head.add(mesh(ball(0.25), toon("#2f7fd6")));
     for (const s of [-1, 1]) {
       const patch = mesh(ball(0.1), toon("#f3d34a"), [s * 0.1, 0.03, 0.18], { inked: false, shadow: false });
       patch.scale.set(1.05, 1.15, 0.6);

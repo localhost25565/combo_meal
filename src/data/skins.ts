@@ -17,7 +17,7 @@ export const skins: Record<FighterId, Skin> = {
     // Its bacon is modelled with the burger and only shows in this flavor.
     name: "Bacon Burger",
     usual: "Cheese Burger",
-    paint: { "#e0a04c": "#c8743a", "#1f8a74": "#d2382f", "#17695a": "#8f1f2b" },
+    paint: { "#e0a04c": "#c8743a", "#2f7fd6": "#d2382f", "#1f56a0": "#8f1f2b" },
   },
   crinkle: {
     // Every fry is modelled in both cuts, and this flavor swaps one for the other.
