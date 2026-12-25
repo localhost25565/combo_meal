@@ -116,7 +116,7 @@ const attacks: Record<Anim, [Pose, Pose]> = {
 };
 
 /** Finishers that lay the loser down. The rest leave them standing. */
-const servedFlat = new Set<string>(["stack", "frank", "lakan", "pizza", "lechon"]);
+const servedFlat = new Set<string>(["stack", "frank", "pizza", "lechon"]);
 
 /** Extra turn, in radians, for attacks that spin. */
 export function spinFor(f: Fighter): number {
@@ -170,7 +170,6 @@ export function poseFor(f: Fighter, time: number): { pose: Pose; speed: number }
     case "attack":
       return attackPose(f);
     case "hitstun":
-    case "frozen":
       return { speed: 34, pose: f.hurtHigh ? poses.hurtHigh : poses.hurtLow };
     case "dizzy": {
       const s = Math.sin(time * 9);
@@ -217,12 +216,6 @@ function finisherPose(f: Fighter): { pose: Pose; speed: number } {
       return f.t < 14 ? { pose: poses.crouch, speed: 22 } : f.t < 46 ? { pose: poses.cannonball, speed: 18 } : f.t < 60 ? { pose: poses.smash, speed: 50 } : { pose: stance, speed: 10 };
     case "rush":
       return f.t < 14 ? { pose: poses.crouch, speed: 24 } : f.t < 38 ? { pose: poses.dash, speed: 40 } : { pose: stance, speed: 9 };
-    case "flurry": {
-      const swing = Math.floor((f.t - 13) / 6);
-      if (f.t < 13) return { pose: poses.launchWind, speed: 26 };
-      if (swing >= f.spec.finisher.hits - 1) return f.t < 78 ? { pose: poses.launch, speed: 40 } : { pose: stance, speed: 10 };
-      return { pose: swing % 2 ? poses.strikeRight : poses.strikeLeft, speed: 46 };
-    }
     case "beats": {
       if (f.t < 14) return { pose: poses.strikeBothWind, speed: 24 };
       const beat = (f.t - 14) % 14;
@@ -242,8 +235,7 @@ function finisherPose(f: Fighter): { pose: Pose; speed: number } {
     case "lob":
       return f.t < 18 ? { pose: poses.overheadWind, speed: 22 } : f.t < 32 ? { pose: poses.overhead, speed: 40 } : { pose: stance, speed: 10 };
     case "fries":
-    case "ice":
-      return f.t < 16 ? { pose: poses.throwWind, speed: 24 } : f.t < 16 + (f.spec.finisher.kind === "fries" ? 34 : 14) ? { pose: poses.throwOut, speed: 40 } : { pose: stance, speed: 10 };
+      return f.t < 16 ? { pose: poses.throwWind, speed: 24 } : f.t < 16 + 34 ? { pose: poses.throwOut, speed: 40 } : { pose: stance, speed: 10 };
   }
 }
 

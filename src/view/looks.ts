@@ -146,63 +146,6 @@ const looks: Record<FighterId, () => Rig> = {
     return rig;
   },
 
-  // An ice fighter: layered dessert glass for a dress, shaved ice for hair.
-  hala() {
-    const rig = makeRig({
-      hip: 0.8, legRadius: 0.08, armLength: 0.76, armRadius: 0.07, shoulder: [0.33, 0.52], headY: 0.84,
-      limb: "#b98563", leg: "#b98563", handSize: 0.13, shoe: "#7a4ed1",
-    });
-    const { torso, head } = rig;
-    const layers: [string, number, number][] = [["#7a2f3a", 0.17, 0.2], ["#ffc93c", 0.2, 0.225], ["#3fb768", 0.225, 0.25], ["#ff7aa2", 0.25, 0.275], ["#8d5be0", 0.275, 0.3]];
-    layers.forEach(([color, bottom, top], i) => {
-      torso.add(mesh(tube(top, bottom, 0.125), toon(color), [0, -0.04 + i * 0.125, 0], { inked: i === 0 || i === 4 }));
-    });
-    torso.add(mesh(tube(0.34, 0.2, 0.68), toon("#d8f4ff", { opacity: 0.28 }), [0, 0.22, 0], { inked: false, shadow: false }));
-    const rim = mesh(new THREE.TorusGeometry(0.335, 0.025, 8, 36), toon("#e9faff"), [0, 0.56, 0]);
-    rim.rotation.x = Math.PI / 2;
-    torso.add(rim);
-    head.add(mesh(ball(0.22), toon("#b98563")));
-    const puffs: [number, number, number, number][] = [[0, 0.2, -0.03, 0.2], [-0.17, 0.12, -0.03, 0.14], [0.17, 0.12, -0.03, 0.14], [-0.19, -0.04, -0.09, 0.12], [0.19, -0.04, -0.09, 0.12], [0, 0.04, -0.17, 0.18]];
-    for (const [x, y, z, r] of puffs) head.add(mesh(new THREE.IcosahedronGeometry(r, 1), toon("#eefaff"), [x, y, z]));
-    head.add(mesh(ball(0.12), toon("#8d5be0"), [-0.08, 0.4, 0]));
-    const flan = mesh(box(0.17, 0.09, 0.13, 0.025), toon("#f5b83d"), [0.1, 0.37, 0.03]);
-    flan.rotation.z = -0.3;
-    head.add(flan);
-    addFace(head, [0, -0.02, 0.19], { gap: 0.08, size: 0.055, brow: "#5a34a8" });
-    return rig;
-  },
-
-  // A lean arnis fighter with a crisp wrapper vest and two lumpia for sticks.
-  lakan() {
-    const rig = makeRig({
-      hip: 0.84, legRadius: 0.085, armLength: 0.8, armRadius: 0.075, shoulder: [0.32, 0.52], headY: 0.82,
-      limb: "#a8714a", leg: "#2c7a4b", handSize: 0.155, shoe: "#5b2f1c",
-    });
-    const { torso, head } = rig;
-    torso.add(mesh(lathe([[0, -0.1], [0.2, -0.08], [0.22, 0.1], [0.29, 0.42], [0.25, 0.57], [0, 0.6]]), toon("#e3ab4f")));
-    for (const [y, tilt] of [[0.12, 0.3], [0.3, 0.3], [0.46, 0.3]] as const) {
-      const fold = mesh(new THREE.TorusGeometry(0.26, 0.018, 6, 32), toon("#b87a2b"), [0, y, 0], { inked: false });
-      fold.rotation.set(Math.PI / 2, tilt, 0);
-      torso.add(fold);
-    }
-    const sash = mesh(new THREE.TorusGeometry(0.215, 0.05, 8, 32), toon("#7ccf4a"), [0, 0, 0]);
-    sash.rotation.x = Math.PI / 2;
-    ripple(sash, 7, 0.02);
-    torso.add(sash);
-    head.add(mesh(ball(0.21), toon("#a8714a")));
-    head.add(mesh(lathe([[0, 0.12], [0.34, 0.07], [0.4, 0.06], [0.36, 0.1], [0.1, 0.28], [0, 0.34]]), toon("#e3ab4f"), [0, 0.02, 0]));
-    head.add(mesh(ball(0.045), toon("#e2543f"), [0, 0.37, 0]));
-    addFace(head, [0, -0.02, 0.18], { gap: 0.08, size: 0.052 });
-    const lumpia = () => {
-      const stick = new THREE.Group();
-      stick.add(mesh(pill(0.065, 0.72), toon("#d99a3c"), [0, 0.18, 0]));
-      stick.add(mesh(ribbon([[0.05, -0.12, 0.05], [-0.05, 0.08, 0.055], [0.05, 0.28, 0.055], [-0.05, 0.48, 0.05]], 0.012), toon("#a4651f"), [0, 0, 0], { inked: false }));
-      return stick;
-    };
-    rig.held = [lumpia(), lumpia()];
-    return rig;
-  },
-
   // A very large steamed bun with tiny shorts and a big attitude.
   pao() {
     const rig = makeRig({

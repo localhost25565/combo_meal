@@ -1,6 +1,6 @@
 # Combo Meal
 
-A short online 3D fighting game. Rounds last 30 seconds and first to two wins. All 13 fighters are
+A short online 3D fighting game. Rounds last 30 seconds and first to two wins. All 11 fighters are
 food mascots.
 
 Built with Bun, Three.js and TypeScript (types only: no enums, namespaces or other TS-only runtime code).

@@ -19,14 +19,14 @@ function paired(rooms = new Rooms()) {
   const a = guest(rooms);
   const b = guest(rooms);
   a.say({ t: "create", name: "Ana", fighter: "stack" });
-  b.say({ t: "join", name: "Ben", fighter: "hala", code: a.last("waiting")!.code });
+  b.say({ t: "join", name: "Ben", fighter: "boba", code: a.last("waiting")!.code });
   return { rooms, a, b };
 }
 
 describe("rooms", () => {
   test("a code brings two players into one match", () => {
     const { a, b } = paired();
-    expect(a.last("start")).toEqual({ t: "start", side: 0, names: ["Ana", "Ben"], fighters: ["stack", "hala"] });
+    expect(a.last("start")).toEqual({ t: "start", side: 0, names: ["Ana", "Ben"], fighters: ["stack", "boba"] });
     expect(b.last("start")!.side).toBe(1);
   });
 

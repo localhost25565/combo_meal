@@ -40,7 +40,7 @@ describe("training", () => {
 
   test.each(fighters.map((f) => f.id))("%s: every drill can be landed by following the prompt", (id) => {
     // The game uses a copy of your own fighter. The rest are here so the moves work on any build.
-    for (const rival of [id, "frank", "stack", "lakan"]) for (const gap of [8, 11]) {
+    for (const rival of [id, "frank", "stack", "dina"]) for (const gap of [8, 11]) {
       const { t, m } = start(id, rival);
       let praised = 0;
       for (let f = 0; f < 60 * 90 && t.done.size < t.drills.length; f++) if (stepTraining(t, m, follow(t, m, f, gap), Math.random)) praised++;

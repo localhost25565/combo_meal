@@ -204,7 +204,6 @@ function updateFighter(m: Match, f: Fighter, input: Input, live: boolean): void 
     case "hitstun":
     case "blockstun":
     case "dizzy":
-    case "frozen":
       if (f.t >= f.stun) {
         if (f.state === "dizzy") f.guard = MAX_GUARD;
         recover(m, f);
@@ -436,21 +435,6 @@ function updateFinisher(m: Match, f: Fighter): void {
       }
       break;
     }
-    case "flurry": {
-      if (f.t <= 14) face(m, f);
-      const since = f.t - 16;
-      if (since >= 0 && since % 6 === 0 && since / 6 < s.hits) {
-        const last = since / 6 === s.hits - 1;
-        f.x += f.hx * 0.09;
-        f.z += f.hz * 0.09;
-        m.events.push({ type: "whiff", side: f.side, heavy: last });
-        if (inReach(m, f, 1.6, 0.6)) {
-          f.moveHits++;
-          strike(m, f, { damage: s.damage, hitstun: 16, push: last ? 0.1 : 0.045, launch: last ? 0.14 : 0, heavy: last, finisher: true });
-        }
-      }
-      break;
-    }
     case "fries": {
       const since = f.t - 18;
       if (f.t <= 16) face(m, f);
@@ -460,10 +444,6 @@ function updateFinisher(m: Match, f: Fighter): void {
       }
       break;
     }
-    case "ice":
-      if (f.t <= 16) face(m, f);
-      if (f.t === 20) shoot(m, f, "ice", 0.14, 0, s.damage);
-      break;
     case "beats": {
       if (f.t <= 16) face(m, f);
       const since = f.t - 18;
@@ -599,17 +579,11 @@ function updateProjectiles(m: Match): void {
       if (before > 0 && home) p.spent = false;
       if (home && Math.hypot(owner.x - p.x, owner.z - p.z) < 0.6) return false;
     }
-    const size = p.kind === "ice" ? 0.62 : 0.48;
     // Thrown food flies at chest height: duck under it or jump over it.
-    if (!p.spent && Math.hypot(target.x - p.x, target.z - p.z) < size && !ducking(target) && (target.y < 0.9 || target.state === "launched")) {
-      const s = owner.spec.finisher;
+    if (!p.spent && Math.hypot(target.x - p.x, target.z - p.z) < 0.48 && !ducking(target) && (target.y < 0.9 || target.state === "launched")) {
       const landed = strike(m, owner, {
-        damage: p.damage, hitstun: 22, push: 0.05, launch: 0, heavy: p.kind === "ice" || p.kind === "pizza", finisher: true, from: p,
+        damage: p.damage, hitstun: 22, push: 0.05, launch: 0, heavy: p.kind === "pizza", finisher: true, from: p,
       });
-      if (landed && s.kind === "ice" && target.hp > 0 && target.state === "hitstun") {
-        setState(target, "frozen", s.freeze);
-        m.events.push({ type: "freeze", side: target.side });
-      }
       if (landed || isOpen(target)) {
         if (p.kind !== "pizza") return false;
         p.spent = true;

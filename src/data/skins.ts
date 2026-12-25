@@ -31,14 +31,6 @@ export const skins: Record<FighterId, Skin> = {
     usual: "Hot Dog",
     paint: { "#d0503a": "#cf8630", "#8f2a1e": "#a8641f", "#3b4fa8": "#c9302c" },
   },
-  hala: {
-    name: "Mango Halo-Halo",
-    paint: { "#8d5be0": "#ff9a2e", "#ff7aa2": "#ffd75a", "#3fb768": "#fff3da", "#eefaff": "#ffe08a", "#7a4ed1": "#e8702a", "#5a34a8": "#8a3d12" },
-  },
-  lakan: {
-    name: "Fresh Lumpia",
-    paint: { "#e3ab4f": "#f6ecd2", "#b87a2b": "#cdb483", "#d99a3c": "#f0deb0", "#a4651f": "#b98a4a", "#2c7a4b": "#a83a2a" },
-  },
   pao: {
     name: "Ube Siopao",
     paint: { "#fff4e2": "#b79be8", "#f0567c": "#5b35a8", "#e6cfa9": "#8e6fcb", "#ffb3c4": "#e58fd0" },

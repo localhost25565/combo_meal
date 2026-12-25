@@ -262,7 +262,6 @@ function playSound(e: GameEvent): void {
     case "finisher": sfx.special(); break;
     case "shoot": sfx.shoot(); break;
     case "slam": sfx.slam(); break;
-    case "freeze": sfx.freeze(); break;
     case "guardbreak": sfx.crack(); break;
     case "land": sfx.land(); break;
     case "ko": sfx.ko(); break;

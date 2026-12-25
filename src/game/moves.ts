@@ -92,22 +92,6 @@ export const kits: Record<FighterId, Kit> = {
     low: trip("kick", 8, { range: 1.75 }),
     air: dive("headbutt", 9),
   },
-  hala: {
-    comboName: "Mix-mix",
-    combo: [light("palm", 5), light("backhand", 6, { spin: true }), ender("twirl", 11, { spin: true })],
-    kick: boot("roundhouse", 11, { spin: true }),
-    launcher: lift("uppercut", 8),
-    low: trip("sweep", 8, { spin: true }),
-    air: dive("twirl", 9, { spin: true }),
-  },
-  lakan: {
-    comboName: "Sinawali",
-    combo: [light("strikeRight", 4, { startup: 5 }), light("strikeLeft", 4, { startup: 5 }), light("strikeRight", 5), ender("strikeBoth", 9, { spin: true })],
-    kick: boot("knee", 10, { startup: 12, spin: true }),
-    launcher: lift("roundhouse", 8),
-    low: trip("strikeLeft", 8, { range: 1.65 }),
-    air: dive("strikeBoth", 8),
-  },
   pao: {
     comboName: "Knead the dough",
     combo: [light("backhand", 6, { startup: 7 }), light("palm", 6, { startup: 7 }), ender("belly", 13, { push: 0.2, lunge: 0.07 })],
@@ -221,9 +205,7 @@ export function finisherLength(spec: FighterSpec): number {
     case "slam": return 68;
     case "bounce": return 78;
     case "rush": return 58;
-    case "flurry": return 22 + s.hits * 6 + 16;
     case "fries": return 20 + s.count * 6 + 16;
-    case "ice": return 46;
     case "beats": return 18 + s.count * 14 + 14;
     case "lob": return 48;
     case "swirl": return 18 + s.hits * SWIRL_BEAT + 18;

@@ -77,11 +77,11 @@ kbd { font: 700 1rem/1 var(--body); min-width: 1.8125rem; padding: 0.375rem 0.5r
 .notice { color: var(--mango); font-weight: 700; line-height: 1.2; }
 .notice:empty { display: none; }
 
-.tiles { --shot: clamp(2.75rem, 8vh, 4.75rem); display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 0.375rem; padding: 0.5rem; border-radius: 0.875rem; background: var(--ink); max-width: 77.5rem; width: 100%; margin: 0 auto; }
+.tiles { --shot: clamp(2.75rem, 8vh, 4.75rem); display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0.375rem; padding: 0.5rem; border-radius: 0.875rem; background: var(--ink); max-width: 77.5rem; width: 100%; margin: 0 auto; }
 .tile { display: flex; align-items: center; gap: 0.5625rem; padding: 0 0.5rem 0 0; border-radius: 0.5rem; background: var(--ube-mid); overflow: hidden; text-align: left; }
-/* Seven, then six in the middle of the row below. */
+/* Six, then five in the middle of the row below. */
 .tile { grid-column: span 2; }
-.tile:nth-child(8) { grid-column: 2 / span 2; }
+.tile:nth-child(7) { grid-column: 2 / span 2; }
 .tile:not(.on):hover { background: #6239ad; }
 .tile img { height: var(--shot); width: var(--shot); flex: none; background: var(--tint); }
 .tile-name { font-weight: 700; font-size: 1.1rem; line-height: 1.05; }

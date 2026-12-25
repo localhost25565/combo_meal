@@ -384,7 +384,7 @@ export class UI {
       const hp = `scaleX(${(f.hp / 100).toFixed(3)})`;
       b.hp.style.transform = hp;
       // The pale bar catches up once the combo is over, showing what it cost.
-      if (f.state !== "hitstun" && f.state !== "launched" && f.state !== "frozen") b.ghost.style.transform = hp;
+      if (f.state !== "hitstun" && f.state !== "launched") b.ghost.style.transform = hp;
       b.hp.classList.toggle("low-hp", f.hp <= 25);
       b.meter.style.transform = `scaleX(${(f.meter / MAX_METER).toFixed(3)})`;
       b.side.classList.toggle("charged", f.meter >= MAX_METER);

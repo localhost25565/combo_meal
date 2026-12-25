@@ -280,7 +280,7 @@ describe("fighting", () => {
   });
 
   test("fighters never swap sides, even jumping at each other", () => {
-    const m = ready("lakan", "crinkle", 1.4);
+    const m = ready("donut", "crinkle", 1.4);
     for (let f = 0; f < 400; f++) {
       step(m, [{ ...noInput, x: 1, y: f % 50 < 2 ? 1 : 0 }, { ...noInput, x: -1, y: f % 37 < 2 ? 1 : 0 }]);
       expect(m.fighters[0].x).toBeLessThan(m.fighters[1].x);
@@ -343,7 +343,7 @@ describe("every fighter is their own", () => {
 
 describe("rounds", () => {
   test("each round is called once", () => {
-    const m = createMatch(fighterById("pao"), fighterById("hala"));
+    const m = createMatch(fighterById("pao"), fighterById("boba"));
     const calls = run(m, FPS * 60 * 4).filter((e) => e.type === "round").map((e) => e.round);
     expect(calls).toEqual([2, 3, 4]);
   });
@@ -359,7 +359,7 @@ describe("rounds", () => {
   });
 
   test("two untouched fighters draw and the match still ends", () => {
-    const m = createMatch(fighterById("pao"), fighterById("hala"));
+    const m = createMatch(fighterById("pao"), fighterById("boba"));
     run(m, FPS * 60 * 4);
     expect(m.phase).toBe("matchEnd");
     expect(m.winner).toBeNull();

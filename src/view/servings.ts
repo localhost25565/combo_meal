@@ -59,22 +59,6 @@ const servings: Record<FighterId, (g: THREE.Group) => "flat" | "standing"> = {
     g.add(sausage, stick, mesh(ribbon(line, 0.05), toon("#ffce2e"), [0, 0, 0], { inked: false }));
     return "flat";
   },
-  // Frozen solid with a scoop on top.
-  hala(g) {
-    g.add(mesh(new THREE.BoxGeometry(1.4, 2, 1.4), toon("#aeeaff", { opacity: 0.45, glow: 0.25 }), [0, 1, 0], { inked: false }));
-    g.add(mesh(ball(0.42), toon("#8d5be0"), [0, 2.2, 0]));
-    g.add(mesh(ball(0.13), toon("#e2543f"), [0.05, 2.66, 0]));
-    return "standing";
-  },
-  // Rolled up in a wrapper.
-  lakan(g) {
-    const roll = mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.15, 28, 1, true), toon("#e3ab4f", { hollow: true }), [0, 0.6, -0.4]);
-    roll.rotation.x = Math.PI / 2;
-    g.add(roll);
-    for (const z of [-0.98, 0.18]) g.add(mesh(new THREE.TorusGeometry(0.62, 0.05, 8, 32), toon("#b87a2b"), [0, 0.6, z]));
-    g.add(mesh(ribbon([[0.5, 0.98, 0.15], [0.2, 1.2, -0.2], [-0.25, 1.2, -0.6], [-0.5, 0.98, -0.95]], 0.03), toon("#b87a2b"), [0, 0, 0], { inked: false }));
-    return "flat";
-  },
   // Steamed in a bamboo basket.
   pao(g) {
     g.add(mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.62, 32, 1, true), toon("#d9b06a"), [0, 0.32, 0]));

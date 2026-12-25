@@ -102,7 +102,7 @@ export class Effects {
       return object;
     }, (object, p) => {
       object.position.set(p.x, p.y, p.z);
-      object.children[0]!.rotation[p.kind === "ice" || p.kind === "pizza" ? "y" : p.kind === "egg" ? "x" : "z"] += dt * 14;
+      object.children[0]!.rotation[p.kind === "pizza" ? "y" : p.kind === "egg" ? "x" : "z"] += dt * 14;
     });
     this.sync(this.waves, match?.waves ?? [], () => {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.11, 8, 48), toon("#ffc93c", { opacity: 0.9 }));
@@ -190,26 +190,7 @@ function pearl(): THREE.Object3D {
 }
 
 /** Stretched to fit when drawn. */
-const shotLooks: Record<ShotKind, () => THREE.Object3D> = { fry: thrownFry, ice: iceBall, egg: streetFood, pizza, pearl };
-
-function iceBall(): THREE.Object3D {
-  const group = new THREE.Group();
-  const core = mesh(new THREE.IcosahedronGeometry(0.26, 0), toon("#d8f6ff", { glow: 0.35 }));
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    core.add(mesh(new THREE.ConeGeometry(0.07, 0.24, 5), toon("#a9e6ff"), [Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3], { shadow: false }));
-  }
-  group.add(core);
-  return group;
-}
-
-export function iceBlock(): THREE.Object3D {
-  const block = new THREE.Mesh(new THREE.BoxGeometry(1.35, 2.1, 1.35), toon("#aeeaff", { opacity: 0.45, glow: 0.25 }));
-  block.position.y = 1.05;
-  block.rotation.y = 0.3;
-  block.visible = false;
-  return block;
-}
+const shotLooks: Record<ShotKind, () => THREE.Object3D> = { fry: thrownFry, egg: streetFood, pizza, pearl };
 
 export function dizzyStars(): THREE.Group {
   const group = new THREE.Group();

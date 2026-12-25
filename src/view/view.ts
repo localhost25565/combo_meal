@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { type Skin, skinFor } from "../data/skins.ts";
 import type { Fighter, FighterId, GameEvent, Match, Side } from "../game/types.ts";
-import { Effects, dizzyStars, iceBlock } from "./fx.ts";
+import { Effects, dizzyStars } from "./fx.ts";
 import { makeLook } from "./looks.ts";
 import { type Pose, blend, poseFor, restPose, rollFor, spinFor } from "./pose.ts";
 import { type Rig, applyPose } from "./rig.ts";
@@ -10,14 +10,12 @@ import { DONUT } from "./looks.ts";
 import { type Stage, makeStage } from "./stage.ts";
 import { discard } from "./toon.ts";
 
-type Actor = { id: FighterId; skin: Skin | null; rig: Rig; pose: Pose; ice: THREE.Object3D; stars: THREE.Group; shake: number; serving: Serving | null; servingAge: number };
+type Actor = { id: FighterId; skin: Skin | null; rig: Rig; pose: Pose; stars: THREE.Group; shake: number; serving: Serving | null; servingAge: number };
 
 const crumbColors: Record<FighterId, string[]> = {
   stack: ["#e0a04c", "#7ccf4a", "#ffc93c", "#6d3a24"],
   crinkle: ["#ffd15c", "#f7b733", "#ffffff", "#e0394a"],
   frank: ["#d0503a", "#ffce2e", "#8f2a1e"],
-  hala: ["#eefaff", "#8d5be0", "#ff7aa2", "#3fb768"],
-  lakan: ["#e3ab4f", "#b87a2b", "#7ccf4a"],
   pao: ["#fff4e2", "#f0567c", "#e6cfa9"],
   dina: ["#d98a35", "#f0b45a", "#b86a24"],
   kwek: ["#f58220", "#ffab45", "#ffffff", "#ffd23f"],
@@ -95,9 +93,8 @@ export class View {
     }
     if (!id) return;
     const rig = makeLook(id, skin, side);
-    const ice = iceBlock();
     const stars = dizzyStars();
-    rig.root.add(ice, stars);
+    rig.root.add(stars);
     this.scene.add(rig.root);
     const same = old?.id === id ? old : null;
     if (same) {
@@ -105,7 +102,7 @@ export class View {
       rig.root.position.copy(same.rig.root.position);
       rig.root.rotation.copy(same.rig.root.rotation);
     }
-    this.actors[side] = { id, skin, rig, pose: same?.pose ?? restPose(), ice, stars, shake: 0, serving: null, servingAge: 0 };
+    this.actors[side] = { id, skin, rig, pose: same?.pose ?? restPose(), stars, shake: 0, serving: null, servingAge: 0 };
   }
 
   /** The chosen fighter alone on the plate. */
@@ -120,7 +117,7 @@ export class View {
       blend(actor.pose, pose, damp(speed, dt));
       applyPose(actor.rig, actor.pose);
       actor.rig.body.position.x = 0;
-      actor.ice.visible = actor.stars.visible = false;
+      actor.stars.visible = false;
       this.clearServing(actor);
     }
     this.widen(1);
@@ -255,7 +252,6 @@ export class View {
     if (actor.shake) actor.rig.body.position.x = (Math.random() - 0.5) * actor.shake * 2;
     else actor.rig.body.position.x = 0;
 
-    actor.ice.visible = f.state === "frozen";
     actor.stars.visible = f.state === "dizzy";
     actor.stars.position.y = actor.rig.build.hip + actor.rig.build.headY + 0.5;
     actor.stars.rotation.y = time * 6;
@@ -345,11 +341,6 @@ export class View {
         const f = match.fighters[e.side];
         this.effects.flash({ x: f.x, y: 1.2, z: f.z }, "#8fe3ff", 1.3, 0.3);
         this.quake = 0.9;
-        break;
-      }
-      case "freeze": {
-        const f = match.fighters[e.side];
-        this.effects.crumble({ x: f.x, y: 1.2, z: f.z }, ["#d8f6ff", "#ffffff", "#a9e6ff"], 24, 3);
         break;
       }
       case "ko":

@@ -1,4 +1,4 @@
-export type FighterId = "stack" | "crinkle" | "frank" | "hala" | "lakan" | "pao" | "dina" | "kwek" | "cone" | "pizza" | "boba" | "donut" | "lechon";
+export type FighterId = "stack" | "crinkle" | "frank" | "pao" | "dina" | "kwek" | "cone" | "pizza" | "boba" | "donut" | "lechon";
 
 /** 0 is player one, 1 is player two. */
 export type Side = 0 | 1;
@@ -30,7 +30,6 @@ export type StateName =
   | "down"
   | "getup"
   | "dizzy"
-  | "frozen"
   | "ko"
   | "win";
 
@@ -38,9 +37,7 @@ export type Finisher =
   | { kind: "slam"; damage: number; radius: number }
   | { kind: "bounce"; damage: number; radius: number }
   | { kind: "rush"; damage: number }
-  | { kind: "flurry"; damage: number; hits: number }
   | { kind: "fries"; damage: number; count: number }
-  | { kind: "ice"; damage: number; freeze: number }
   | { kind: "beats"; damage: number; radius: number; count: number }
   | { kind: "lob"; damage: number; radius: number }
   | { kind: "swirl"; damage: number; hits: number; radius: number }
@@ -104,7 +101,7 @@ export type Fighter = {
 /** Punch while holding block is a throw. */
 export type MoveButton = "punch" | "kick" | "throw";
 
-export type ShotKind = "fry" | "ice" | "egg" | "pizza" | "pearl";
+export type ShotKind = "fry" | "egg" | "pizza" | "pearl";
 
 export type Projectile = {
   id: number;
@@ -148,7 +145,6 @@ export type GameEvent =
   | { type: "finisher"; side: Side }
   | { type: "shoot"; side: Side; kind: ShotKind }
   | { type: "slam"; x: number; z: number }
-  | { type: "freeze"; side: Side }
   | { type: "guardbreak"; side: Side }
   | { type: "land"; x: number; z: number }
   | { type: "ko"; side: Side; perfect: boolean; served: boolean }
