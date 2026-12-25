@@ -87,6 +87,9 @@ export class Rooms {
       case "rematch":
         this.rematch(player);
         break;
+      case "ping":
+        player.send({ t: "pong" });
+        break;
       case "leave":
         this.leave(player);
         break;

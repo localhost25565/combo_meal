@@ -90,6 +90,7 @@ export class UI {
   private film = el("div", "film", this.word, this.feast, this.skip);
   private demoNote = el("p", "demo-note", "Press any key to play");
   private notice = el("p", "notice");
+  private speed = el("p", "speed");
   private tiles: HTMLButtonElement[] = [];
   private card = el("div", "card");
   private name = el("input");
@@ -192,7 +193,7 @@ export class UI {
       el("div", "middle", this.card, this.play),
       tiles);
     this.call.setAttribute("role", "status");
-    root.append(this.menu, this.waiting, this.options, this.hud, this.coach, this.prompt, this.call, this.tip, this.film, this.demoNote, this.results);
+    root.append(this.menu, this.waiting, this.options, this.hud, this.coach, this.prompt, this.call, this.tip, this.film, this.demoNote, this.results, this.speed);
   }
 
   private portrait(id: FighterId, className = ""): HTMLImageElement {
@@ -214,6 +215,14 @@ export class UI {
     if (screen === "menu" && this.invite && !this.name.value) this.name.focus();
     else if (screen !== "fight" && screen !== "results") this.focusMain();
     else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  }
+
+  showSpeed(on: boolean): void {
+    this.speed.hidden = !on;
+  }
+
+  drawSpeed(text: string): void {
+    this.speed.textContent = text;
   }
 
   private section(): HTMLElement {
@@ -360,7 +369,8 @@ export class UI {
         choice("Practice bot", "bot", () => settings.bot, () => { settings.bot = bots[(bots.indexOf(settings.bot) + 1) % bots.length]!; }),
         choice("Foodality after the last K.O.", "foodality", () => onOff(settings.foodality), () => { settings.foodality = !settings.foodality; }),
         choice("Less motion and flashing", "calm", () => onOff(isCalm()), () => { settings.calm = !isCalm(); }),
-        choice("Show keys as a fight starts", "tips", () => onOff(settings.tips), () => { settings.tips = !settings.tips; })),
+        choice("Show keys as a fight starts", "tips", () => onOff(settings.tips), () => { settings.tips = !settings.tips; }),
+        choice("Show FPS and ms", "speed", () => onOff(settings.speed), () => { settings.speed = !settings.speed; })),
       message,
       el("div", "buttons",
         button("create", "Reset everything", () => {

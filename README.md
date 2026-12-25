@@ -32,7 +32,8 @@ Then open http://localhost:3000.
 | Shift + Space | Throw | |
 
 These are the keys the game comes with. **Settings** on the menu changes any of them, along with the volumes, how hard the
-practice bot is, less motion and flashing, and whether matches end in a Foodality. It is all saved in your browser. Menus
+practice bot is, less motion and flashing, whether matches end in a Foodality, and whether a corner of the screen shows the frames per
+second, the milliseconds each frame takes and, online, your ping. It is all saved in your browser. Menus
 always use the keys above or the arrow keys.
 
 You are always on the left of your own screen, so D is always toward your opponent.

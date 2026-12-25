@@ -24,12 +24,12 @@ describe("settings", () => {
   });
 
   test("come back as they were saved", () => {
-    const mine = { ...defaults(), keys: rebind(defaults().keys, "block", "Tab"), sound: 35, music: 0, calm: true, foodality: false, tips: false, bot: "Hard" as const };
+    const mine = { ...defaults(), keys: rebind(defaults().keys, "block", "Tab"), sound: 35, music: 0, calm: true, foodality: false, tips: false, speed: true, bot: "Hard" as const };
     expect(parse(JSON.stringify(mine))).toEqual(mine);
   });
 
   test("anything odd in the browser's storage is put right", () => {
-    for (const bad of [null, "", "{", "null", "7", "[]", '{"keys":null}', '{"keys":{"left":"KeyA"}}', '{"sound":"loud","music":400,"calm":3,"bot":"toString","tips":1}']) expect(parse(bad)).toEqual(defaults());
+    for (const bad of [null, "", "{", "null", "7", "[]", '{"keys":null}', '{"keys":{"left":"KeyA"}}', '{"sound":"loud","music":400,"calm":3,"bot":"toString","tips":1,"speed":"yes"}']) expect(parse(bad)).toEqual(defaults());
     const twice = { ...defaults(), keys: { ...defaults().keys, punch: "KeyA" }, sound: 20 };
     expect(parse(JSON.stringify(twice))).toEqual({ ...defaults(), sound: 20 });
   });

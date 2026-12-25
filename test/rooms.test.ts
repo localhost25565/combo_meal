@@ -45,6 +45,13 @@ describe("rooms", () => {
     expect(third.last("error")!.message).toContain("two players");
   });
 
+  test("a ping is answered straight away, and only to whoever sent it", () => {
+    const { a, b } = paired();
+    a.say({ t: "ping" });
+    expect(a.inbox.at(-1)).toEqual({ t: "pong" });
+    expect(b.last("pong")).toBeUndefined();
+  });
+
   test("quick match pairs people in the order they arrive", () => {
     const rooms = new Rooms();
     const people = Array.from({ length: 5 }, () => guest(rooms));

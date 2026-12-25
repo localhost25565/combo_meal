@@ -17,12 +17,14 @@ export type Settings = {
   calm: boolean | null;
   foodality: boolean;
   tips: boolean;
+  /** Frames a second, milliseconds a frame and, online, the ping. */
+  speed: boolean;
   bot: BotLevel;
 };
 
 export const defaults = (): Settings => ({
   keys: { left: "KeyA", right: "KeyD", up: "KeyW", down: "KeyS", block: "Shift", punch: "Space", kick: "Enter" },
-  sound: 100, music: 100, calm: null, foodality: true, tips: true, bot: "Normal",
+  sound: 100, music: 100, calm: null, foodality: true, tips: true, speed: false, bot: "Normal",
 });
 
 /** Both Shifts do the same, since Windows does not always say which one was let go. */
@@ -66,7 +68,7 @@ export function parse(saved: string | null): Settings {
   return {
     keys: fine ? (Object.fromEntries(actions.map((a, i) => [a, codes[i]])) as Bindings) : base.keys,
     sound: level(found.sound, base.sound), music: level(found.music, base.music),
-    calm: flag(found.calm, base.calm), foodality: flag(found.foodality, base.foodality), tips: flag(found.tips, base.tips),
+    calm: flag(found.calm, base.calm), foodality: flag(found.foodality, base.foodality), tips: flag(found.tips, base.tips), speed: flag(found.speed, base.speed),
     bot: typeof found.bot === "string" && Object.hasOwn(botLevels, found.bot) ? (found.bot as BotLevel) : base.bot,
   };
 }

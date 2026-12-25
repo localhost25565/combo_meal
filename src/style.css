@@ -205,6 +205,10 @@ kbd { font: 700 1rem/1 var(--body); min-width: 1.8125rem; padding: 0.375rem 0.5r
 .feast.on { animation: pop 0.2s ease-out; }
 @keyframes slap { from { scale: 1.5; } }
 
+/* How fast the game is running, in the corner of every screen. */
+.speed { position: absolute; left: 0; bottom: 0; padding: 0.125rem 0.5rem; border-top-right-radius: 0.375rem; background: rgb(30 17 56 / 0.8); font-size: 0.9rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.speed:empty { display: none; }
+
 /* Results: a receipt that prints itself. */
 .results { position: absolute; inset: 0; justify-content: space-between; align-items: stretch; gap: 2rem; padding: 0 clamp(1rem, 7vw, 7.5rem) 0 clamp(1rem, 2.6vw, 2.5rem); }
 .actions { align-self: flex-end; display: grid; gap: 0.75rem; justify-items: start; padding-bottom: 5vh; }

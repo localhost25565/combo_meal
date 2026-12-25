@@ -7,6 +7,10 @@ type Hello = Extract<ClientMessage, { t: "find" | "create" | "join" }>;
 export class Online {
   private socket: WebSocket | null = null;
   private lastBits = -1;
+  /** When the ping still waiting for its answer was sent. */
+  private asked: number | null = null;
+  /** Milliseconds to the server and back, once known. */
+  ping: number | null = null;
   private receive: (message: ServerMessage) => void;
 
   constructor(receive: (message: ServerMessage) => void) {
@@ -22,6 +26,11 @@ export class Online {
     socket.onmessage = (e) => {
       if (this.socket !== socket) return;
       const message = JSON.parse(String(e.data)) as ServerMessage;
+      if (message.t === "pong") {
+        if (this.asked !== null) this.ping = performance.now() - this.asked;
+        this.asked = null;
+        return;
+      }
       // The server forgets held keys when a match starts, so the next input must be sent even if it is the same.
       if (message.t === "start") this.lastBits = -1;
       this.receive(message);
@@ -29,6 +38,7 @@ export class Online {
     socket.onclose = () => {
       if (this.socket !== socket) return;
       this.socket = null;
+      this.asked = this.ping = null;
       this.receive({ t: "error", message: "The connection dropped. Check your internet, then try again.", dropped: true });
     };
   }
@@ -45,6 +55,13 @@ export class Online {
     this.say({ t: "input", bits });
   }
 
+  /** Times a trip to the server, unless one is already being timed. */
+  measure(): void {
+    if (this.asked !== null || this.socket?.readyState !== WebSocket.OPEN) return;
+    this.asked = performance.now();
+    this.say({ t: "ping" });
+  }
+
   rematch(): void {
     this.say({ t: "rematch" });
   }
@@ -52,6 +69,7 @@ export class Online {
   close(): void {
     const { socket } = this;
     this.socket = null;
+    this.asked = this.ping = null;
     socket?.close();
   }
 }

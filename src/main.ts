@@ -9,6 +9,7 @@ import { FPS, createMatch, matchWinner, noInput, step } from "./game/sim.ts";
 import { type Training, chooseDrill, createTraining, createTrainingMatch, nextDummy, resetTraining, stepTraining, swapFlavors } from "./game/training.ts";
 import type { GameEvent, Input, Match, Side } from "./game/types.ts";
 import { isTyping, readInput, setFighting } from "./input.ts";
+import { Meter, describeSpeed } from "./meter.ts";
 import { Online } from "./net/client.ts";
 import { type ServerMessage, cleanName, fromBits, unpack } from "./net/protocol.ts";
 import { botLevels, isBound, isCalm, saveSettings, settings } from "./settings.ts";
@@ -98,6 +99,7 @@ let slow = 0;
 /** The last frame of the entrances whose sounds have played. */
 let entered = -1;
 const alerts = new Alerts();
+const meter = new Meter();
 let resultsIn = 0;
 let resultsAge = 0;
 /** What the rematch line says. News can arrive before the receipt has printed. */
@@ -109,6 +111,7 @@ let invite = new URLSearchParams(location.search).get("code")?.trim() || null;
 function applySettings(): void {
   setVolumes(settings.sound, settings.music);
   view.setCalm(isCalm());
+  ui.showSpeed(settings.speed);
   document.querySelector<HTMLElement>("#ui")!.dataset.calm = String(isCalm());
 }
 
@@ -454,6 +457,11 @@ let before = performance.now();
 function frame(time: number): void {
   const dt = Math.min(0.1, Math.max(0, (time - before) / 1000));
   before = time;
+  const reading = meter.tick(time);
+  if (reading && settings.speed) {
+    online.measure();
+    ui.drawSpeed(describeSpeed(reading, online.ping));
+  }
   const now = readInput();
   if (now.x || now.y || now.punch || now.kick || now.block) {
     idle = 0;

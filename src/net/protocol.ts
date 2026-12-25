@@ -7,6 +7,8 @@ export type ClientMessage =
   | { t: "join"; name: string; fighter: string; code: string }
   | { t: "input"; bits: number }
   | { t: "rematch" }
+  /** Asks for a pong straight back, to time the trip. */
+  | { t: "ping" }
   | { t: "leave" };
 
 /** What the server sends back. */
@@ -16,6 +18,7 @@ export type ServerMessage =
   | { t: "state"; match: Snapshot; inputs: [number, number]; events: GameEvent[] }
   | { t: "over" }
   | { t: "rematchWanted" }
+  | { t: "pong" }
   | { t: "left" }
   /** `dropped` means the connection failed, so the same request may well work next time. */
   | { t: "error"; message: string; dropped?: true };
