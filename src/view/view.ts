@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { type Skin, skinFor } from "../data/skins.ts";
 import type { Fighter, FighterId, GameEvent, Match, Side } from "../game/types.ts";
 import { Effects, dizzyStars } from "./fx.ts";
+import { makeExpression, moodFor } from "./face.ts";
 import { makeLook } from "./looks.ts";
 import { type Pose, blend, poseFor, restPose, rollFor, spinFor } from "./pose.ts";
 import { type Rig, applyPose } from "./rig.ts";
@@ -36,6 +37,19 @@ const LENS = 36;
 
 /** Very wide windows, `shape` times wider than they are tall, have room at the sides. The camera need not back away as far there. */
 const backing = (gap: number, shape: number) => gap * Math.min(1, 2 / shape);
+
+/** How fast expressions change. */
+const FACE_SPEED = 26;
+
+/**
+ * How far a fighter turns from their rival toward the camera, in radians, so their face can be seen. Only for show:
+ * the fight itself still has them face each other. Attacks turn less, so they are seen to land. `aside` is the way
+ * to the camera. Everyone leads with the same shoulder, which already opens one side up and closes the other off.
+ */
+function openness(f: Fighter, aside: number): number {
+  if (f.state !== "attack") return aside < 0 ? 0.5 : 0.95;
+  return f.move === "finisher" ? 0 : 0.35;
+}
 
 const damp = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
@@ -115,6 +129,7 @@ export class View {
       const { pose, speed } = poseFor(stand, time);
       blend(actor.pose, pose, damp(speed, dt));
       applyPose(actor.rig, actor.pose);
+      if (actor.rig.face) makeExpression(actor.rig.face, moodFor(stand, time), damp(FACE_SPEED, dt));
       actor.rig.body.position.x = 0;
       actor.stars.visible = false;
       this.clearServing(actor);
@@ -226,7 +241,13 @@ export class View {
     root.position.y += (f.y - root.position.y) * (jump ? 1 : follow);
 
     const lens = this.lens();
-    const facing = f.state === "win" ? Math.atan2(lens.x, lens.z) : Math.atan2(f.hx, f.hz);
+    const camera = Math.atan2(lens.x, lens.z);
+    let facing = Math.atan2(f.hx, f.hz);
+    if (f.state === "win") facing = camera;
+    else {
+      const aside = Math.atan2(Math.sin(camera - facing), Math.cos(camera - facing));
+      facing += THREE.MathUtils.clamp(aside, -1, 1) * openness(f, aside);
+    }
     let turn = facing - root.rotation.y;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     root.rotation.y += turn * damp(24, dt);
@@ -234,6 +255,9 @@ export class View {
     const goal = poseFor(f, time);
     if (match.hitstop === 0 || f.t < 2) blend(actor.pose, goal.pose, damp(goal.speed, dt));
     applyPose(actor.rig, actor.pose);
+    // Faces keep moving while a hit freezes the action, so the reaction shows.
+    const rival = match.fighters[f.side === 0 ? 1 : 0];
+    if (actor.rig.face) makeExpression(actor.rig.face, moodFor(f, time, rival), damp(FACE_SPEED, dt));
 
     const { body } = actor.rig;
     const roll = rollFor(f);

@@ -1,6 +1,8 @@
 import * as THREE from "three";
+import type { Face } from "./face.ts";
+import { type Point, egg, join, melt, once } from "./melt.ts";
 import type { Pose } from "./pose.ts";
-import { INK, ball, box, mesh, pill, toon } from "./toon.ts";
+import { mesh, toon } from "./toon.ts";
 
 export type Build = {
   /** Hip height; sets leg length. */
@@ -18,6 +20,8 @@ export type Build = {
   leg: string;
   handSize: number;
   shoe: string;
+  /** Half the width, height and depth of the seat of the costume, which joins the legs to the body. Left out, the body covers it. */
+  seat?: Point;
 };
 
 export type Rig = {
@@ -30,10 +34,12 @@ export type Rig = {
   legs: [Limb, Limb];
   /** What each hand holds, if anything. It stands upright, with the place to grip it at its origin. */
   held?: [THREE.Object3D, THREE.Object3D];
+  face?: Face;
   build: Build;
 };
 
-type Limb = { top: THREE.Group; joint: THREE.Group; end: THREE.Group };
+/** `bend` curves its sleeve to match the joint. */
+type Limb = { top: THREE.Group; joint: THREE.Group; end: THREE.Group; bend: (angle: number) => void };
 
 export function makeRig(build: Build): Rig {
   const root = new THREE.Group();
@@ -56,14 +62,48 @@ export function makeRig(build: Build): Rig {
   const leg = (sign: number): Limb => {
     const limb = makeLimb(build.hip - 0.1, build.legRadius, build.leg);
     limb.top.position.set(sign * 0.17, 0, 0);
-    limb.end.add(mesh(box(0.23, 0.17, 0.38, 0.07), toon(build.shoe), [0, -0.01, 0.07]));
+    limb.end.add(makeShoe(build));
     body.add(limb.top);
     return limb;
   };
+  if (build.seat) {
+    const seat = mesh(new THREE.SphereGeometry(1, 32, 20).scale(...build.seat), toon(build.leg), [0, -0.05, -0.02]);
+    body.add(seat);
+  }
 
   return { root, body, torso, head, arms: [arm(1), arm(-1)], legs: [leg(1), leg(-1)], build };
 }
 
+/** A big soft mascot shoe with a rolled sock and a pale sole. */
+function makeShoe(build: Build): THREE.Group {
+  const shoe = new THREE.Group();
+  const [upper, sole] = once("shoe", () => {
+    const foot = join(0.09, egg([0, 0.005, 0.15], [0.155, 0.125, 0.175]), egg([0, 0.02, 0], [0.125, 0.135, 0.15]));
+    const grown = join(0.09, egg([0, 0, 0.15], [0.17, 0.12, 0.19]), egg([0, 0, 0], [0.14, 0.12, 0.165]));
+    const under = (floor: number, top: number) => (_x: number, y: number) => Math.max(floor - y, y - top);
+    const cut = (a: typeof foot, b: (x: number, y: number) => number) => (x: number, y: number, z: number) => {
+      const [d, e] = [a(x, y, z), b(x, y)];
+      const h = Math.max(0, 0.03 - Math.abs(d - e)) / 0.03;
+      return Math.max(d, e) + h * h * 0.0075;
+    };
+    return [
+      melt(cut(foot, under(-0.085, 1)), [-0.2, -0.13, -0.2], [0.2, 0.2, 0.38], 0.018),
+      melt(cut(grown, under(-0.1, -0.045)), [-0.2, -0.13, -0.2], [0.2, 0, 0.38], 0.014),
+    ];
+  });
+  shoe.add(mesh(upper!, toon(build.shoe)), mesh(sole!, toon("#fff4e2")));
+  const sock = mesh(new THREE.TorusGeometry(build.legRadius + 0.012, 0.045, 12, 28), toon(build.shoe), [0, 0.13, 0]);
+  sock.rotation.x = Math.PI / 2;
+  shoe.add(sock);
+  return shoe;
+}
+
+/** Rings along a sleeve, and points around each. The first few close off its root. */
+const RINGS = 26;
+const AROUND = 18;
+const CAP = 4;
+
+/** One continuous padded sleeve that bends like foam, wider where it meets the body. */
 function makeLimb(length: number, radius: number, color: string): Limb {
   const half = length / 2;
   const top = new THREE.Group();
@@ -71,34 +111,74 @@ function makeLimb(length: number, radius: number, color: string): Limb {
   const end = new THREE.Group();
   joint.position.y = -half;
   end.position.y = -half;
-  const shape = pill(radius, Math.max(0.02, half - radius));
-  top.add(mesh(shape, toon(color), [0, -half / 2, 0]), joint);
-  joint.add(mesh(shape, toon(color), [0, -half / 2, 0]), end);
-  return { top, joint, end };
-}
 
-/** Eyes and brows. The slanted brows are what make a snack look ready to fight. */
-export function addFace(
-  parent: THREE.Object3D,
-  at: [number, number, number],
-  options: { gap?: number; size?: number; brow?: string; mouth?: boolean } = {},
-): void {
-  const { gap = 0.11, size = 0.065, brow = INK, mouth = true } = options;
-  const face = new THREE.Group();
-  face.position.set(...at);
-  for (const s of [-1, 1]) {
-    const white = mesh(ball(size), toon("#ffffff"), [s * gap, 0, 0], { shadow: false });
-    white.scale.set(1, 1.2, 0.5);
-    const pupil = mesh(ball(size * 0.55), toon(INK), [s * (gap - size * 0.2), -0.005, size * 0.38], { inked: false, shadow: false });
-    pupil.scale.set(1, 1.25, 0.6);
-    const b = mesh(box(size * 2.3, size * 0.55, size * 0.7, 0.012), toon(brow), [s * gap, size * 1.45, size * 0.35], { inked: false, shadow: false });
-    b.rotation.z = s * 0.38;
-    face.add(white, pupil, b);
+  const g = new THREE.BufferGeometry();
+  const count = RINGS * (AROUND + 1);
+  const position = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
+  const normal = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
+  g.setAttribute("position", position);
+  g.setAttribute("normal", normal);
+  const index: number[] = [];
+  for (let r = 0; r < RINGS - 1; r++) for (let i = 0; i < AROUND; i++) {
+    const a = r * (AROUND + 1) + i;
+    const b = a + AROUND + 1;
+    index.push(a, b, a + 1, b, b + 1, a + 1);
   }
-  if (mouth) {
-    face.add(mesh(box(gap * 1.1, size * 0.4, 0.03, 0.01), toon(INK), [0, -size * 2.3, size * 0.1], { inked: false, shadow: false }));
-  }
-  parent.add(face);
+  g.setIndex(index);
+  // It bends, but never past its own length.
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), length + radius * 2);
+
+  /** Length of straight sleeve given up on each side of the joint to round it off. */
+  const round = half * 0.62;
+  let last = NaN;
+  const bend = (angle: number): void => {
+    if (Math.abs(angle - last) < 0.002) return;
+    last = angle;
+    // The lower half hangs from the joint, turned by `angle`.
+    const [dy, dz] = [-Math.cos(angle), -Math.sin(angle)];
+    for (let r = 0; r < RINGS; r++) {
+      let [y, z, ty, tz] = [0, 0, -1, 0];
+      const t = Math.max(0, (r - CAP) / (RINGS - 1 - CAP));
+      const along = t * length;
+      if (along < half - round) y = -along;
+      else if (along > half + round) {
+        const rest = along - half;
+        [y, z, ty, tz] = [-half + dy * rest, dz * rest, dy, dz];
+      } else {
+        const u = (along - half + round) / (2 * round);
+        const [p, q, w] = [(1 - u) ** 2, 2 * u * (1 - u), u * u];
+        y = -(half - round) * p - half * q + (-half + dy * round) * w;
+        z = dz * round * w;
+        ty = -(1 - u) + dy * u;
+        tz = dz * u;
+        const long = Math.hypot(ty, tz) || 1;
+        ty /= long;
+        tz /= long;
+      }
+      let wide = radius * (0.95 + 0.5 * Math.max(0, 1 - t / 0.45) ** 2);
+      let dome = 0;
+      if (r < CAP) {
+        const a = (r / CAP) * (Math.PI / 2);
+        dome = Math.cos(a);
+        y += dome * wide;
+        wide *= Math.sin(a);
+      }
+      for (let i = 0; i <= AROUND; i++) {
+        const a = (i / AROUND) * Math.PI * 2;
+        const [c, s] = [Math.cos(a), Math.sin(a)];
+        const flat = Math.sqrt(1 - dome * dome);
+        const n = r * (AROUND + 1) + i;
+        // Across the sleeve are x and a line square to the way it runs.
+        position.setXYZ(n, c * wide, y - s * wide * tz, z + s * wide * ty);
+        normal.setXYZ(n, c * flat, -s * tz * flat + dome, s * ty * flat);
+      }
+    }
+    position.needsUpdate = normal.needsUpdate = true;
+  };
+  bend(0);
+  top.add(mesh(g, toon(color)), joint);
+  joint.add(end);
+  return { top, joint, end, bend };
 }
 
 export function applyPose(rig: Rig, pose: Pose): void {
@@ -120,4 +200,5 @@ export function applyPose(rig: Rig, pose: Pose): void {
 function setLimb(limb: Limb, [swing, out, bend]: readonly [number, number, number], sign: number, bendSign: number): void {
   limb.top.rotation.set(-swing, 0, sign * out);
   limb.joint.rotation.x = bendSign * bend;
+  limb.bend(bendSign * bend);
 }

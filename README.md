@@ -75,6 +75,8 @@ Matches live in memory on one server, so a restart or new deploy ends them.
 | Training drills and dummy | `src/game/training.ts` |
 | Replay length and speed | top of `src/replay.ts` |
 | How fighters look | `src/view/looks.ts` |
+| Expressions, and when each shows | `src/view/face.ts` |
+| Soft shapes that melt together | `src/view/melt.ts` |
 | Second flavors | `src/data/skins.ts` |
 | What losers are served in | `src/view/servings.ts` |
 | Round length, rounds to win | top of `src/game/sim.ts` |
