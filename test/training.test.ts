@@ -27,7 +27,8 @@ function follow(t: Training, m: Match, f: number, gap: number): Input {
 
 describe("training", () => {
   test.each(fighters.map((f) => f.id))("%s: every drill can be landed by following the prompt", (id) => {
-    for (const rival of ["frank", "stack", "lakan"]) for (const gap of [8, 11]) {
+    // The game uses a copy of your own fighter. The rest are here so the moves work on any build.
+    for (const rival of [id, "frank", "stack", "lakan"]) for (const gap of [8, 11]) {
       const { t, m } = start(id, rival);
       let praised = 0;
       for (let f = 0; f < 60 * 90 && t.done.size < t.drills.length; f++) if (stepTraining(t, m, follow(t, m, f, gap), Math.random)) praised++;
@@ -39,7 +40,7 @@ describe("training", () => {
 
   test("nobody is knocked out and the round never ends, whatever the dummy does", () => {
     for (const dummy of dummyModes) for (const spec of fighters) {
-      const { t, m } = start(spec.id);
+      const { t, m } = start(spec.id, spec.id);
       t.dummy = dummy;
       for (let f = 0; f < 60 * 40; f++) {
         if (f % 300 === 0) chooseDrill(t, f / 300);

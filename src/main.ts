@@ -220,9 +220,9 @@ function startLocal(next: "bot" | "demo"): void {
 function startTraining(): void {
   online.close();
   const mine = fighters[cursor]!;
-  const theirs = fighters[(cursor + 1) % fighters.length]!;
   training = createTraining(mine);
-  begin("training", createTrainingMatch(mine, theirs), [cleanName(playerName), "Dummy"], 0);
+  // The dummy is the same fighter in its second flavor.
+  begin("training", createTrainingMatch(mine, mine), [cleanName(playerName), "Dummy"], 0);
   ui.drawTraining(training);
 }
 
