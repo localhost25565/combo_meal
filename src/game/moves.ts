@@ -148,14 +148,6 @@ export const kits: Record<FighterId, Kit> = {
     low: trip("shoulder", 9),
     air: dive("elbow", 10),
   },
-  lechon: {
-    comboName: "Crispy crackling",
-    combo: [light("shoulder", 6, { startup: 7 }), light("headbutt", 7, { startup: 8 }), ender("stomp", 12, { startup: 12 })],
-    kick: boot("stomp", 13, { startup: 15, push: 0.17 }),
-    launcher: lift("headbutt", 9),
-    low: trip("overhead", 9),
-    air: dive("palm", 11),
-  },
 };
 
 /** Everyone's throw. It goes straight through a block, but misses anyone in the air and is slow to recover. */
@@ -183,10 +175,6 @@ export function nextMove(spec: FighterSpec, id: MoveId, button: "punch" | "kick"
   return button === "kick" ? "launcher" : (`p${at + 1}` as MoveId);
 }
 
-/** When the lechon starts to spin, and the frames between its hits. */
-export const DRILL_START = 16;
-export const DRILL_BEAT = 11;
-
 /** When the donut starts to roll, and for how many frames. */
 export const ROLL_START = 16;
 export const ROLL_FRAMES = 44;
@@ -211,7 +199,6 @@ export function finisherLength(spec: FighterSpec): number {
     case "swirl": return 18 + s.hits * SWIRL_BEAT + 18;
     case "boomerang": return 64;
     case "stream": return 18 + s.count * 4 + 16;
-    case "drill": return DRILL_START + s.hits * DRILL_BEAT + 22;
     case "roll": return ROLL_START + ROLL_FRAMES + 14;
   }
 }

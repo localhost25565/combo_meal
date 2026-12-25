@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Skin } from "../data/skins.ts";
 import type { FighterId } from "../game/types.ts";
 import { bacon, fry, pineapple } from "./looks.ts";
-import { ball, box, mesh, pill, repaint, ribbon, secondOnly, softLathe, toon, tube } from "./toon.ts";
+import { ball, mesh, pill, repaint, ribbon, secondOnly, softLathe, toon, tube } from "./toon.ts";
 
 export type Serving = { group: THREE.Group; /** Whether the loser is laid out flat or left standing in it. */ flat: boolean };
 
@@ -187,21 +187,6 @@ const servings: Record<FighterId, (g: THREE.Group) => "flat" | "standing"> = {
     glaze.rotation.x = Math.PI / 2;
     g.add(glaze);
     return "standing";
-  },
-  // Laid out on banana leaves, apple included.
-  lechon(g) {
-    g.add(mesh(box(1.9, 0.12, 2.9, 0.05), toon("#b8793a"), [0, 0.06, -0.4]));
-    for (let i = 0; i < 8; i++) for (const s of [-1, 1]) {
-      const leaf = mesh(ball(0.42), toon((i + (s > 0 ? 1 : 0)) % 2 ? "#4fa33f" : "#7ccf4a"), [s * 0.62, 0.17, -1.6 + i * 0.34]);
-      leaf.scale.set(1.15, 0.12, 0.5);
-      leaf.rotation.y = s * 0.3;
-      g.add(leaf);
-    }
-    const pole = mesh(tube(0.07, 0.07, 3.6, 14), toon("#e3c25a"), [0, 0.9, -0.4]);
-    pole.rotation.x = Math.PI / 2;
-    g.add(pole);
-    for (const [x, z] of [[0.72, 0.75], [-0.72, 0.75], [0.72, -1.5]] as const) g.add(mesh(ball(0.17), toon("#d3203f"), [x, 0.36, z]));
-    return "flat";
   },
 };
 

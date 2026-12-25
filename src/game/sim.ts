@@ -1,7 +1,7 @@
 import type {
   Fighter, FighterSpec, GameEvent, Input, Match, MoveButton, MoveId, Side, ShotKind, StateName, Wave,
 } from "./types.ts";
-import { DRILL_BEAT, DRILL_START, ROLL_FRAMES, ROLL_START, SWIRL_BEAT, type Move, comboStart, moveFor, moveLength, nextMove, scaled } from "./moves.ts";
+import { ROLL_FRAMES, ROLL_START, SWIRL_BEAT, type Move, comboStart, moveFor, moveLength, nextMove, scaled } from "./moves.ts";
 
 export const FPS = 60;
 export const ROUND_SECONDS = 30;
@@ -471,25 +471,6 @@ function updateFinisher(m: Match, f: Fighter): void {
       if (f.t <= 16) face(m, f);
       const since = f.t - 18;
       if (since >= 0 && since % 4 === 0 && since / 4 < s.count) shoot(m, f, "pearl", 0.25, 0, s.damage);
-      break;
-    }
-    case "drill": {
-      // Charges headfirst, shoving the target back with every hit. Jumping clears it.
-      if (f.t <= DRILL_START) face(m, f);
-      const since = f.t - DRILL_START;
-      if (since < 0 || since >= s.hits * DRILL_BEAT) break;
-      if (Math.hypot(o.x - f.x, o.z - f.z) > 0.95) {
-        f.x += f.hx * 0.085;
-        f.z += f.hz * 0.085;
-      }
-      if (since % DRILL_BEAT === DRILL_BEAT - 1) {
-        const last = since === s.hits * DRILL_BEAT - 1;
-        m.events.push({ type: "whiff", side: f.side, heavy: true });
-        if (o.y < 1 && inReach(m, f, 1.5, 0.6)) {
-          f.moveHits++;
-          strike(m, f, { damage: s.damage, hitstun: 24, push: last ? 0.18 : 0.06, launch: last ? 0.13 : 0, heavy: true, finisher: true });
-        }
-      }
       break;
     }
     case "roll": {

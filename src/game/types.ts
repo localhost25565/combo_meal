@@ -1,4 +1,4 @@
-export type FighterId = "stack" | "crinkle" | "frank" | "pao" | "dina" | "kwek" | "cone" | "pizza" | "boba" | "donut" | "lechon";
+export type FighterId = "stack" | "crinkle" | "frank" | "pao" | "dina" | "kwek" | "cone" | "pizza" | "boba" | "donut";
 
 /** 0 is player one, 1 is player two. */
 export type Side = 0 | 1;
@@ -43,8 +43,7 @@ export type Finisher =
   | { kind: "swirl"; damage: number; hits: number; radius: number }
   | { kind: "boomerang"; damage: number }
   | { kind: "stream"; damage: number; count: number }
-  | { kind: "roll"; damage: number; hits: number }
-  | { kind: "drill"; damage: number; hits: number };
+  | { kind: "roll"; damage: number; hits: number };
 
 export type FighterSpec = {
   id: FighterId;

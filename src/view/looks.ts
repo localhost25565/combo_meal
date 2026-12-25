@@ -381,58 +381,6 @@ const looks: Record<FighterId, () => Rig> = {
     addFace(torso, [0, y + 0.34, 0.2], { gap: 0.13, size: 0.07, mouth: false });
     return rig;
   },
-
-  // A whole roast pig, crackling and all, still on its bamboo pole.
-  lechon() {
-    const skin = "#c4532a";
-    const rig = makeRig({
-      hip: 0.62, legRadius: 0.13, armLength: 0.74, armRadius: 0.13, shoulder: [0.56, 0.6], headY: 1.08,
-      limb: skin, leg: skin, handSize: 0.19, shoe: "#5a2412",
-    });
-    const { torso, head } = rig;
-    torso.add(mesh(softLathe([[0, -0.2], [0.36, -0.16], [0.56, 0.08], [0.6, 0.32], [0.52, 0.62], [0.32, 0.86], [0, 0.94]]), toon(skin)));
-    // Scored crackling, with a shine on it.
-    for (const [y, r] of [[0.2, 0.595], [0.36, 0.605], [0.52, 0.565]] as const) {
-      const score = [-0.3, -0.15, 0, 0.15, 0.3].map((x): [number, number, number] => [x, y - Math.abs(x) * 0.2, Math.sqrt(r * r - x * x)]);
-      torso.add(mesh(ribbon(score, 0.016), toon("#8a2f16"), [0, 0, 0], { inked: false, shadow: false }));
-    }
-    for (const [x, y, z, size] of [[-0.33, 0.64, 0.37, 0.08], [-0.42, 0.5, 0.37, 0.045]] as const) {
-      const shine = mesh(ball(size), toon("#f5a362"), [x, y, z], { inked: false, shadow: false });
-      shine.scale.set(1, 0.7, 0.6);
-      torso.add(shine);
-    }
-    // A skirt of banana leaves.
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      const leaf = mesh(ball(0.17), toon(i % 2 ? "#4fa33f" : "#7ccf4a"), [Math.sin(a) * 0.46, -0.08, Math.cos(a) * 0.46]);
-      leaf.scale.set(0.85, 1.15, 0.3);
-      leaf.rotation.set(-0.45, a, 0, "YXZ");
-      torso.add(leaf);
-    }
-    torso.add(mesh(ribbon([[0, 0.2, -0.56], [0.09, 0.27, -0.64], [0, 0.35, -0.68], [-0.08, 0.27, -0.72], [0.02, 0.2, -0.78]], 0.03), toon(skin)));
-    head.add(mesh(ball(0.32), toon(skin)));
-    for (const s of [-1, 1]) {
-      const ear = mesh(new THREE.ConeGeometry(0.13, 0.26, 14), toon("#8a2f16"), [s * 0.24, 0.27, 0]);
-      ear.scale.z = 0.5;
-      ear.rotation.z = -s * 0.55;
-      head.add(ear);
-      const cheek = mesh(ball(0.07), toon("#e8843f"), [s * 0.22, -0.06, 0.21], { inked: false, shadow: false });
-      cheek.scale.z = 0.5;
-      head.add(cheek);
-    }
-    const snout = mesh(tube(0.115, 0.13, 0.12), toon("#e8843f"), [0, -0.01, 0.33]);
-    snout.rotation.x = Math.PI / 2;
-    head.add(snout);
-    for (const s of [-1, 1]) head.add(mesh(ball(0.025), toon("#5a2412"), [s * 0.045, -0.01, 0.39], { inked: false, shadow: false }));
-    head.add(mesh(ball(0.1), toon("#d3203f"), [0, -0.2, 0.31]));
-    const stalk = mesh(ball(0.045), toon("#7ccf4a"), [0.05, -0.11, 0.37], { inked: false, shadow: false });
-    stalk.scale.set(1.3, 0.5, 0.7);
-    head.add(stalk);
-    head.add(mesh(tube(0.055, 0.055, 0.5, 14), toon("#e3c25a"), [0, 0.48, -0.02]));
-    for (const y of [0.42, 0.6]) head.add(mesh(tube(0.065, 0.065, 0.03, 14), toon("#b8923a"), [0, y, -0.02], { inked: false }));
-    addFace(head, [0, 0.12, 0.27], { gap: 0.125, size: 0.068, mouth: false });
-    return rig;
-  },
 };
 
 // Grilled isaw folded back and forth along its stick, with long arms to match.

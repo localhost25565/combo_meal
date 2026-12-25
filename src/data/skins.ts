@@ -64,10 +64,6 @@ export const skins: Record<FighterId, Skin> = {
     usual: "Vanilla Donut",
     paint: { "#fff0d2": "#66351f", "#d08a3c": "#d9a05c", "#b8732c": "#9a5a2a", "#8a4d26": "#4a2616" },
   },
-  lechon: {
-    name: "Lechon de Leche",
-    paint: { "#c4532a": "#e3a24a", "#8a2f16": "#a8602a", "#e8843f": "#f3c277", "#f5a362": "#ffe2a6", "#d3203f": "#8ecf3f" },
-  },
 };
 
 /** Player two wears the second flavor, unless training has swapped them. Both players' screens agree on who that is. */

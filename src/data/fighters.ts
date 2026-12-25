@@ -112,17 +112,6 @@ export const fighters: FighterSpec[] = [
     reach: 1.01,
     finisher: { kind: "roll", damage: 7.5, hits: 4 },
   },
-  {
-    id: "lechon",
-    name: "Lechon",
-    finisherName: "Fiesta spin",
-    blurb: "The biggest dish on the table. Slow, crispy, brutal.",
-    color: "#4fa36b",
-    power: 1.28,
-    speed: 0.88,
-    reach: 1.05,
-    finisher: { kind: "drill", damage: 9, hits: 3 },
-  },
 ];
 
 export function fighterById(id: string): FighterSpec {
