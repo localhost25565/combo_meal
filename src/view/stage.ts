@@ -239,7 +239,7 @@ function soda(item: THREE.Group): void {
   add(item, tube(1, 1.08, 0.2), "#ffffff", [0, 3.2, 0]);
   const straw = add(item, tube(0.1, 0.1, 1.7, 12), "#d4ec4a", [0.3, 4, 0]);
   straw.rotation.z = -0.16;
-  label(item, 1.04, 1.3, 1.25, "Combo Meal", "#fff3e2", "#e0396c");
+  label(item, 1.04, 1.3, 1.25, "Kombo Meal", "#fff3e2", "#e0396c");
 }
 
 /** A mug of forks and spoons. */

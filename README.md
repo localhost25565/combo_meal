@@ -1,4 +1,4 @@
-# Combo Meal
+# Kombo Meal
 
 A short online 3D fighting game. Rounds last 30 seconds and first to two wins. All 10 fighters are
 food mascots.

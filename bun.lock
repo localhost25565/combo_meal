@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "combo-meal",
+      "name": "kombo-meal",
       "dependencies": {
         "@fontsource/asap-condensed": "^5.3.1",
         "@fontsource/chango": "^5.3.1",
