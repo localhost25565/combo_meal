@@ -61,7 +61,7 @@ export const skins: Record<FighterId, Skin> = {
   pizza: {
     // Its pineapple is modelled with the pizza and only shows in this flavor.
     name: "Hawaiian Pizza",
-    paint: { "#ffcf4a": "#ffedb8", "#d9412b": "#f58a9b", "#3f9a4a": "#1fa58a" },
+    paint: { "#ffcf4a": "#ffedb8", "#d9412b": "#f58a9b", "#3f9a4a": "#1fa58a", "#3b4fa8": "#c9302c" },
   },
   boba: {
     name: "Taro Milk Tea",

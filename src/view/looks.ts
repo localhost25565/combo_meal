@@ -348,7 +348,7 @@ const looks: Record<FighterId, () => Rig> = {
   pizza() {
     const rig = makeRig({
       hip: 0.72, legRadius: 0.09, armLength: 0.78, armRadius: 0.085, shoulder: [0.47, 0.6], headY: 1,
-      limb: "#e0a458", leg: "#3f9a4a", handSize: 0.16, shoe: "#ffffff",
+      limb: "#e0a458", leg: "#3b4fa8", handSize: 0.16, shoe: "#ffffff",
     });
     const { torso, head } = rig;
     torso.add(mesh(slice(0.6, 1.2, 0.2), toon("#e0a458"), [0, -0.26, -0.13]));
