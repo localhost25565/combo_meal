@@ -69,10 +69,10 @@ describe("second flavors", () => {
     expect(makeLook("kwek", skins.kwek, 1).build.hip).not.toBe(makeLook("kwek").build.hip);
   });
 
-  test("different fighters keep their usual look and name", () => {
+  test("player two wears the second flavor against any fighter", () => {
     const m = match("cone", "stack");
-    expect([skinFor(m, 0), skinFor(m, 1)]).toEqual([null, null]);
-    expect([dishName(m, 0), dishName(m, 1)]).toEqual(["Ice Cream", "Burger"]);
+    expect([skinFor(m, 0), skinFor(m, 1)]).toEqual([null, skins.stack]);
+    expect([dishName(m, 0), dishName(m, 1)]).toEqual(["Strawberry Ice Cream", "Bacon Burger"]);
   });
 
   test("bacon and pineapple only show in the second flavor", () => {

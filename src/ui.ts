@@ -336,7 +336,7 @@ export class UI {
       const wins = el("span", "wins");
       const combo = el("div", "combo");
       const side = el("div", `side ${f.side === viewer ? "mine" : "theirs"}`,
-        this.portrait(f.spec.id, "portrait", f.side === 0 ? "usual" : skinFor(match, f.side) ? "second" : "away"),
+        this.portrait(f.spec.id, "portrait", skinFor(match, f.side) ? "second" : "usual"),
         el("div", "bars",
           el("div", "names", el("strong", "", names[f.side]), el("span", "", dishName(match, f.side)), wins),
           el("div", "hp", ghost, hp),

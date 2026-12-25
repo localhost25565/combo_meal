@@ -5,13 +5,13 @@ export type Paint = Record<string, string>;
 export type Skin = {
   /** Shown over player two's health bar. */
   name: string;
-  /** What player one is called next to them, when the usual name would not tell the two apart. */
+  /** What player one's flavor is called, when it is more than the fighter's own name. */
   usual?: string;
   /** Colors from the usual look, and what each becomes. */
   paint: Paint;
 };
 
-/** A second flavor of every fighter, worn by player two when both players pick the same one. */
+/** A second flavor of every fighter, always worn by player two. */
 export const skins: Record<FighterId, Skin> = {
   stack: {
     // Its bacon is modelled with the burger and only shows in this flavor.
@@ -78,16 +78,13 @@ export const skins: Record<FighterId, Skin> = {
   },
 };
 
-const sameFighter = (match: Match) => match.fighters[0].spec.id === match.fighters[1].spec.id;
-
-/** Player two's second flavor when both picked the same fighter. Both players' screens agree on who wears it. */
+/** Player two always wears the second flavor. Both players' screens agree on who that is. */
 export function skinFor(match: Match, side: Side): Skin | null {
-  return side === 1 && sameFighter(match) ? skins[match.fighters[1].spec.id] : null;
+  return side === 1 ? skins[match.fighters[1].spec.id] : null;
 }
 
 /** The dish to name over a health bar. */
 export function dishName(match: Match, side: Side): string {
   const { spec } = match.fighters[side];
-  if (!sameFighter(match)) return spec.name;
   return side === 1 ? skins[spec.id].name : (skins[spec.id].usual ?? spec.name);
 }

@@ -54,10 +54,8 @@ You are always on the left of your own screen, so D is always toward your oppone
 
 The K.O. that wins a match is shown again in slow motion before the results. Punch or kick skips it.
 
-Player one always wears red gloves and player two wears blue.
-
-When both players pick the same fighter, player two gets its second flavor. Two Ice Creams are strawberry against
-matcha.
+Player one always wears red gloves and the usual flavor. Player two wears blue gloves and the second flavor, so a
+player one Ice Cream is strawberry and a player two Ice Cream is matcha.
 
 After 45 idle seconds on the menu, two bots play a demo.
 
