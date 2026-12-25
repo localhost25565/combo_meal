@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { type Skin, skinFor } from "../data/skins.ts";
 import type { Fighter, FighterId, GameEvent, Match, Side } from "../game/types.ts";
 import { Effects, dizzyStars } from "./fx.ts";
-import { makeExpression, moodFor } from "./face.ts";
+import { makeExpression, moodFor, moods } from "./face.ts";
+import { type Cue, entranceFor } from "./intros.ts";
 import { makeLook } from "./looks.ts";
 import { type Pose, blend, poseFor, restPose, rollFor, spinFor } from "./pose.ts";
 import { type Rig, applyPose } from "./rig.ts";
@@ -265,16 +266,22 @@ export class View {
     const x = f.x - ((rival.x - f.x) / gap) * this.spread * 0.5;
     const z = f.z - ((rival.z - f.z) / gap) * this.spread * 0.5;
     // A new round teleports fighters back to their marks; do not slide them there.
-    const jump = Math.hypot(root.position.x - x, root.position.z - z) > 1.4;
+    const entrance = entranceFor(match, f, this.calm);
+    const jump = entrance?.t === 0 || Math.hypot(root.position.x - x, root.position.z - z) > 1.4;
     root.position.x += (x - root.position.x) * (jump ? 1 : follow);
     root.position.z += (z - root.position.z) * (jump ? 1 : follow);
     root.position.y += (f.y - root.position.y) * (jump ? 1 : follow);
+    if (entrance) {
+      root.position.x = x - f.hx * entrance.back;
+      root.position.y = f.y + entrance.up;
+    }
 
     const lens = this.lens();
     const camera = Math.atan2(lens.x, lens.z);
     let facing = Math.atan2(f.hx, f.hz);
     if (f.state === "win") facing = camera;
-    else {
+    // A rolling donut goes where it faces.
+    else if (!entrance || entrance.wheel === null) {
       const aside = Math.atan2(Math.sin(camera - facing), Math.cos(camera - facing));
       facing += THREE.MathUtils.clamp(aside, -1, 1) * openness(f, aside);
     }
@@ -282,15 +289,15 @@ export class View {
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     root.rotation.y += turn * damp(24, dt);
 
-    const goal = poseFor(f, time);
-    if (match.hitstop === 0 || f.t < 2) blend(actor.pose, goal.pose, damp(goal.speed, dt));
+    const goal = entrance ?? poseFor(f, time);
+    if (match.hitstop === 0 || f.t < 2) blend(actor.pose, goal.pose, entrance?.t === 0 ? 1 : damp(goal.speed, dt));
     applyPose(actor.rig, actor.pose);
     // Faces keep moving while a hit freezes the action, so the reaction shows.
-    if (actor.rig.face) makeExpression(actor.rig.face, moodFor(f, time, rival), damp(FACE_SPEED, dt));
+    if (actor.rig.face) makeExpression(actor.rig.face, entrance ? moods[entrance.mood] : moodFor(f, time, rival), damp(FACE_SPEED, dt));
 
     const { body } = actor.rig;
-    const roll = rollFor(f);
-    if (roll === null) body.rotation.y = spinFor(f);
+    const roll = entrance ? entrance.wheel : rollFor(f);
+    if (roll === null) body.rotation.y = entrance ? entrance.spin : spinFor(f);
     else {
       // Turn the face to the camera, then roll like a wheel around the middle of the ring.
       const side = f.side === this.viewer ? -1 : 1;
@@ -349,6 +356,13 @@ export class View {
     this.camera.lookAt(this.target);
     this.effects.update(match, dt, this.camera);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Crumbs shaken loose during an entrance. */
+  puff(match: Match, side: Side, { puff, height = 0.1 }: Cue): void {
+    if (document.hidden || !puff) return;
+    const f = match.fighters[side];
+    this.effects.crumble({ x: f.x, y: height, z: f.z }, crumbsOf(match, side), puff, 2.6);
   }
 
   react(match: Match, e: GameEvent): void {

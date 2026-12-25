@@ -132,6 +132,7 @@ kbd { font: 700 1rem/1 var(--body); min-width: 1.8125rem; padding: 0.375rem 0.5r
 
 .call { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 4vw 12vh; text-align: center; font: 400 clamp(3rem, 11vw, 9.5rem)/1 var(--display); text-shadow: 0 0.07em 0 var(--gulaman), 0 0.13em 0 var(--ink); opacity: 0; transition: opacity 0.15s; }
 .call.long { font-size: clamp(2.4rem, 7vw, 6.4rem); }
+.call.high { place-items: start center; padding: 17vh 4vw 0; font-size: clamp(2rem, 5vw, 4.4rem); }
 .call.on { opacity: 1; animation: pop 0.2s ease-out; }
 .tip { position: absolute; width: max-content; max-width: calc(100vw - 1.5rem); flex-wrap: wrap; justify-content: center; row-gap: 0.625rem; bottom: 3vh; left: 50%; translate: -50% 0; display: flex; column-gap: clamp(0.75rem, 1.8vw, 1.625rem); list-style: none; padding: 0.75rem 1.375rem; border-radius: 0.75rem; background: rgb(30 17 56 / 0.9); white-space: nowrap; opacity: 0; transition: opacity 0.3s; }
 .tip.on { opacity: 1; }
@@ -190,6 +191,8 @@ kbd { font: 700 1rem/1 var(--body); min-width: 1.8125rem; padding: 0.375rem 0.5r
 .receipt td { padding-right: 0; }
 .receipt tr:first-child > * { padding-top: 0.75rem; color: #6a5b8f; }
 .receipt tr:last-child > * { padding-bottom: 0.75rem; }
+.receipt-line { font: 400 1.25rem/1.2 var(--display); text-align: center; text-wrap: balance; margin-top: 1rem; }
+.receipt-from { text-align: center; margin-top: 0.375rem; color: #6a5b8f; }
 @keyframes print { from { transform: translateY(-100%); } }
 
 @media (max-width: 1150px) {

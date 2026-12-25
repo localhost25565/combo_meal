@@ -17,7 +17,7 @@ Then open http://localhost:3000.
 | --- | --- |
 | `bun run dev` | Local server that reloads as you edit |
 | `bun run start` | Production server |
-| `bun test` | Fight engine, balance and online room tests |
+| `bun test` | Fight engine, balance, online room and fighter personality tests |
 | `bun run typecheck` | Type check |
 
 ## Controls
@@ -53,6 +53,9 @@ You are always on the left of your own screen, so D is always toward your oppone
   off as you land it. Q and E change move, F changes what the dummy does and R puts you both back in the middle.
   The dummy is a copy of your fighter in its second flavor. C switches flavors, so you wear the second one instead.
 
+Each fighter makes a short entrance before round one, and has a win line for the receipt. Every fighter has their own music
+too. You hear yours and your opponent hears theirs.
+
 The K.O. that wins a match is shown again in slow motion before the results. Punch or kick skips it.
 
 Player one always wears red gloves and the usual flavor. Player two wears blue gloves and the second flavor, so a
@@ -78,6 +81,9 @@ Matches live in memory on one server, so a restart or new deploy ends them.
 | Expressions, and when each shows | `src/view/face.ts` |
 | Soft shapes that melt together | `src/view/melt.ts` |
 | Second flavors | `src/data/skins.ts` |
+| Entrances | `src/view/intros.ts` |
+| Fighter music | `src/data/themes.ts` |
+| Win lines on the receipt | `src/data/lines.ts` |
 | What losers are served in | `src/view/servings.ts` |
 | Round length, rounds to win | top of `src/game/sim.ts` |
 | Practice bot difficulty | `BOT_SKILL` in `src/main.ts` |

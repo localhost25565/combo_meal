@@ -1,6 +1,7 @@
 import { playMusic, sfx, toggleMute, unlockAudio } from "./audio.ts";
 import { fighterById, fighters } from "./data/fighters.ts";
 import { skinFor } from "./data/skins.ts";
+import { themes } from "./data/themes.ts";
 import { type Brain, createBrain, think } from "./game/ai.ts";
 import { kits } from "./game/moves.ts";
 import { FPS, createMatch, noInput, step } from "./game/sim.ts";
@@ -11,6 +12,7 @@ import { Online } from "./net/client.ts";
 import { type ServerMessage, cleanName, fromBits, unpack } from "./net/protocol.ts";
 import { type Replay, Tape } from "./replay.ts";
 import { type Screen, UI } from "./ui.ts";
+import { cuesBetween } from "./view/intros.ts";
 import { portraits } from "./view/portraits.ts";
 import { View } from "./view/view.ts";
 
@@ -77,6 +79,8 @@ let guessed = 0;
 let carry = 0;
 let idle = 0;
 let slow = 0;
+/** The last frame of the entrances whose sounds have played. */
+let entered = -1;
 let resultsIn = 0;
 let resultsAge = 0;
 /** What the rematch line says. News can arrive before the receipt has printed. */
@@ -195,6 +199,7 @@ function begin(next: Mode, fresh: Match, who: [string, string], side: Side): voi
   news = null;
   remote = [noInput, noInput];
   guessed = carry = slow = resultsIn = 0;
+  entered = -1;
   tape.clear();
   unrecorded = [];
   replay = null;
@@ -294,7 +299,7 @@ function react(e: GameEvent): void {
   view.react(match, e);
   playSound(e);
   switch (e.type) {
-    case "round": ui.announce(`Round ${e.round}`, 0.95); break;
+    case "round": ui.announce(`Round ${e.round}`, 0.95, e.round === 1); break;
     case "fight": ui.announce("Fight!", 0.7); sfx.bell(); break;
     case "hit": {
       const attacker = match.fighters[e.side === 0 ? 1 : 0];
@@ -367,6 +372,12 @@ function updateFight(dt: number, now: Input): void {
       match.events.forEach(react);
     }
   }
+  for (const { side, cue } of cuesBetween(match, entered, match.t)) {
+    sfx[cue.sound]();
+    view.puff(match, side, cue);
+  }
+  // The server's updates can step back a little, and nothing should sound twice.
+  entered = Math.max(entered, match.t);
   if (moved > 0 && !training && !replay) {
     tape.record(match, unrecorded, moved);
     unrecorded = [];
@@ -414,7 +425,8 @@ function frame(time: number): void {
   if (replay) view.drawReplay(replay.match, time / 1000, dt * replay.speed, dt, replay.progress);
   else if (match && screen !== "waiting") view.drawMatch(match, time / 1000, dt);
   else view.drawMenu(time / 1000, dt, screen === "waiting");
-  playMusic(screen === "fight" && mode !== "demo");
+  // Each player hears their own fighter's theme, so two screens side by side can differ.
+  playMusic(screen === "fight" && mode !== "demo" && match ? themes[match.fighters[viewer].spec.id] : null);
   requestAnimationFrame(frame);
 }
 

@@ -12,8 +12,10 @@ export const MAX_HP = 100;
 export const MAX_METER = 100;
 export const MAX_GUARD = 100;
 
-export const INTRO_FRAMES = 84;
-export const FIGHT_CALL_FRAME = 60;
+/** Round one starts with both fighters making an entrance. Later rounds skip its first ENTRANCE_FRAMES. */
+export const INTRO_FRAMES = 114;
+export const FIGHT_CALL_FRAME = 90;
+export const ENTRANCE_FRAMES = 30;
 const ROUND_END_FRAMES = 140;
 
 const BODY_RADIUS = 0.42;
@@ -758,6 +760,7 @@ function nextRound(m: Match): void {
   m.waves = [];
   for (const f of m.fighters) resetForRound(f);
   enterPhase(m, "intro");
+  m.t = ENTRANCE_FRAMES;
   m.events.push({ type: "round", round: m.round });
 }
 

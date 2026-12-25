@@ -1,5 +1,7 @@
 /** Every sound is synthesised here, so there are no audio files to load or license. */
 
+import { type Note, type Theme, notesAt, pitchToHertz, stepSeconds, themes } from "./data/themes.ts";
+
 let ctx: AudioContext | null = null;
 let master: GainNode;
 let noise: AudioBuffer;
@@ -79,33 +81,35 @@ export const sfx = {
   win() { for (const [i, f] of [392, 523, 659, 784].entries()) tone({ from: f, length: 0.3, gain: 0.22, type: "triangle", delay: i * 0.1 }); },
 };
 
-// Backing track: an eight-bar loop written for this game, stepped in sixteenths.
-const BPM = 132;
-const roots = [45, 45, 48, 43, 45, 45, 50, 52];
-const bassSteps = [0, 3, 6, 8, 11, 14];
-const scale = [0, 3, 5, 7, 10, 12];
-const riff = [0, -1, 2, -1, 3, 2, -1, 1, -1, 4, -1, 3, -1, 2, 1, -1];
+/** What the menu and results play: the bass line of the Fries theme, on its own and slower. */
+const menuTheme: Theme = { ...themes.crinkle, bpm: 132, kick: "", snare: "", hat: "", tom: "", lead: [] };
+let theme = menuTheme;
 let nextStep = 0;
 let nextTime = 0;
 
-/** Call every frame. Schedules a little ahead so the beat never stutters. */
-export function playMusic(busy: boolean): void {
+function play(n: Note, at: number): void {
+  const from = n.pitch === undefined ? 0 : pitchToHertz(n.pitch);
+  switch (n.part) {
+    case "bass": case "lead": tone({ from, length: n.length, gain: n.gain, type: n.wave! }, at); break;
+    case "kick": tone({ from: 120, to: 42, length: 0.14, gain: 0.4 }, at); break;
+    case "tom": tone({ from, to: from / 2, length: 0.16, gain: 0.15 }, at); break;
+    case "snare": hiss(0.09, 0.16, 1900, "bandpass", at); break;
+    case "hat": hiss(0.025, 0.06, 8000, "highpass", at); break;
+  }
+}
+
+/** Call every frame, with the theme of the fight or null outside one. Schedules a little ahead so the beat never stutters. */
+export function playMusic(wanted: Theme | null): void {
   if (!ctx || ctx.state !== "running") return;
   if (nextTime < ctx.currentTime) nextTime = ctx.currentTime + 0.05;
-  const note = (n: number) => 440 * 2 ** ((n - 69) / 12);
+  if (theme !== (wanted ?? menuTheme)) {
+    // A new tune starts from its first bar.
+    theme = wanted ?? menuTheme;
+    nextStep = 0;
+  }
   while (nextTime < ctx.currentTime + 0.2) {
-    const s = nextStep % 16;
-    const bar = Math.floor(nextStep / 16) % roots.length;
-    const root = roots[bar]!;
-    if (bassSteps.includes(s)) tone({ from: note(root - 12), length: 0.16, gain: 0.2, type: "triangle" }, nextTime);
-    if (busy) {
-      if (s % 8 === 0) tone({ from: 120, to: 42, length: 0.14, gain: 0.4 }, nextTime);
-      if (s % 8 === 4) hiss(0.09, 0.16, 1900, "bandpass", nextTime);
-      if (s % 2 === 0) hiss(0.025, 0.06, 8000, "highpass", nextTime);
-      const step = riff[(s + bar * 5) % 16]!;
-      if (step >= 0 && bar % 4 !== 3) tone({ from: note(root + 12 + scale[step]!), length: 0.11, gain: 0.055, type: "square" }, nextTime);
-    }
-    nextTime += 60 / BPM / 4;
+    for (const n of notesAt(theme, nextStep)) play(n, nextTime);
+    nextTime += stepSeconds(theme);
     nextStep++;
   }
 }

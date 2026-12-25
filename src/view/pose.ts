@@ -25,9 +25,9 @@ const stance: Pose = {
   armL: [0.95, 0.12, 1.5], armR: [0.6, 0.2, 1.9], legL: [0.42, 0.1, 0.4], legR: [-0.3, 0.14, 0.42],
 };
 
-const pose = (change: Partial<Pose>): Pose => ({ ...stance, ...change });
+export const pose = (change: Partial<Pose>): Pose => ({ ...stance, ...change });
 
-const poses = {
+export const poses = {
   guard: pose({ hip: 0.86, lean: 0.05, twist: 0, nod: 0.2, armL: [1.35, -0.25, 1.75], armR: [1.35, -0.25, 1.75] }),
   jabWind: pose({ twist: -0.1, armL: [0.7, 0.2, 2.1] }),
   jab: pose({ lean: 0.22, twist: -0.75, armL: [1.6, 0, 0.05], legL: [0.65, 0.1, 0.5] }),

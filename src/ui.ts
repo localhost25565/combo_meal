@@ -1,5 +1,6 @@
 import { fighters } from "./data/fighters.ts";
 import { dishName, skinFor } from "./data/skins.ts";
+import { winLine } from "./data/lines.ts";
 import { kits } from "./game/moves.ts";
 import { FPS, MAX_GUARD, MAX_METER, WINS_NEEDED } from "./game/sim.ts";
 import { type Training, dummyDoing, progress } from "./game/training.ts";
@@ -412,8 +413,10 @@ export class UI {
     this.comboTimers[side] = 1.3;
   }
 
-  announce(text: string, seconds = 1): void {
+  /** `high` keeps it clear of the fighters. */
+  announce(text: string, seconds = 1, high = false): void {
     this.call.textContent = text;
+    this.call.classList.toggle("high", high);
     this.call.classList.toggle("long", text.length > 9);
     this.call.classList.remove("on");
     void this.call.offsetWidth;
@@ -444,7 +447,9 @@ export class UI {
       el("div", "printer", el("div", "receipt",
         el("p", "receipt-top", "Kombo Meal"),
         el("h2", "", winner === null ? "It's a draw" : winner === viewer ? "You win!" : `${names[winner]} wins`),
-        table)));
+        table,
+        el("p", "receipt-line", winner === null ? winLine(match) : `“${winLine(match)}”`),
+        ...(winner === null ? [] : [el("p", "receipt-from", dishName(match, winner))]))));
     this.show("results");
   }
 
