@@ -17,7 +17,7 @@ export type Settings = {
   calm: boolean | null;
   foodality: boolean;
   tips: boolean;
-  /** Frames a second, milliseconds a frame and, online, the ping. */
+  /** Whether to show frames a second and, online, the ping. */
   speed: boolean;
   bot: BotLevel;
 };

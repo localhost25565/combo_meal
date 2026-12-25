@@ -457,10 +457,10 @@ let before = performance.now();
 function frame(time: number): void {
   const dt = Math.min(0.1, Math.max(0, (time - before) / 1000));
   before = time;
-  const reading = meter.tick(time);
-  if (reading && settings.speed) {
+  const fps = meter.tick(time);
+  if (fps !== null && settings.speed) {
     online.measure();
-    ui.drawSpeed(describeSpeed(reading, online.ping));
+    ui.drawSpeed(describeSpeed(fps, online.ping));
   }
   const now = readInput();
   if (now.x || now.y || now.punch || now.kick || now.block) {

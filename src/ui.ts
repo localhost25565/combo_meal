@@ -370,7 +370,7 @@ export class UI {
         choice("Foodality after the last K.O.", "foodality", () => onOff(settings.foodality), () => { settings.foodality = !settings.foodality; }),
         choice("Less motion and flashing", "calm", () => onOff(isCalm()), () => { settings.calm = !isCalm(); }),
         choice("Show keys as a fight starts", "tips", () => onOff(settings.tips), () => { settings.tips = !settings.tips; }),
-        choice("Show FPS and ms", "speed", () => onOff(settings.speed), () => { settings.speed = !settings.speed; })),
+        choice("Show FPS and ping", "speed", () => onOff(settings.speed), () => { settings.speed = !settings.speed; })),
       message,
       el("div", "buttons",
         button("create", "Reset everything", () => {
