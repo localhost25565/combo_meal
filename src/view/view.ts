@@ -4,6 +4,9 @@ import { type Skin, skinFor } from "../data/skins.ts";
 import { MAX_METER } from "../game/sim.ts";
 import type { Fighter, FighterId, GameEvent, Match, Side } from "../game/types.ts";
 import { Effects, dizzyStars } from "./fx.ts";
+import type { Beat, Fatality, Ink } from "./fatality.ts";
+import { type Props, makeProps } from "./props.ts";
+import { type Act, type Cue as TripCue, SPOT } from "./trips.ts";
 import { makeExpression, moodFor, moods } from "./face.ts";
 import { type Cue, entranceFor } from "./intros.ts";
 import { makeLook } from "./looks.ts";
@@ -12,7 +15,7 @@ import { type Rig, applyPose } from "./rig.ts";
 import { type Serving, makeServing } from "./servings.ts";
 import { DONUT } from "./looks.ts";
 import { type Stage, makeStage } from "./stage.ts";
-import { discard, mesh, toon } from "./toon.ts";
+import { INK, discard, mesh, toon } from "./toon.ts";
 
 type Actor = { id: FighterId; skin: Skin | null; rig: Rig; pose: Pose; stars: THREE.Group; glow: THREE.Mesh; shake: number; squash: number; serving: Serving | null; servingAge: number };
 
@@ -41,12 +44,30 @@ function openness(f: Fighter, aside: number): number {
 }
 
 const middle = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
 
 /** How far a fighter's body or head sticks out from where they stand, along `way`. */
 function frontOf(rig: Rig, way: THREE.Vector3): number {
   const { root, torso, build } = rig;
   const out = (height: number, radius: number) => torso.localToWorld(middle.set(0, height, 0)).sub(root.position).dot(way) + radius;
   return Math.max(out(build.headY * 0.4, build.back * 0.85), out(build.headY, Math.min(build.back, 0.28)));
+}
+
+/** Uneven wedges of ink that all point at the middle and leave it clear. */
+function inkBurst(): THREE.BufferGeometry {
+  const corners: number[] = [];
+  const count = 46;
+  for (let i = 0; i < count; i++) {
+    // Uneven, but the same every time.
+    const odd = (n: number) => Math.abs(Math.sin(i * 12.9 + n * 78.2) * 43758.5) % 1;
+    const a = ((i + odd(1) * 0.8) / count) * Math.PI * 2;
+    const wide = 0.012 + odd(2) ** 2 * 0.055;
+    const point = (angle: number, out: number) => corners.push(Math.cos(angle) * out, Math.sin(angle) * out, 0);
+    point(a, 1.9 + odd(3) * 1.5);
+    point(a + wide, 30);
+    point(a - wide, 30);
+  }
+  return new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(corners, 3));
 }
 
 const damp = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
@@ -66,13 +87,26 @@ export class View {
   private quake = 0;
   /** How much further apart the fighters are drawn than they really are, so their bodies do not run into each other. */
   private spread = 0;
-  /** The camera is on a replay, so it cuts to and from there instead of flying. */
+  /** The scene that ends a match is on, so the camera cuts to and from there instead of flying. */
   private filming = false;
+  /** The scene has just ended, so everyone is put straight back on their marks. */
+  private cut = false;
+  /** Which shot of it the camera is on, how far the camera leans, and how much the dish is still squashed. */
+  private shot = "";
+  private tilt = 0;
+  private settle = 0;
+  private ink: Ink | null = null;
+  /** What the winner has brought along, while the scene is on. */
+  private props: Props | null = null;
+  private sky: THREE.Scene["background"];
+  /** Ink bursting out behind the biggest hits, and the shadow of a falling dish. */
+  private burst = new THREE.Mesh(inkBurst(), new THREE.MeshBasicMaterial({ color: INK, fog: false, side: THREE.DoubleSide }));
+  private shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: 0.45, depthWrite: false }));
   private zoom = 0;
   /** Which fighter this screen belongs to. They always stand on the left. */
   private viewer: Side = 0;
   private spotlight: { side: Side; left: number } | null = null;
-  private calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  readonly calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   /** Seconds since the match was won. */
   private party = 0;
   /** Called when a finisher's dish lands on the loser. */
@@ -84,6 +118,9 @@ export class View {
     this.renderer.shadowMap.enabled = true;
     this.stage = makeStage(this.scene);
     this.effects = new Effects(this.scene, this.calm);
+    this.sky = this.scene.background;
+    this.burst.visible = this.shadow.visible = false;
+    this.scene.add(this.burst, this.shadow);
     const fit = () => {
       this.renderer.setSize(innerWidth, innerHeight, false);
       this.camera.aspect = innerWidth / innerHeight;
@@ -127,6 +164,7 @@ export class View {
 
   /** The chosen fighter alone on the plate. */
   drawMenu(time: number, dt: number, cheering: boolean): void {
+    this.endFilm();
     const actor = this.actors[0];
     if (actor) {
       const { root } = actor.rig;
@@ -172,6 +210,9 @@ export class View {
   }
 
   drawMatch(match: Match, time: number, dt: number): void {
+    const cut = this.filming;
+    this.endFilm();
+    this.cut = cut;
     this.drawFighters(match, time, dt);
 
     const [a, b] = match.fighters;
@@ -201,37 +242,221 @@ export class View {
       cz += (star.z - cz) * 0.8;
       close = distance * 0.62;
     }
-    this.eye.lerp(new THREE.Vector3(cx + side.x * close, 1.55 + lift - this.zoom * 0.35, cz + side.z * close), this.filming ? 1 : damp(this.spotlight && this.spotlight.left > 0 ? 12 : 6, dt));
-    this.target.lerp(new THREE.Vector3(cx, 1.12 + lift, cz), this.filming ? 1 : damp(9, dt));
-    this.filming = false;
+    this.eye.lerp(new THREE.Vector3(cx + side.x * close, 1.55 + lift - this.zoom * 0.35, cz + side.z * close), cut ? 1 : damp(this.spotlight && this.spotlight.left > 0 ? 12 : 6, dt));
+    this.target.lerp(new THREE.Vector3(cx, 1.12 + lift, cz), cut ? 1 : damp(9, dt));
     this.render(match, time, dt);
   }
 
-  /**
-   * The K.O. again, from low down and over the winner's shoulder. `dt` is slowed with the action, `real` is not.
-   * `progress` goes from 0 to 1 and swings the camera round.
-   */
-  drawReplay(match: Match, time: number, dt: number, real: number, progress: number): void {
-    this.drawFighters(match, time, dt);
-    const [a, b] = match.fighters;
-    const side = this.lens();
-    const winner = a.hp > 0 ? a : b;
-    const loser = winner === a ? b : a;
-    const behind = winner.x < loser.x ? -1 : 1;
-    const angle = this.calm ? 0.45 : 0.2 + progress * 0.55;
-    this.widen(Math.max(1, 1.5 / this.camera.aspect));
-    const distance = 3.7 + backing(Math.abs(b.x - a.x), this.camera.aspect) * 0.6;
-    const cx = (a.x + b.x) / 2;
-    const lift = Math.max(a.y, b.y) * 0.35;
-    const eye = new THREE.Vector3(cx + behind * Math.sin(angle) * distance, 0.95 + lift * 0.5, side.z * Math.cos(angle) * distance);
-    const target = new THREE.Vector3(cx, 1.1 + lift, 0);
-    // A cut, not a flight, from wherever the camera was.
-    this.eye.lerp(eye, this.filming ? damp(8, real) : 1);
-    this.target.lerp(target, this.filming ? damp(8, real) : 1);
+  /** The scene that ends a match. `dt` is in real seconds, though the story sometimes stops for a moment. */
+  drawFatality(match: Match, film: Fatality, time: number, dt: number): void {
+    const { winner, loser, shot } = film.act();
+    if (!this.filming) for (const actor of this.actors) if (actor) this.clearServing(actor);
     this.filming = true;
+    const moved = film.frozen ? 0 : dt;
+    // A new shot is a cut, so nobody is caught halfway between two poses.
+    const cut = shot.id !== this.shot;
+    this.shot = shot.id;
+    this.drawAct(film, film.winner, winner, moved, dt, cut);
+    this.drawAct(film, film.loser, loser, moved, dt, cut);
+
+    const one = this.actors[film.winner];
+    const swinging = shot.id === "swing";
+    if (one) this.effects.swooshes.follow(film.winner, one.rig, swinging ? messOf(match, film.winner).sauce : null, moved);
+
+    const two = this.actors[film.loser];
+    if (two && film.dish !== null) {
+      if (!two.serving) {
+        two.serving = makeServing(match.fighters[film.winner].spec.id, skinFor(match, film.winner));
+        two.rig.root.add(two.serving.group);
+        // Already landed, as far as the results screen is concerned.
+        two.servingAge = 1;
+      }
+      const { group } = two.serving;
+      group.visible = true;
+      group.position.y = film.dish;
+      this.settle += (0 - this.settle) * damp(9, moved);
+      group.scale.y = 1 - this.settle;
+    }
+    if (!this.props) {
+      this.props = makeProps(match.fighters[film.winner].spec.id, skinFor(match, film.winner));
+      for (const prop of Object.values(this.props)) this.scene.add(prop);
+    }
+    const placed = film.props;
+    const hand = this.hand(film);
+    const front = this.lens().z === 1 ? 0 : Math.PI;
+    for (const [name, prop] of Object.entries(this.props)) {
+      const where = placed[name];
+      prop.visible = where !== undefined;
+      if (!where) continue;
+      const [x, y, z] = where.turn ?? [0, 0, 0];
+      prop.position.copy(this.place(film, where.at));
+      // Seen in a mirror, turns about two of the three axes go the other way.
+      prop.rotation.set(x, y * hand, z * hand);
+      prop.scale.set(...(where.size ?? [1, 1, 1]));
+      // Anything that reaches out to one side has to reach the other way too.
+      if (hand < 0) prop.scale.x *= -1;
+      prop.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(UP, front));
+    }
+
+    this.shadow.position.copy(this.place(film, [SPOT[0], 0.03, SPOT[2]]));
+    this.shadow.visible = film.shadow > 0;
+    this.shadow.scale.setScalar(0.3 + film.shadow);
+
+    this.widen(Math.max(1, 1.5 / this.camera.aspect));
+    this.eye.copy(this.place(film, shot.eye));
+    this.target.copy(this.place(film, shot.target));
+    if (shot.id === "wind" && one) {
+      // Meets tall and short fighters eye to eye.
+      const taller = (one.rig.build.hip + one.rig.build.headY - 1.55) * 0.9;
+      this.eye.y += taller;
+      this.target.y += taller;
+    }
+    this.tilt = this.calm ? 0 : shot.tilt * this.hand(film);
     this.spotlight = null;
+    this.spread = 0;
     this.zoom = 1;
-    this.render(match, time, dt);
+    this.draftInk(film.ink, messOf(match, film.loser).sauce);
+    // Even while time stands still, the bits creep.
+    this.render(null, time, film.frozen ? dt * 0.12 : dt, dt);
+  }
+
+  /** 1 when the winner stands on the left of this screen, and -1 on the right. */
+  private hand(film: Fatality): number {
+    return film.winner === this.viewer ? 1 : -1;
+  }
+
+  /** From the story, where the winner is on the left and the camera at +z, to the ring. */
+  private place(film: Fatality, [x, y, z]: [number, number, number]): THREE.Vector3 {
+    const lens = this.lens().z;
+    return new THREE.Vector3(x * lens * this.hand(film), y, z * lens);
+  }
+
+  private drawAct(film: Fatality, side: Side, act: Act, moved: number, dt: number, cut: boolean): void {
+    const actor = this.actors[side];
+    if (!actor) return;
+    const { rig } = actor;
+    rig.root.position.copy(this.place(film, act.at));
+    const way = this.place(film, [Math.sin(act.yaw), 0, Math.cos(act.yaw)]);
+    rig.root.rotation.y = Math.atan2(way.x, way.z);
+    rig.root.scale.set(...act.stretch);
+    blend(actor.pose, act.pose, cut ? 1 : damp(act.speed, moved));
+    applyPose(rig, actor.pose);
+    rig.body.rotation.x += act.tumble;
+    rig.body.rotation.y = act.spin;
+    if (rig.face) makeExpression(rig.face, moods[act.mood], cut ? 1 : damp(FACE_SPEED, dt));
+    actor.glow.visible = false;
+    actor.stars.visible = act.mood === "dizzy";
+    actor.stars.position.y = rig.build.hip + rig.build.headY + 0.5;
+    actor.stars.rotation.y += moved * 6;
+  }
+
+  /** Swaps the table for a blank page with ink bursting out from the middle, or back again for null. */
+  private draftInk(ink: Ink | null, loud: string): void {
+    if (ink === this.ink) return;
+    this.ink = ink;
+    this.stage.show(ink === null);
+    this.burst.visible = ink !== null;
+    // Turning everything black or white is far easier to do to the finished picture.
+    this.renderer.domElement.style.filter = ink === "light" || ink === "dark" ? "grayscale(1) contrast(6)" : "";
+    if (ink === null) {
+      this.scene.background = this.sky;
+      return;
+    }
+    this.scene.background = new THREE.Color(ink === "light" ? "#ffffff" : ink === "dark" ? "#000000" : loud);
+    (this.burst.material as THREE.MeshBasicMaterial).color.set(ink === "dark" ? "#ffffff" : INK);
+  }
+
+  /** Puts back everything that only the scene at the end of a match changes. */
+  private endFilm(): void {
+    if (!this.filming) return;
+    this.filming = false;
+    this.shot = "";
+    this.tilt = 0;
+    this.shadow.visible = false;
+    for (const prop of Object.values(this.props ?? {})) discard(prop);
+    this.props = null;
+    this.draftInk(null, INK);
+    for (const actor of this.actors) if (actor) {
+      actor.rig.root.scale.setScalar(1);
+      if (actor.serving) actor.serving.group.scale.y = 1;
+    }
+  }
+
+  /** Bits, flashes and shaking for the winner's own part of the scene that ends a match. */
+  reactCue(match: Match, film: Fatality, { burst, from, shake = 0 }: TripCue): void {
+    if (document.hidden) return;
+    this.quake = Math.max(this.quake, shake);
+    if (!burst || !from) return;
+    const { effects } = this;
+    const at = this.place(film, from);
+    switch (burst) {
+      case "crumbs": {
+        const { crumbs, shape } = messOf(match, film.loser);
+        effects.crumble(at, crumbs, 9, 3.2, shape);
+        effects.flash(at, "#ffffff", 0.7, 0.12);
+        break;
+      }
+      case "sauce": case "dressing":
+        effects.splash(at, burst === "sauce" ? messOf(match, film.loser).sauce : "#a4551f", 22, 3.8);
+        break;
+      case "smoke": effects.puff(at, "#ffffff", 9, 1.5, 0.17); break;
+      case "flour": effects.puff(at, "#fff3e2", 7, 1.7, 0.11); break;
+      case "sparks": effects.crumble(at, ["#ffd23f", "#ff7a2e", "#ff5a2e"], 9, 2.6, [0.6, 0.6, 0.6]); break;
+      case "salt": effects.crumble(at, ["#ffffff", "#e6eeff"], 22, 1.6, [0.6, 0.6, 0.6]); break;
+      case "ice": effects.crumble(at, ["#9fe6ff", "#ffffff", "#5cc8f0"], 26, 4.2, [2, 2, 2]); break;
+      case "ring": effects.flash(at, "#ffffff", 1.4, 0.25, "ring", true); break;
+      case "twinkle":
+        effects.flash(at, "#ffffff", 3.4, 0.5, "lines");
+        effects.flash(at, "#ffe58a", 1.8, 0.5);
+        effects.flash(at, "#ffffff", 1, 0.5);
+        break;
+    }
+  }
+
+  /** Bits, flashes and shaking for each beat of the scene that ends a match. */
+  reactFilm(match: Match, film: Fatality, beat: Beat): void {
+    if (document.hidden) return;
+    const { effects } = this;
+    const { at } = film.act().loser;
+    const spot = this.place(film, at);
+    const high = { x: spot.x, y: spot.y + 1.1, z: spot.z };
+    const low = { x: spot.x, y: 0.1, z: spot.z };
+    const { crumbs, shape, sauce } = messOf(match, film.loser);
+    const way = Math.sign(this.place(film, [1, 0, 0]).x);
+    switch (beat) {
+      case "wind": {
+        const { x } = this.place(film, [-1.1, 0, 0]);
+        effects.backdrop.show(x, 1.2, match.fighters[film.winner].spec.color, 0.75);
+        break;
+      }
+      case "hit":
+        this.quake = 1.6;
+        effects.backdrop.clear();
+        // Between the two of them, so both faces can be seen.
+        high.x -= way * 0.42;
+        effects.crumble(high, crumbs, 40, 5.5, shape, way);
+        effects.splash(high, sauce, 24, 5, way);
+        effects.flash(high, "#ffffff", 0.62, 0.3);
+        effects.flash(high, "#ffb238", 0.4, 0.35);
+        break;
+      case "land":
+        this.quake = 1;
+        effects.crumble(low, crumbs, 16, 3, shape);
+        effects.puff(low, DUST, 18, 2.8, 0.18);
+        effects.flash({ ...low, y: 0.05 }, "#ffffff", 1.8, 0.35, "ring", true);
+        break;
+      case "dish": {
+        const dish = messOf(match, film.winner);
+        this.quake = 1.6;
+        this.settle = 0.3;
+        effects.crumble({ ...low, y: 0.5 }, dish.crumbs, 44, 5, dish.shape);
+        effects.splash({ ...low, y: 0.5 }, dish.sauce, 26, 4.4);
+        effects.puff(low, DUST, 18, 3.2, 0.2);
+        break;
+      }
+      case "fall": case "look": case "title":
+        break;
+    }
   }
 
   /** Toward the camera. Player two films from behind the ring, which puts them on the left. */
@@ -265,7 +490,7 @@ export class View {
     const z = f.z - ((rival.z - f.z) / gap) * this.spread * 0.5;
     // A new round teleports fighters back to their marks; do not slide them there.
     const entrance = entranceFor(match, f, this.calm);
-    const jump = entrance?.t === 0 || Math.hypot(root.position.x - x, root.position.z - z) > 1.4;
+    const jump = this.cut || entrance?.t === 0 || Math.hypot(root.position.x - x, root.position.z - z) > 1.4;
     root.position.x += (x - root.position.x) * (jump ? 1 : follow);
     root.position.z += (z - root.position.z) * (jump ? 1 : follow);
     root.position.y += (f.y - root.position.y) * (jump ? 1 : follow);
@@ -285,10 +510,10 @@ export class View {
     }
     let turn = facing - root.rotation.y;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-    root.rotation.y += turn * damp(24, dt);
+    root.rotation.y += turn * (this.cut ? 1 : damp(24, dt));
 
     const goal = entrance ?? poseFor(f, time);
-    if (match.hitstop === 0 || f.t < 2) blend(actor.pose, goal.pose, entrance?.t === 0 ? 1 : damp(goal.speed, dt));
+    if (match.hitstop === 0 || f.t < 2) blend(actor.pose, goal.pose, this.cut || entrance?.t === 0 ? 1 : damp(goal.speed, dt));
     // Whoever is hit gives like food, and springs back.
     actor.squash *= Math.exp(-14 * dt);
     applyPose(actor.rig, actor.squash > 0.005 ? { ...actor.pose, squash: actor.pose.squash + actor.squash } : actor.pose);
@@ -371,9 +596,10 @@ export class View {
     }
   }
 
-  private render(match: Match | null, time: number, dt: number): void {
+  /** `real` is how much time has passed for the camera, which goes on shaking while the bits hold still. */
+  private render(match: Match | null, time: number, dt: number, real = dt): void {
     this.stage.update(time);
-    this.quake = Math.max(0, this.quake - dt * 2.4);
+    this.quake = Math.max(0, this.quake - real * 2.4);
     const q = this.calm ? 0 : this.quake * this.quake * 0.22;
     this.camera.position.set(
       this.eye.x + (Math.random() - 0.5) * q,
@@ -381,6 +607,11 @@ export class View {
       this.eye.z + (Math.random() - 0.5) * q,
     );
     this.camera.lookAt(this.target);
+    if (this.tilt) this.camera.rotateZ(this.tilt);
+    if (this.burst.visible) {
+      this.burst.quaternion.copy(this.camera.quaternion);
+      this.burst.position.copy(this.target).addScaledVector(this.camera.getWorldDirection(middle), 5);
+    }
     this.effects.update(match, dt, this.camera);
     this.renderer.render(this.scene, this.camera);
   }

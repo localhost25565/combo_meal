@@ -814,10 +814,17 @@ function checkRoundOver(m: Match): void {
   enterPhase(m, "roundEnd");
 }
 
-function nextRound(m: Match): void {
+/** Once a round is over: who has won the whole match, null for a draw, or undefined if there is another round to come. */
+export function matchWinner(m: Match): Side | null | undefined {
   const [a, b] = m.wins;
-  if (Math.max(a, b) >= WINS_NEEDED || m.round >= MAX_ROUNDS) {
-    m.winner = a === b ? null : a > b ? 0 : 1;
+  if (Math.max(a, b) < WINS_NEEDED && m.round < MAX_ROUNDS) return undefined;
+  return a === b ? null : a > b ? 0 : 1;
+}
+
+function nextRound(m: Match): void {
+  const winner = matchWinner(m);
+  if (winner !== undefined) {
+    m.winner = winner;
     for (const f of m.fighters) if (f.side === m.winner) setState(f, "win");
     m.events.push({ type: "matchEnd", winner: m.winner });
     enterPhase(m, "matchEnd");

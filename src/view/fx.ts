@@ -107,7 +107,7 @@ export class Effects {
 
   /** `flat` lies on the plate instead of facing the camera. */
   flash(at: Spot, color: string, size: number, length = 0.16, shape: FlashShape = "burst", flat = false): void {
-    const material = new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: flat, depthWrite: false, side: THREE.DoubleSide });
+    const material = new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: flat, depthWrite: false, fog: false, side: THREE.DoubleSide });
     const object = new THREE.Mesh(this.shapes[shape], material);
     object.position.set(at.x, at.y, at.z);
     object.rotation.z = shape === "shield" ? 0 : Math.random() * 6;

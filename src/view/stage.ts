@@ -7,6 +7,8 @@ const PLATE = { flat: 6.1, edge: 7.5, height: 0.42 };
 const GLAZE = "#fff3e2";
 export type Stage = {
   update(time: number): void;
+  /** Hides everything but the light, for frames drawn on a blank page. */
+  show(on: boolean): void;
   /** Turns the plate and the main light to this player's side, so both see the same picture. */
   face(side: Side): void;
 };
@@ -53,7 +55,10 @@ export function makeStage(scene: THREE.Scene): Stage {
     middle.rotation.z = scenery.rotation.y = side === 0 ? 0 : Math.PI;
   };
   face(0);
-  return { update, face };
+  const show = (on: boolean) => {
+    for (const part of [ground, under, rim, middle, scenery]) part.visible = on;
+  };
+  return { update, show, face };
 }
 
 /** Like lathe, but with enough sides for something this big to look round. */

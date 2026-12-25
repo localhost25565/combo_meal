@@ -20,7 +20,7 @@ export type Sound = {
 const CLIMB = 2 ** (0.75 / 12);
 const CLIMB_FOR = 9;
 
-/** What an event sounds like on this screen. Replays use it too. */
+/** What an event sounds like on this screen. */
 export function soundsFor(match: Match, e: GameEvent, viewer: Side): Sound[] {
   // Player two sees the ring from the other side.
   const pan = (x: number) => Math.max(-0.6, Math.min(0.6, (x / ARENA_RADIUS) * 0.9)) * (viewer === 0 ? 1 : -1);

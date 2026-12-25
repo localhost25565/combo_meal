@@ -68,6 +68,35 @@ export const sounds = {
     { wave: "noise", from: 420, length: 0.2, gain: 0.9, filter: "lowpass" }, { wave: "sine", from: 120, to: 45, length: 0.22, gain: 0.8 },
     ...[0, 0.11, 0.2, 0.27, 0.32, 0.36].map((at, i): Layer => ({ wave: "sine", from: i % 2 ? 1180 : 1010, length: 0.1, gain: 0.17 - i * 0.022, at })),
   ],
+  /** The two blows of the scene that ends a match. */
+  impact: [
+    { wave: "noise", from: 4200, length: 0.09, gain: 0.8, filter: "highpass" }, { wave: "noise", from: 900, to: 70, length: 1.1, gain: 1, filter: "lowpass" },
+    { wave: "sine", from: 170, to: 24, length: 1.1, gain: 1 }, { wave: "sawtooth", from: 240, to: 40, length: 0.5, gain: 0.3 },
+  ],
+  /** Face first into the camera. */
+  smack: [{ wave: "noise", from: 1300, length: 0.09, gain: 0.9 }, { wave: "sine", from: 240, to: 90, length: 0.16, gain: 0.8 }, { wave: "sine", from: 2350, length: 0.3, gain: 0.1 }],
+  /** Sliding down glass, one stutter at a time. */
+  squeak: [0, 0.13, 0.25, 0.4, 0.52].map((at, i): Layer => ({ wave: "triangle", from: 1500 - i * 130, to: 1050 - i * 110, length: 0.13, rise: 0.03, gain: 0.2, at })),
+  /** Too far away to see. */
+  twinkle: again({ wave: "sine", from: 2637, length: 0.6, gain: 0.16 }, 0.06, [1, 1.5]),
+  sizzle: [{ wave: "noise", from: 6200, to: 4200, length: 0.6, rise: 0.02, gain: 0.3, filter: "highpass" }, { wave: "noise", from: 700, length: 0.09, gain: 0.7 }],
+  shake: [{ wave: "noise", from: 7000, length: 0.07, rise: 0.02, gain: 0.4, filter: "highpass" }],
+  /** The deep breath before a sneeze is left to the face. */
+  sneeze: [{ wave: "noise", from: 3200, to: 700, length: 0.4, gain: 0.9 }, { wave: "sawtooth", from: 620, to: 180, length: 0.3, gain: 0.25 }],
+  fire: [{ wave: "noise", from: 300, to: 1100, length: 0.6, rise: 0.15, gain: 0.7, filter: "lowpass" }],
+  /** A rusty handle going round. */
+  crank: [{ wave: "triangle", from: 620, to: 880, length: 0.11, rise: 0.03, gain: 0.16 }, { wave: "noise", from: 2600, length: 0.03, gain: 0.3, at: 0.1 }],
+  boing: [{ wave: "triangle", from: 130, to: 520, length: 0.34, gain: 0.55 }, { wave: "sine", from: 260, to: 1040, length: 0.28, gain: 0.25, at: 0.03 }],
+  pop: [{ wave: "sine", from: 320, to: 1300, length: 0.09, gain: 0.6 }, { wave: "noise", from: 2200, length: 0.03, gain: 0.5 }],
+  splash: [{ wave: "noise", from: 700, to: 2600, length: 0.35, gain: 0.7 }, { wave: "sine", from: 420, to: 130, length: 0.18, gain: 0.5 }],
+  freeze: again({ wave: "triangle", from: 2100, length: 0.18, gain: 0.13 }, 0.04, [1, 1.2, 1.5, 1.8, 2.2]),
+  tink: [{ wave: "sine", from: 3100, length: 0.45, gain: 0.3 }],
+  shatter: [{ wave: "noise", from: 3000, length: 0.35, gain: 0.8, filter: "highpass" }, ...again({ wave: "sine", from: 2700, length: 0.2, gain: 0.12, at: 0.04 }, 0.035, [1, 1.5, 0.8, 1.3, 1.9, 1.1])],
+  slurp: [{ wave: "noise", from: 500, to: 2600, length: 0.65, rise: 0.1, gain: 0.6, q: 4 }, ...again({ wave: "sine", from: 200, to: 520, length: 0.07, gain: 0.3, at: 0.1 }, 0.09, [1, 1.15, 1.3, 1.5, 1.7])],
+  /** A ball dropping into the cup. */
+  putt: again({ wave: "triangle", from: 480, to: 380, length: 0.08, gain: 0.4 }, 0.07, [1, 0.9, 1.05, 0.85]),
+  whistle: [{ wave: "sine", from: 1900, to: 480, length: 0.45, rise: 0.04, gain: 0.24 }],
+  gulp: [{ wave: "sine", from: 240, to: 520, length: 0.09, gain: 0.5, at: 0.12 }, { wave: "sine", from: 420, to: 150, length: 0.12, gain: 0.5, at: 0.22 }],
   /** Every hit of a named combo landed. */
   combo: again({ wave: "square", from: 659, length: 0.1, gain: 0.08 }, 0.055, [1, 1.26, 1.5, 2]),
   /** The bar is full. */

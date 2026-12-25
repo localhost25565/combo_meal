@@ -67,7 +67,10 @@ export class UI {
   private prompt = el("div", "prompt");
   /** What the training panel was last drawn from, so it is only rebuilt when something changes. */
   private coached = "";
-  private replayNote = el("div", "replay-note", el("strong", "", "Replay"), el("span", "", keycap("Space"), "Skip"));
+  /** The scene that ends a match: its lettering, the name of the dish and how to skip it. */
+  private word = el("strong", "word");
+  private feast = el("div", "feast");
+  private film = el("div", "film", this.word, this.feast, el("span", "skip", keycap("Space"), "Skip"));
   private demoNote = el("p", "demo-note", "Press any key to play");
   private notice = el("p", "notice");
   private tiles: HTMLButtonElement[] = [];
@@ -171,7 +174,7 @@ export class UI {
       el("div", "middle", this.card, this.play),
       tiles);
     this.call.setAttribute("role", "status");
-    root.append(this.menu, this.waiting, this.hud, this.coach, this.prompt, this.call, this.tip, this.replayNote, this.demoNote, this.results);
+    root.append(this.menu, this.waiting, this.hud, this.coach, this.prompt, this.call, this.tip, this.film, this.demoNote, this.results);
   }
 
   private portrait(id: FighterId, className = ""): HTMLImageElement {
@@ -210,13 +213,30 @@ export class UI {
     stops[(at + by + stops.length) % stops.length]?.focus();
   }
 
-  /** During a replay the bars make way for the action. */
-  setReplay(on: boolean): void {
-    this.root.dataset.replay = String(on);
+  /** During the scene that ends a match, the bars make way for the action. */
+  setFilm(on: boolean): void {
+    if (this.root.dataset.film === String(on)) return;
+    this.root.dataset.film = String(on);
+    this.drawFilm(null, null, false);
     if (on) {
       this.call.classList.remove("on");
       this.tip.classList.remove("on");
     }
+  }
+
+  /** `word` is comic-book lettering, and `lines` are a small line and a big one along the bottom. */
+  drawFilm(word: string | null, lines: [string, string] | null, canSkip: boolean): void {
+    const swap = (node: HTMLElement, key: string, ...children: Child[]) => {
+      if (node.dataset.key === key) return;
+      node.dataset.key = key;
+      node.replaceChildren(...children);
+      node.classList.remove("on");
+      void node.offsetWidth;
+      node.classList.toggle("on", key !== "");
+    };
+    swap(this.word, word ?? "", word ?? "");
+    swap(this.feast, lines?.join() ?? "", ...(lines ? [el("span", "", lines[0]), el("strong", "", lines[1])] : []));
+    this.film.classList.toggle("can-skip", canSkip);
   }
 
   setMuted(muted: boolean): void {

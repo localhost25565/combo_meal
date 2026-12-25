@@ -1,18 +1,19 @@
 import { play, playMusic, playNamed, toggleMute, unlockAudio } from "./audio.ts";
 import { fighterById, fighters } from "./data/fighters.ts";
+import { finisherCalls, foodHits, sounds } from "./data/sounds.ts";
 import { skinFor } from "./data/skins.ts";
 import { themes } from "./data/themes.ts";
 import { type Brain, createBrain, think } from "./game/ai.ts";
 import { kits } from "./game/moves.ts";
-import { FPS, createMatch, noInput, step } from "./game/sim.ts";
+import { FPS, createMatch, matchWinner, noInput, step } from "./game/sim.ts";
 import { type Training, chooseDrill, createTraining, createTrainingMatch, nextDummy, resetTraining, stepTraining, swapFlavors } from "./game/training.ts";
 import type { GameEvent, Input, Match, Side } from "./game/types.ts";
 import { readInput, setFighting } from "./input.ts";
 import { Online } from "./net/client.ts";
 import { type ServerMessage, cleanName, fromBits, unpack } from "./net/protocol.ts";
-import { type Replay, Tape } from "./replay.ts";
 import { Alerts, soundsFor } from "./sounds.ts";
 import { type Screen, UI } from "./ui.ts";
+import { type Beat, Fatality, beatSounds } from "./view/fatality.ts";
 import { cuesBetween } from "./view/intros.ts";
 import { portraits } from "./view/portraits.ts";
 import { View } from "./view/view.ts";
@@ -22,8 +23,10 @@ const IDLE_SECONDS_BEFORE_DEMO = 45;
 const BOT_SKILL = 0.35;
 /** How far to carry on by ourselves when the server's updates are late. */
 const MAX_GUESSED_STEPS = 6;
-/** People are often still mashing when a replay starts, so it cannot be skipped straight away. */
-const SKIP_AFTER = 0.7;
+/** Seconds from the K.O. that wins a match to the scene that shows it off. */
+const FATALITY_IN = 0.9;
+/** People are often still mashing when that scene starts, so it cannot be skipped straight away. */
+const SKIP_AFTER = 1.6;
 
 // Canvas text needs the display font ready before the arena is drawn.
 await document.fonts.load("40px Chango").catch(() => []);
@@ -69,10 +72,10 @@ let screen: Screen = "menu";
 let mode: Mode = "bot";
 let match: Match | null = null;
 let training: Training | null = null;
-const tape = new Tape();
-/** What happened since the tape last recorded. */
-let unrecorded: GameEvent[] = [];
-let replay: Replay | null = null;
+/** The scene that ends a match, while it is on, and how long until it starts. */
+let film: Fatality | null = null;
+let filmIn = 0;
+let filmed = false;
 let viewer: Side = 0;
 let names: [string, string] = ["", ""];
 let brains: [Brain, Brain] = [createBrain(), createBrain()];
@@ -105,8 +108,7 @@ function openMenu(notice = ""): void {
   match = null;
   view.setCovered(0);
   training = null;
-  replay = null;
-  ui.setReplay(false);
+  clearFilm();
   resultsIn = 0;
   view.setViewer(0);
   view.setFighter(0, fighters[cursor]!.id);
@@ -159,6 +161,8 @@ function receive(message: ServerMessage): void {
     case "state":
       if (!match || mode !== "online") return;
       unpack(message.match, match);
+      // The server knows nothing of the dish.
+      if (filmed && !film) serveLoser(match);
       remote = [fromBits(message.inputs[0]), fromBits(message.inputs[1])];
       guessed = carry = 0;
       message.events.forEach(react);
@@ -205,10 +209,7 @@ function begin(next: Mode, fresh: Match, who: [string, string], side: Side): voi
   guessed = carry = slow = resultsIn = 0;
   entered = -1;
   alerts.clear();
-  tape.clear();
-  unrecorded = [];
-  replay = null;
-  ui.setReplay(false);
+  clearFilm();
   view.setViewer(side);
   dress(fresh);
   ui.startMatch(fresh, who, side, next === "demo", next === "training");
@@ -262,33 +263,64 @@ function rematch(): void {
   ui.setRematch(`Waiting for ${rival()}`, false);
 }
 
-/** Everything that a replay shows and plays again. */
-function perform(m: Match, e: GameEvent): void {
-  view.react(m, e);
-  soundsFor(m, e, viewer).forEach(play);
+function clearFilm(): void {
+  film = null;
+  filmIn = 0;
+  filmed = false;
+  ui.setFilm(false);
 }
 
-function endReplay(): void {
-  if (!replay) return;
-  replay = null;
-  ui.setReplay(false);
-  playNamed("win");
+/** Leaves the loser of the match in the winner's dish. */
+function serveLoser(m: Match): void {
+  const winner = matchWinner(m);
+  if (winner != null) m.fighters[winner === 0 ? 1 : 0].servedBy = m.fighters[winner].spec.id;
 }
 
-/** Shows the winning hit again before the results. Everyone's browser does this for itself. */
-function updateReplay(dt: number, now: Input): void {
-  if (!replay) return;
-  ui.setReplay(true);
-  const { match: past } = replay;
-  for (const e of replay.advance(dt)) perform(past, e);
+/** Back to the ring, with the loser still in their dish, for the receipt. */
+function endFilm(): void {
+  if (!film || !match) return;
+  if (!film.titled) playNamed("win");
+  // Online, the server has been doing this meanwhile.
+  while (mode !== "online" && match.phase === "roundEnd") step(match, [noInput, noInput]);
+  serveLoser(match);
+  film = null;
+  ui.setFilm(false);
+  if (mode !== "online" || resultsIn > 0) resultsIn = 0.4;
+}
+
+/** What a beat of the scene sounds like. */
+function soundBeat(m: Match, { winner, loser }: Fatality, beat: Beat): void {
+  const name = beatSounds[beat];
+  if (name) play({ layers: sounds[name], pan: 0, pitch: 1, gain: 1, hush: beat === "title" ? 1.6 : 0.9 });
+  const middle = { pan: 0, pitch: 1, gain: 1 };
+  if (beat === "wind") play({ ...middle, layers: finisherCalls[m.fighters[winner].spec.id], hush: 0.9 });
+  if (beat === "hit" || beat === "land") play({ ...middle, layers: foodHits[m.fighters[loser].spec.id], pitch: 0.8 });
+}
+
+/** Everyone's browser plays the scene for itself. */
+function updateFilm(dt: number, now: Input): void {
+  if (!film || !match) return;
+  for (const moment of film.advance(dt)) {
+    if ("cue" in moment) {
+      view.reactCue(match, film, moment.cue);
+      if (moment.cue.sound) playNamed(moment.cue.sound);
+    } else {
+      view.reactFilm(match, film, moment.beat);
+      soundBeat(match, film, moment.beat);
+    }
+  }
+  const canSkip = film.age > SKIP_AFTER;
+  ui.drawFilm(film.word, film.lines, canSkip);
   const pressed = (now.punch && !last.punch) || (now.kick && !last.kick);
-  if (replay.done || (pressed && replay.age > SKIP_AFTER)) endReplay();
+  if (film.done || (pressed && canSkip)) endFilm();
 }
 
 function react(e: GameEvent): void {
   if (!match) return;
-  unrecorded.push(e);
-  perform(match, e);
+  // Online, the fight behind the scene is still winding down.
+  if (film) return;
+  view.react(match, e);
+  soundsFor(match, e, viewer).forEach(play);
   switch (e.type) {
     case "round": ui.announce(`Round ${e.round}`, 0.95, e.round === 1); break;
     case "fight": ui.announce("Fight!", 0.7); break;
@@ -310,9 +342,11 @@ function react(e: GameEvent): void {
       ui.announce(e.served ? "Served!" : e.perfect ? "Not a crumb!" : "K.O.!", 1.8);
       break;
     case "timeup": ui.announce("Time's up!", 1.6); break;
+    case "roundEnd":
+      if (e.winner !== null && match.fighters[e.winner === 0 ? 1 : 0].hp <= 0 && matchWinner(match) === e.winner) filmIn = FATALITY_IN;
+      break;
     case "matchEnd":
-      replay = match.winner === null ? null : tape.replay(match);
-      if (!replay) playNamed("win");
+      if (!filmed) playNamed("win");
       if (mode !== "online") resultsIn = mode === "demo" ? 2.5 : 1.6;
       break;
   }
@@ -331,8 +365,13 @@ function updateMenu(dt: number, now: Input): void {
 
 function updateFight(dt: number, now: Input): void {
   if (!match) return;
-  if (replay) return updateReplay(dt, now);
-  let moved = mode === "online" ? dt : 0;
+  if (film) return updateFilm(dt, now);
+  if (filmIn > 0 && (filmIn -= dt) <= 0 && matchWinner(match) != null) {
+    film = new Fatality(match, matchWinner(match)!, view.calm);
+    filmed = true;
+    ui.setFilm(true);
+    return updateFilm(0, now);
+  }
   if (mode === "online") {
     // Player two sees the ring from the other side, so their left and right are swapped.
     online.input(viewer === 0 ? now : { ...now, x: -now.x });
@@ -350,7 +389,6 @@ function updateFight(dt: number, now: Input): void {
     carry = Math.min(carry + dt * (slow > 0 ? 0.35 : 1), 5 / FPS);
     while (carry >= 1 / FPS) {
       carry -= 1 / FPS;
-      moved += 1 / FPS;
       if (training) {
         const landed = stepTraining(training, match, now, Math.random);
         match.events.forEach(react);
@@ -372,10 +410,6 @@ function updateFight(dt: number, now: Input): void {
   // The server's updates can step back a little, and nothing should sound twice.
   entered = Math.max(entered, match.t);
   for (const { sound, gain } of alerts.check(match, viewer)) playNamed(sound, gain);
-  if (moved > 0 && !training && !replay) {
-    tape.record(match, unrecorded, moved);
-    unrecorded = [];
-  }
   ui.drawHud(match, dt);
   if (training) {
     ui.drawTraining(training);
@@ -416,7 +450,7 @@ function frame(time: number): void {
   else walkMenu(now);
   last = now;
 
-  if (replay) view.drawReplay(replay.match, time / 1000, dt * replay.speed, dt, replay.progress);
+  if (film && match) view.drawFatality(match, film, time / 1000, dt);
   else if (match && screen !== "waiting") view.drawMatch(match, time / 1000, dt);
   else view.drawMenu(time / 1000, dt, screen === "waiting");
   // Each player hears their own fighter's theme, so two screens side by side can differ.
@@ -428,7 +462,7 @@ window.addEventListener("pointerdown", () => {
   unlockAudio();
   idle = 0;
   if (mode === "demo" && screen === "fight") openMenu();
-  else if (replay && replay.age > SKIP_AFTER) endReplay();
+  else if (film && film.age > SKIP_AFTER) endFilm();
 });
 window.addEventListener("keydown", (e) => {
   unlockAudio();

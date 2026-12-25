@@ -61,14 +61,18 @@ You are always on the left of your own screen, so D is always toward your oppone
 Each fighter makes a short entrance before round one, and has a win line for the receipt. Every fighter has their own music
 too. You hear yours and your opponent hears theirs.
 
-The K.O. that wins a match is shown again in slow motion before the results. Punch or kick skips it.
+A K.O. that wins the match ends in a Foodality: one enormous blow, frozen in black and white like a comic, then
+something only that food would do, and then their dish on the loser's head. Burger flips them on a grill, Ice Cream freezes
+them solid and taps the block, and Boba Tea slurps them up a straw.
+Punch or kick skips it.
 
 Player one always wears red gloves and the usual flavor. Player two wears blue gloves and the second flavor, so a
 player one Ice Cream is strawberry and a player two Ice Cream is matcha. Only training lets you switch flavors.
 
 Every fighter sounds like the food they are when hit, and climbs in pitch as a combo grows. Their crumbs and sauce end up
 on the plate until the next round. Each finisher has its own sound too. A chime and a glowing ring mean a finisher is ready.
-If your computer is set to reduce motion, there is no camera shake, less flies about and the big effects stay still.
+If your computer is set to reduce motion, there is no camera shake, less flies about and the big effects stay
+still. A Foodality then freezes on one flat color, without the switches between black and white.
 
 After 45 idle seconds on the menu, two bots play a demo.
 
@@ -85,7 +89,9 @@ Matches live in memory on one server, so a restart or new deploy ends them.
 | Fighter foods, stats, finishers | `src/data/fighters.ts` |
 | Combos, kicks, jump and duck attacks | `src/game/moves.ts` |
 | Training drills and dummy | `src/game/training.ts` |
-| Replay length and speed | top of `src/replay.ts` |
+| Foodalities: blow, lettering and name for each fighter | `src/data/fatalities.ts` |
+| What each fighter does with the loser, and with what | `src/view/trips.ts` and `src/view/props.ts` |
+| Foodality timing, and the parts they all share | `src/view/fatality.ts` |
 | How fighters look | `src/view/looks.ts` |
 | Expressions, and when each shows | `src/view/face.ts` |
 | Soft shapes that melt together | `src/view/melt.ts` |

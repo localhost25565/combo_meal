@@ -28,7 +28,7 @@ button { cursor: pointer; }
 /* White with a dark edge, so it shows on the dark panels and on the pale plate. */
 button:focus-visible, input:focus-visible { outline: 0.1875rem solid #fff; outline-offset: 0.125rem; box-shadow: 0 0 0 0.4375rem var(--ink); position: relative; z-index: 1; }
 
-.menu, .waiting, .hud, .results, .demo-note, .replay-note, .coach, .prompt { display: none; }
+.menu, .waiting, .hud, .results, .demo-note, .film, .coach, .prompt { display: none; }
 [data-screen="menu"] .menu, [data-screen="results"] .results { display: flex; }
 [data-screen="waiting"] .waiting, [data-screen="fight"] .hud { display: grid; }
 [data-screen="fight"][data-demo="true"] .demo-note { display: block; }
@@ -171,13 +171,21 @@ kbd { font: 700 1rem/1 var(--body); min-width: 1.8125rem; padding: 0.375rem 0.5r
 .steps .hit kbd, .landed .steps kbd { background: var(--calamansi); box-shadow: 0 0.1875rem 0 #869a1c; }
 .prompt p { color: var(--lilac); }
 
-/* Replay: black bars like a film, with the fight in between. */
-[data-screen="fight"][data-replay="true"] .hud { display: none; }
-[data-screen="fight"][data-replay="true"] .replay-note { display: flex; }
-.replay-note { position: absolute; inset: 0; justify-content: space-between; align-items: flex-end; padding: 0 clamp(1rem, 2.6vw, 2.5rem); border-block: solid var(--ink); border-block-width: 9vh; }
-.replay-note > * { height: 9vh; margin-bottom: -9vh; display: flex; align-items: center; gap: 0.625rem; }
-.replay-note strong { font: 400 clamp(1.3rem, 2.6vw, 2rem)/1 var(--display); color: var(--calamansi); }
-[data-demo="true"] .replay-note span { visibility: hidden; }
+/* The scene that ends a match: black bars like a film, comic-book lettering and the name of the dish. */
+[data-screen="fight"][data-film="true"] :is(.hud, .tip, .call) { display: none; }
+[data-screen="fight"][data-film="true"] .film { display: block; }
+.film { position: absolute; inset: 0; border-block: solid var(--ink); border-block-width: 9vh; }
+.film .skip { position: absolute; right: clamp(1rem, 2.6vw, 2.5rem); bottom: -9vh; height: 9vh; display: flex; align-items: center; gap: 0.625rem; opacity: 0; transition: opacity 0.3s; }
+.film.can-skip .skip { opacity: 1; }
+[data-demo="true"] .film .skip { visibility: hidden; }
+/* Low down, to leave the faces clear. */
+.word { position: absolute; bottom: 0; left: 50%; translate: -50% 0; rotate: -6deg; font: 400 clamp(3rem, min(13vw, 22vh), 14rem)/1 var(--display); color: var(--mango); -webkit-text-stroke: 0.16em var(--ink); paint-order: stroke fill; text-shadow: 0.05em 0.09em 0 var(--ink); white-space: nowrap; }
+.word.on { animation: slap 0.12s ease-out; }
+.feast { position: absolute; inset: auto 0 -2vh; text-align: center; font: 400 clamp(0.9rem, 2.8vw, 2.8rem)/1.1 var(--display); -webkit-text-stroke: 0.2em var(--ink); paint-order: stroke fill; }
+.feast span, .feast strong { display: block; }
+.feast strong { font-weight: 400; font-size: 1.9em; line-height: 1; color: var(--calamansi); text-shadow: 0 0.09em 0 var(--ink); text-wrap: balance; }
+.feast.on { animation: pop 0.2s ease-out; }
+@keyframes slap { from { scale: 1.5; } }
 
 /* Results: a receipt that prints itself. */
 .results { position: absolute; inset: 0; justify-content: space-between; align-items: stretch; gap: 2rem; padding: 0 clamp(1rem, 7vw, 7.5rem) 0 clamp(1rem, 2.6vw, 2.5rem); }
@@ -217,7 +225,7 @@ kbd { font: 700 1rem/1 var(--body); min-width: 1.8125rem; padding: 0.375rem 0.5r
   .coach button { padding-block: 0.1875rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .receipt, .call.on, .combo.on, .clock.late, :is(.hurt, .hurt-more) :is(.portrait, .hp) { animation: none; }
+  .receipt, .call.on, .word.on, .feast.on, .combo.on, .clock.late, :is(.hurt, .hurt-more) :is(.portrait, .hp) { animation: none; }
 }
 @media (max-height: 640px) {
   .coach button { padding-block: 0.125rem; }

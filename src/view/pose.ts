@@ -118,7 +118,7 @@ const attacks: Record<Anim, [Pose, Pose]> = {
 };
 
 /** Finishers that lay the loser down. The rest leave them standing. */
-const servedFlat = new Set<string>(["stack", "frank", "pizza"]);
+export const servedFlat = new Set<string>(["stack", "frank", "pizza"]);
 
 /** Extra turn, in radians, for attacks that spin. */
 export function spinFor(f: Fighter): number {
