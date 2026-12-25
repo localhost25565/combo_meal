@@ -23,7 +23,7 @@ export const skins: Record<FighterId, Skin> = {
     // Every fry is modelled in both cuts, and this flavor swaps one for the other.
     name: "Crinkle Cut Fries",
     usual: "Straight Cut Fries",
-    paint: { "#ffd15c": "#ffbe3d", "#f7b733": "#ee9a2b", "#e0394a": "#128f80", "#b3202f": "#0b665c", "#d3202f": "#fff3da" },
+    paint: { "#ffd15c": "#f7a531", "#f7b733": "#e0821f", "#e0394a": "#ffdc26", "#b3202f": "#d9a406", "#d3202f": "#fff3da" },
   },
   frank: {
     // The batter is modelled with the sausage and only shows in this flavor.
