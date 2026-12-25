@@ -28,6 +28,7 @@ const looks: Record<FighterId, (side: Side) => Rig> = {
     const rig = makeRig({
       hip: 0.66, legRadius: 0.13, armLength: 0.8, armRadius: 0.13, shoulder: [0.45, 0.59], headY: 1.01,
       limb: "#c98a55", leg: "#1f56a0", handSize: 0.2, shoe: "#f3d34a", seat: [0.35, 0.17, 0.33],
+      bulk: join(0.02, egg([0, 0.35, 0], [0.52, 0.5, 0.52]), orb([0, 1.03, 0], 0.3)), under: 0.16, back: 0.5, neck: 0.7,
     });
     const { torso, head } = rig;
     torso.add(mesh(softLathe([[0, -0.11], [0.33, -0.1], [0.45, -0.02], [0.45, 0.08], [0.38, 0.13], [0, 0.13]]), toon("#e0a04c")));
@@ -82,6 +83,7 @@ const looks: Record<FighterId, (side: Side) => Rig> = {
       // Packed fries barely move, or they would poke through the carton.
       neck: 0.25,
       limb: "#ffd15c", leg: "#ffd15c", handSize: 0.17, shoe: "#ffffff",
+      bulk: slab([[-0.29, -0.21], [0.29, -0.21], [0.44, 0.72], [-0.44, 0.72]], -0.28, 0.24, 0.05), under: 0.21, back: 0.28,
     });
     const { torso, head } = rig;
     const carton = new THREE.Group();
@@ -127,6 +129,7 @@ const looks: Record<FighterId, (side: Side) => Rig> = {
     const rig = makeRig({
       hip: 0.86, legRadius: 0.085, armLength: 0.98, armRadius: 0.08, shoulder: [0.28, 0.6], headY: 1, neck: 0.4,
       limb: "#d0503a", leg: "#3b4fa8", handSize: 0.14, shoe: "#ffffff",
+      bulk: stick([0, 0.02, 0], [0, 1.1, 0], 0.27, 0.26), under: 0.27, back: 0.29,
     });
     const { torso, head } = rig;
     torso.add(mesh(pill(0.25, 0.94), toon("#d0503a"), [0, 0.5, 0]));
@@ -162,6 +165,7 @@ const looks: Record<FighterId, (side: Side) => Rig> = {
     const rig = makeRig({
       hip: 0.56, legRadius: 0.12, armLength: 0.66, armRadius: 0.12, shoulder: [0.5, 0.53], headY: 0.86,
       limb: "#fff4e2", leg: "#fff4e2", handSize: 0.19, shoe: "#f0567c",
+      bulk: egg([0, 0.34, 0], [0.64, 0.58, 0.64]), under: 0.22, back: 0.6,
     });
     const { torso, head } = rig;
     torso.add(mesh(softLathe([[0, -0.2], [0.4, -0.16], [0.6, 0.06], [0.64, 0.32], [0.54, 0.62], [0.32, 0.84], [0.12, 0.93], [0, 0.94]]), toon("#fff4e2")));
@@ -188,14 +192,13 @@ const looks: Record<FighterId, (side: Side) => Rig> = {
     const rig = makeRig({
       hip: 0.8, legRadius: 0.09, armLength: 0.78, armRadius: 0.08, shoulder: [0.32, 0.47], headY: 0.82,
       limb: "#8f5b3d", leg: "#2b57a8", handSize: 0.155, shoe: "#8fe3ff",
+      bulk: join(0.02, stick([0, 0.05, 0], [0, 0.4, 0], 0.27, 0.29), orb([0, 0.88, 0], 0.27)), under: 0.21, back: 0.3, hips: 0.13, legFlare: 0.1,
     });
     const { torso, head } = rig;
-    batter(torso, "chicken", join(0.12, stick([0, 0.08, 0], [0, 0.35, 0], 0.235, 0.265), stick([0, 0.5, 0], [0, 0.72, 0], 0.15, 0.13)), [-0.38, -0.22, -0.38], [0.38, 0.9, 0.38], around(30, 0.02, 0.52), 0.07);
-    torso.add(mesh(softLathe([[0, -0.24], [0.17, -0.2], [0.27, -0.08], [0.285, 0.0], [0.265, 0.025], [0.2, 0.02]]), toon("#3f7fe0")));
+    batter(torso, "chicken", join(0.12, stick([0, 0.05, 0], [0, 0.35, 0], 0.275, 0.265), stick([0, 0.5, 0], [0, 0.72, 0], 0.15, 0.13)), [-0.38, -0.32, -0.38], [0.38, 0.9, 0.38], around(34, -0.1, 0.52), 0.07);
     head.add(mesh(ball(0.22), toon("#8f5b3d")));
     // A crunchy hood that leaves the face clear.
     batter(head, "hood", egg([0, 0.075, -0.05], [0.245, 0.235, 0.225]), [-0.38, -0.25, -0.38], [0.38, 0.42, 0.34], behind(34, [0, 0.075, -0.05], 0.3), 0.068);
-    for (const s of [-1, 1]) head.add(mesh(ball(0.085), toon("#3f7fe0"), [s * 0.24, 0, 0]));
     rig.face = makeFace(head, [0, -0.02, 0.205], { gap: 0.083, size: 0.06, skin: "#8f5b3d" });
     const drumstick = () => {
       const drum = new THREE.Group();
@@ -212,6 +215,7 @@ const looks: Record<FighterId, (side: Side) => Rig> = {
     const rig = makeRig({
       hip: 0.6, legRadius: 0.11, armLength: 0.74, armRadius: 0.1, shoulder: [0.38, 0.42], headY: 0.92,
       limb: "#ffab45", leg: "#ffab45", handSize: 0.18, shoe: gloveColors[side],
+      bulk: join(0.02, orb([0, 0.27, 0], 0.48), orb([0, 0.92, 0], 0.34)), under: 0.2, back: 0.5, neck: 0.6,
     });
     const { torso, head } = rig;
     const orange: [string, string] = ["#f58220", "#ffab45"];
@@ -244,7 +248,8 @@ const looks: Record<FighterId, (side: Side) => Rig> = {
   cone(side) {
     const rig = makeRig({
       hip: 0.78, legRadius: 0.085, armLength: 0.78, armRadius: 0.08, shoulder: [0.33, 0.45], headY: 0.8,
-      limb: "#e0a458", leg: "#e0a458", handSize: 0.15, shoe: gloveColors[side], seat: [0.25, 0.16, 0.2],
+      limb: "#e0a458", leg: "#e0a458", handSize: 0.15, shoe: gloveColors[side],
+      bulk: join(0.02, stick([0, 0, 0], [0, 0.45, 0], 0.2, 0.35), orb([0, 0.85, 0], 0.32)), under: 0.21, back: 0.36, hips: 0.13, neck: 0.5,
     });
     const { torso, head } = rig;
     const radius = (y: number) => 0.17 + ((y + 0.14) / 0.72) * 0.2;
@@ -283,14 +288,19 @@ const looks: Record<FighterId, (side: Side) => Rig> = {
     return rig;
   },
 
-  // One big slice, point down, with a crust for hair.
+  // One big slice, point down, with a crust for hair and legs of the same dough.
   pizza() {
     const rig = makeRig({
       hip: 0.72, legRadius: 0.09, armLength: 0.78, armRadius: 0.085, shoulder: [0.45, 0.66], headY: 1,
-      limb: "#e0a458", leg: "#3b4fa8", handSize: 0.16, shoe: "#ffffff", seat: [0.27, 0.2, 0.22],
+      limb: "#e0a458", leg: "#e0a458", handSize: 0.16, shoe: "#ffffff",
+      bulk: slab([[0, -0.27], [0.64, 0.98], [0.64, 1.1], [-0.64, 1.1], [-0.64, 0.98]], -0.17, 0.18, 0.06), under: 0.2, back: 0.2, hips: 0.13, legFlare: 0,
     });
     const { torso, head } = rig;
-    torso.add(mesh(once("slice", () => melt(slab([[0, -0.27], [0.64, 0.98], [-0.64, 0.98]], -0.16, 0.1, 0.09), [-0.72, -0.4, -0.22], [0.72, 1.06, 0.16], 0.034)), toon("#e0a458")));
+    // The dough runs down into two hips, so the legs grow out of the slice.
+    torso.add(mesh(once("slice", () => melt(join(0.2,
+      slab([[0, -0.2], [0.64, 0.98], [-0.64, 0.98]], -0.16, 0.1, 0.09),
+      join(0.05, ...[-1, 1].map((s) => stick([s * 0.12, 0.12, -0.03], [s * 0.13, -0.05, -0.015], 0.1, 0.112))),
+    ), [-0.72, -0.4, -0.24], [0.72, 1.06, 0.18], 0.032)), toon("#e0a458")));
     // A blanket of cheese that has started to drip over the edges.
     torso.add(mesh(once("cheese", () => melt(join(0.07,
       slab([[0, -0.2], [0.55, 0.96], [-0.55, 0.96]], 0.03, 0.15, 0.055),
@@ -323,6 +333,7 @@ const looks: Record<FighterId, (side: Side) => Rig> = {
     const rig = makeRig({
       hip: 0.68, legRadius: 0.09, armLength: 0.76, armRadius: 0.085, shoulder: [0.385, 0.5], headY: 0.88,
       limb: "#c99566", leg: "#3a2130", handSize: 0.165, shoe: "#7a4ed1",
+      bulk: stick([0, 0.06, 0], [0, 0.65, 0], 0.3, 0.43), under: 0.22, back: 0.42, neck: 0.4,
     });
     const { torso, head } = rig;
     const radius = (y: number) => 0.27 + ((y + 0.16) / 0.92) * 0.13;
@@ -351,6 +362,7 @@ const looks: Record<FighterId, (side: Side) => Rig> = {
     const rig = makeRig({
       hip: 0.6, legRadius: 0.1, armLength: 0.72, armRadius: 0.1, shoulder: [0.5, 0.42], headY: 0.85,
       limb: "#d08a3c", leg: "#d08a3c", handSize: 0.17, shoe: "#8a4d26",
+      bulk: egg([0, 0.4, 0], [0.59, 0.59, 0.23]), under: 0.17, back: 0.22,
     });
     const { torso } = rig;
     const y = DONUT.middle;
@@ -366,6 +378,7 @@ function isaw(side: Side): Rig {
   const rig = makeRig({
     hip: 0.84, legRadius: 0.075, armLength: 1, armRadius: 0.07, shoulder: [0.28, 0.59], headY: 0.94,
     limb: "#dd9455", leg: "#dd9455", handSize: 0.13, shoe: gloveColors[side],
+      bulk: join(0.02, egg([0, 0.3, 0], [0.36, 0.52, 0.16]), orb([0, 0.98, 0], 0.27)), under: 0.2, back: 0.2,
   });
   const { torso, head } = rig;
   // Rows running side to side, joined at alternate ends.

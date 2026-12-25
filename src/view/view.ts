@@ -51,6 +51,15 @@ function openness(f: Fighter, aside: number): number {
   return f.move === "finisher" ? 0 : 0.35;
 }
 
+const middle = new THREE.Vector3();
+
+/** How far a fighter's body or head sticks out from where they stand, along `way`. */
+function frontOf(rig: Rig, way: THREE.Vector3): number {
+  const { root, torso, build } = rig;
+  const out = (height: number, radius: number) => torso.localToWorld(middle.set(0, height, 0)).sub(root.position).dot(way) + radius;
+  return Math.max(out(build.headY * 0.4, build.back * 0.85), out(build.headY, Math.min(build.back, 0.28)));
+}
+
 const damp = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
 export class View {
@@ -66,6 +75,8 @@ export class View {
   private eye = new THREE.Vector3(0, 1.6, 7);
   private target = new THREE.Vector3(0, 1, 0);
   private quake = 0;
+  /** How much further apart the fighters are drawn than they really are, so their bodies do not run into each other. */
+  private spread = 0;
   /** The camera is on a replay, so it cuts to and from there instead of flying. */
   private filming = false;
   private zoom = 0;
@@ -164,7 +175,7 @@ export class View {
   }
 
   drawMatch(match: Match, time: number, dt: number): void {
-    for (const f of match.fighters) this.drawFighter(match, f, time, dt);
+    this.drawFighters(match, time, dt);
 
     const [a, b] = match.fighters;
     const side = this.lens();
@@ -202,7 +213,7 @@ export class View {
    * `progress` goes from 0 to 1 and swings the camera round.
    */
   drawReplay(match: Match, time: number, dt: number, real: number, progress: number): void {
-    for (const f of match.fighters) this.drawFighter(match, f, time, dt);
+    this.drawFighters(match, time, dt);
     const [a, b] = match.fighters;
     const side = this.lens();
     const winner = a.hp > 0 ? a : b;
@@ -229,15 +240,34 @@ export class View {
     return { x: 0, z: this.viewer === 0 ? 1 : -1 };
   }
 
+  private drawFighters(match: Match, time: number, dt: number): void {
+    const [a, b] = match.fighters;
+    const [one, two] = this.actors;
+    const gap = Math.hypot(b.x - a.x, b.z - a.z);
+    const level = [a, b].every((f) => f.state !== "launched" && f.state !== "down" && f.state !== "ko");
+    let goal = 0;
+    // Someone in the air passes over, and someone on the floor is stepped around.
+    if (one && two && gap > 0.05 && level && Math.abs(a.y - b.y) < 0.5) {
+      const way = new THREE.Vector3((b.x - a.x) / gap, 0, (b.z - a.z) / gap);
+      goal = THREE.MathUtils.clamp(frontOf(one.rig, way) + frontOf(two.rig, way.clone().negate()) - gap, 0, 0.9);
+    }
+    this.spread += (goal - this.spread) * damp(goal > this.spread ? 30 : 8, dt);
+    for (const f of match.fighters) this.drawFighter(match, f, time, dt);
+  }
+
   private drawFighter(match: Match, f: Fighter, time: number, dt: number): void {
     const actor = this.actors[f.side];
     if (!actor) return;
     const { root } = actor.rig;
     const follow = damp(38, dt);
+    const rival = match.fighters[f.side === 0 ? 1 : 0];
+    const gap = Math.hypot(rival.x - f.x, rival.z - f.z) || 1;
+    const x = f.x - ((rival.x - f.x) / gap) * this.spread * 0.5;
+    const z = f.z - ((rival.z - f.z) / gap) * this.spread * 0.5;
     // A new round teleports fighters back to their marks; do not slide them there.
-    const jump = Math.hypot(root.position.x - f.x, root.position.z - f.z) > 1.4;
-    root.position.x += (f.x - root.position.x) * (jump ? 1 : follow);
-    root.position.z += (f.z - root.position.z) * (jump ? 1 : follow);
+    const jump = Math.hypot(root.position.x - x, root.position.z - z) > 1.4;
+    root.position.x += (x - root.position.x) * (jump ? 1 : follow);
+    root.position.z += (z - root.position.z) * (jump ? 1 : follow);
     root.position.y += (f.y - root.position.y) * (jump ? 1 : follow);
 
     const lens = this.lens();
@@ -256,7 +286,6 @@ export class View {
     if (match.hitstop === 0 || f.t < 2) blend(actor.pose, goal.pose, damp(goal.speed, dt));
     applyPose(actor.rig, actor.pose);
     // Faces keep moving while a hit freezes the action, so the reaction shows.
-    const rival = match.fighters[f.side === 0 ? 1 : 0];
     if (actor.rig.face) makeExpression(actor.rig.face, moodFor(f, time, rival), damp(FACE_SPEED, dt));
 
     const { body } = actor.rig;
