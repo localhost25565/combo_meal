@@ -114,35 +114,35 @@ const looks: Record<FighterId, () => Rig> = {
     return rig;
   },
 
-  // Tall and lanky, a sausage in an open bun jacket. As a corn dog, it wears batter and has a stick on top.
+  // Tall and lanky, a sausage on a stick. As a corn dog, it wears a coat of batter.
   frank() {
     const rig = makeRig({
-      hip: 0.86, legRadius: 0.085, armLength: 0.98, armRadius: 0.08, shoulder: [0.35, 0.56], headY: 1,
-      limb: "#eebc74", leg: "#3b4fa8", handSize: 0.14, shoe: "#ffffff",
+      hip: 0.86, legRadius: 0.085, armLength: 0.98, armRadius: 0.08, shoulder: [0.33, 0.56], headY: 1,
+      limb: "#d0503a", leg: "#3b4fa8", handSize: 0.14, shoe: "#ffffff",
     });
     const { torso, head } = rig;
-    torso.add(mesh(pill(0.23, 0.98), toon("#d0503a"), [0, 0.5, 0]));
-    for (const s of [-1, 1]) {
-      const bun = mesh(pill(0.17, 0.46), toon("#eebc74"), [s * 0.21, 0.32, -0.05]);
-      bun.scale.z = 1.25;
-      torso.add(usualOnly(bun));
+    torso.add(mesh(pill(0.25, 0.94), toon("#d0503a"), [0, 0.5, 0]));
+    // Grilled score marks down both sides.
+    for (const s of [-1, 1]) for (const y of [0.08, 0.26, 0.44, 0.62]) {
+      const score = [0.45, 0.8, 1.15].map((a, n): [number, number, number] => [s * Math.sin(a) * 0.252, y + n * 0.05, Math.cos(a) * 0.252]);
+      torso.add(mesh(ribbon(score, 0.018), toon("#8f2a1e"), [0, 0, 0], { inked: false, shadow: false }));
     }
     const mustard = (z: number) => {
       const squiggle: [number, number, number][] = Array.from({ length: 9 }, (_, i) => [i % 2 ? 0.075 : -0.075, 0.02 + i * 0.075, z]);
       return mesh(ribbon(squiggle, 0.026), toon("#ffce2e"), [0, 0, 0], { inked: false });
     };
-    torso.add(usualOnly(mustard(0.232)), secondOnly(mustard(0.29)));
+    torso.add(usualOnly(mustard(0.252)), secondOnly(mustard(0.29)));
     torso.add(secondOnly(mesh(softLathe([[0, -0.27], [0.17, -0.24], [0.28, -0.08], [0.3, 0.2], [0.295, 0.6], [0.26, 0.82], [0.2, 0.92]]), toon("#d0503a"))));
-    torso.add(secondOnly(mesh(tube(0.045, 0.045, 0.5, 12), toon("#f3dcae"), [0, 1.36, 0])));
-    const band = mesh(new THREE.TorusGeometry(0.232, 0.04, 8, 32), toon("#3b4fa8"), [0, 0.09, 0]);
+    torso.add(mesh(tube(0.045, 0.045, 0.5, 12), toon("#f3dcae"), [0, 1.36, 0]));
+    const band = mesh(new THREE.TorusGeometry(0.25, 0.04, 8, 32), toon("#3b4fa8"), [0, 0.09, 0]);
     band.rotation.x = Math.PI / 2;
     head.add(band);
     for (const s of [-1, 1]) {
-      const tail = mesh(box(0.06, 0.26, 0.02, 0.01), toon("#3b4fa8"), [s * 0.05, -0.02, -0.25]);
+      const tail = mesh(box(0.06, 0.26, 0.02, 0.01), toon("#3b4fa8"), [s * 0.05, -0.02, -0.27]);
       tail.rotation.z = s * 0.3;
       head.add(tail);
     }
-    addFace(head, [0, -0.05, 0.2], { gap: 0.085, size: 0.055 });
+    addFace(head, [0, -0.05, 0.22], { gap: 0.085, size: 0.055 });
     return rig;
   },
 

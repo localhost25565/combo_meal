@@ -15,7 +15,7 @@ type Actor = { id: FighterId; skin: Skin | null; rig: Rig; pose: Pose; ice: THRE
 const crumbColors: Record<FighterId, string[]> = {
   stack: ["#e0a04c", "#7ccf4a", "#ffc93c", "#6d3a24"],
   crinkle: ["#ffd15c", "#f7b733", "#ffffff", "#e0394a"],
-  frank: ["#d0503a", "#ffce2e", "#eebc74"],
+  frank: ["#d0503a", "#ffce2e", "#8f2a1e"],
   hala: ["#eefaff", "#8d5be0", "#ff7aa2", "#3fb768"],
   lakan: ["#e3ab4f", "#b87a2b", "#7ccf4a"],
   pao: ["#fff4e2", "#f0567c", "#e6cfa9"],
