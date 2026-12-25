@@ -123,10 +123,13 @@ kbd { font: 700 1rem/1 var(--body); min-width: 1.8125rem; padding: 0.375rem 0.5r
 .guarding .guard { opacity: 1; }
 .guard-fill { background: #8fe3ff; }
 .clock { font: 400 clamp(2rem, 4.4vw, 3.6rem)/1 var(--display); min-width: 2.1em; text-align: center; padding: 0.625rem 0.5rem; border-radius: 0.75rem; background: var(--ink); }
-.clock.late { background: var(--gulaman); }
+.clock.late { background: var(--gulaman); animation: pulse 1s ease-out infinite; }
+.charged .meter { box-shadow: 0 0 0 0.1875rem var(--mango); }
+.hurt :is(.portrait, .hp) { animation: jolt 0.16s linear; }
+.hurt-more :is(.portrait, .hp) { animation: jolt 0.3s linear; }
 .combo { position: absolute; top: clamp(6.875rem, 21vh, 11.875rem); left: 0; font: 400 1.6rem/1 var(--display); -webkit-text-stroke: 0.4rem var(--ink); paint-order: stroke fill; text-shadow: 0 0.25rem 0 var(--ink); opacity: 0; white-space: nowrap; }
 .theirs .combo { left: auto; right: 0; text-align: right; }
-.combo strong { font-weight: 400; font-size: 4.4rem; color: var(--mango); }
+.combo strong { font-weight: 400; font-size: calc(3.8rem + var(--hits, 2) * 0.24rem); color: var(--mango); }
 .combo span { display: block; margin-top: 0.5rem; color: var(--calamansi); }
 .combo.on { opacity: 1; animation: pop 0.16s ease-out; }
 
@@ -138,6 +141,9 @@ kbd { font: 700 1rem/1 var(--body); min-width: 1.8125rem; padding: 0.375rem 0.5r
 .tip.on { opacity: 1; }
 .tip li { display: flex; align-items: center; gap: 0.5625rem; }
 .demo-note { position: absolute; bottom: 6vh; left: 50%; translate: -50% 0; font: 400 clamp(1.2rem, 2.6vw, 2.2rem)/1.2 var(--display); padding: 0.75rem 1.5rem; background: var(--calamansi); color: var(--ink); border-radius: 0.75rem; white-space: nowrap; }
+/* Not a transform, which already mirrors the portrait on the right. */
+@keyframes jolt { 20% { translate: 0.4rem 0.2rem; } 45% { translate: -0.35rem -0.15rem; } 70% { translate: 0.2rem 0; } }
+@keyframes pulse { from { scale: 1.08; } 40% { scale: 1; } }
 @keyframes pop { from { transform: scale(1.35); } }
 
 /* Training: the move list on the right, and the keys for the current move along the bottom. */
@@ -211,7 +217,7 @@ kbd { font: 700 1rem/1 var(--body); min-width: 1.8125rem; padding: 0.375rem 0.5r
   .coach button { padding-block: 0.1875rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .receipt, .call.on, .combo.on { animation: none; }
+  .receipt, .call.on, .combo.on, .clock.late, :is(.hurt, .hurt-more) :is(.portrait, .hp) { animation: none; }
 }
 @media (max-height: 640px) {
   .coach button { padding-block: 0.125rem; }

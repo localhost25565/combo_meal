@@ -408,10 +408,20 @@ export class UI {
     if (hits < 2) return;
     const { combo } = this.bars[side]!;
     combo.replaceChildren(el("strong", "", String(hits)), " hits", ...(name ? [el("span", "", name)] : []));
+    // Grows with every hit, up to a point.
+    combo.style.setProperty("--hits", String(Math.min(hits, 12)));
     combo.classList.remove("on");
     void combo.offsetWidth;
     combo.classList.add("on");
     this.comboTimers[side] = 1.3;
+  }
+
+  /** Jolts the bars of whoever was hit. */
+  hurt(side: Side, heavy: boolean): void {
+    const { side: bars } = this.bars[side]!;
+    bars.classList.remove("hurt", "hurt-more");
+    void bars.offsetWidth;
+    bars.classList.add(heavy ? "hurt-more" : "hurt");
   }
 
   /** `high` keeps it clear of the fighters. */

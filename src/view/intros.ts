@@ -1,11 +1,11 @@
-import type { sfx } from "../audio.ts";
+import type { SoundName } from "../data/sounds.ts";
 import type { Fighter, FighterId, Match, Side } from "../game/types.ts";
 import type { moods } from "./face.ts";
 import { DONUT } from "./looks.ts";
 import { type Pose, pose, poses } from "./pose.ts";
 
 /** Something heard during an entrance, and how many crumbs fly off with it. */
-export type Cue = { at: number; sound: keyof typeof sfx; puff?: number; height?: number };
+export type Cue = { at: number; sound: SoundName; puff?: number; height?: number };
 
 /** A pose to head for from this frame on. `speed` is how fast to get there. */
 type Beat = { at: number; pose: Pose; speed?: number; mood?: keyof typeof moods };
@@ -77,7 +77,7 @@ export const entrances: Record<FighterId, Entrance> = {
       { at: 20, pose: poses.strikeRight, speed: 46, mood: "smirk" }, { at: 32, pose: poses.strikeLeft, speed: 46, mood: "smirk" },
       { at: 44, pose: poses.strikeBothWind, speed: 30, mood: "windup" }, { at: 54, pose: poses.strikeBoth, speed: 46, mood: "yell" },
     ],
-    cues: [{ at: 10, sound: "block" }, { at: 22, sound: "block" }, { at: 34, sound: "block" }, { at: 56, sound: "hit", puff: 8, height: 0.9 }],
+    cues: [{ at: 10, sound: "stick" }, { at: 22, sound: "stick" }, { at: 34, sound: "stick" }, { at: 56, sound: "hit", puff: 8, height: 0.9 }],
   },
   // Dips itself in the sauce once, then shakes off the drips.
   kwek: {

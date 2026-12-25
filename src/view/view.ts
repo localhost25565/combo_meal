@@ -1,5 +1,7 @@
 import * as THREE from "three";
+import { messOf } from "../data/mess.ts";
 import { type Skin, skinFor } from "../data/skins.ts";
+import { MAX_METER } from "../game/sim.ts";
 import type { Fighter, FighterId, GameEvent, Match, Side } from "../game/types.ts";
 import { Effects, dizzyStars } from "./fx.ts";
 import { makeExpression, moodFor, moods } from "./face.ts";
@@ -10,28 +12,14 @@ import { type Rig, applyPose } from "./rig.ts";
 import { type Serving, makeServing } from "./servings.ts";
 import { DONUT } from "./looks.ts";
 import { type Stage, makeStage } from "./stage.ts";
-import { discard } from "./toon.ts";
+import { discard, mesh, toon } from "./toon.ts";
 
-type Actor = { id: FighterId; skin: Skin | null; rig: Rig; pose: Pose; stars: THREE.Group; shake: number; serving: Serving | null; servingAge: number };
+type Actor = { id: FighterId; skin: Skin | null; rig: Rig; pose: Pose; stars: THREE.Group; glow: THREE.Mesh; shake: number; squash: number; serving: Serving | null; servingAge: number };
 
-const crumbColors: Record<FighterId, string[]> = {
-  stack: ["#e0a04c", "#7ccf4a", "#ffc93c", "#6d3a24"],
-  crinkle: ["#ffd15c", "#f7b733", "#ffffff", "#e0394a"],
-  frank: ["#d0503a", "#ffce2e", "#8f2a1e"],
-  pao: ["#fff4e2", "#f0567c", "#e6cfa9"],
-  dina: ["#d98a35", "#f0b45a", "#b86a24"],
-  kwek: ["#f58220", "#ffab45", "#ffffff", "#ffd23f"],
-  cone: ["#ff9dbd", "#fff3da", "#d9974a", "#6d3a24"],
-  pizza: ["#ffcf4a", "#d9412b", "#d9974a", "#3f9a4a"],
-  boba: ["#3a2130", "#d9a877", "#fff3da"],
-  donut: ["#d08a3c", "#fff0d2", "#b8732c"],
-};
-
-/** The crumbs that fly off this side's fighter. */
-function crumbsOf(match: Match, side: Side): string[] {
-  const paint = skinFor(match, side)?.paint;
-  return crumbColors[match.fighters[side].spec.id].map((color) => paint?.[color] ?? color);
-}
+/** Dust off the plate, a little darker than the plate itself so that it shows. */
+const DUST = "#f0d9cf";
+/** How long the confetti falls, in seconds. */
+const PARTY = 5;
 
 /** How much of the scene the lens takes in from top to bottom, in degrees. */
 const LENS = 36;
@@ -85,13 +73,17 @@ export class View {
   private viewer: Side = 0;
   private spotlight: { side: Side; left: number } | null = null;
   private calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /** Seconds since the match was won. */
+  private party = 0;
+  /** Called when a finisher's dish lands on the loser. */
+  onDish: () => void = () => {};
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia("(pointer: coarse)").matches ? 1.5 : 2));
     this.renderer.shadowMap.enabled = true;
     this.stage = makeStage(this.scene);
-    this.effects = new Effects(this.scene);
+    this.effects = new Effects(this.scene, this.calm);
     const fit = () => {
       this.renderer.setSize(innerWidth, innerHeight, false);
       this.camera.aspect = innerWidth / innerHeight;
@@ -119,7 +111,10 @@ export class View {
     if (!id) return;
     const rig = makeLook(id, skin, side);
     const stars = dizzyStars();
-    rig.root.add(stars);
+    const glow = mesh(new THREE.TorusGeometry(0.62, 0.05, 6, 40), toon("#ffb238", { opacity: 0.85, glow: 0.5 }), [0, 0.05, 0], { inked: false, shadow: false });
+    glow.rotation.x = Math.PI / 2;
+    glow.visible = false;
+    rig.root.add(stars, glow);
     this.scene.add(rig.root);
     const same = old?.id === id ? old : null;
     if (same) {
@@ -127,7 +122,7 @@ export class View {
       rig.root.position.copy(same.rig.root.position);
       rig.root.rotation.copy(same.rig.root.rotation);
     }
-    this.actors[side] = { id, skin, rig, pose: same?.pose ?? restPose(), stars, shake: 0, serving: null, servingAge: 0 };
+    this.actors[side] = { id, skin, rig, pose: same?.pose ?? restPose(), stars, glow, shake: 0, squash: 0, serving: null, servingAge: 0 };
   }
 
   /** The chosen fighter alone on the plate. */
@@ -143,7 +138,7 @@ export class View {
       applyPose(actor.rig, actor.pose);
       if (actor.rig.face) makeExpression(actor.rig.face, moodFor(stand, time), damp(FACE_SPEED, dt));
       actor.rig.body.position.x = 0;
-      actor.stars.visible = false;
+      actor.stars.visible = actor.glow.visible = false;
       this.clearServing(actor);
     }
     this.widen(1);
@@ -152,6 +147,7 @@ export class View {
     this.target.lerp(new THREE.Vector3(0, tall ? 0.35 : 0.6, 0), damp(4, dt));
     this.zoom = 0;
     this.spotlight = null;
+    this.effects.wipe();
     this.render(null, time, dt);
   }
 
@@ -190,8 +186,10 @@ export class View {
 
     let cx = (a.x + b.x) / 2;
     let cz = (a.z + b.z) / 2;
+    if (match.phase !== "matchEnd") this.party = 0;
     if (match.phase === "matchEnd" && match.winner !== null) {
       const w = match.fighters[match.winner];
+      if ((this.party += dt) < PARTY) this.effects.celebrate(w.x, w.z, dt);
       // Frame the winner left of centre, leaving room for the receipt.
       cx = w.x + side.z * 0.75;
       cz = w.z - side.x * 0.75;
@@ -291,7 +289,9 @@ export class View {
 
     const goal = entrance ?? poseFor(f, time);
     if (match.hitstop === 0 || f.t < 2) blend(actor.pose, goal.pose, entrance?.t === 0 ? 1 : damp(goal.speed, dt));
-    applyPose(actor.rig, actor.pose);
+    // Whoever is hit gives like food, and springs back.
+    actor.squash *= Math.exp(-14 * dt);
+    applyPose(actor.rig, actor.squash > 0.005 ? { ...actor.pose, squash: actor.pose.squash + actor.squash } : actor.pose);
     // Faces keep moving while a hit freezes the action, so the reaction shows.
     if (actor.rig.face) makeExpression(actor.rig.face, entrance ? moods[entrance.mood] : moodFor(f, time, rival), damp(FACE_SPEED, dt));
 
@@ -311,9 +311,32 @@ export class View {
     if (actor.shake) actor.rig.body.position.x = (Math.random() - 0.5) * actor.shake * 2;
     else actor.rig.body.position.x = 0;
 
+    this.drawAttack(match, actor, f, dt);
+
+    // A ring of light around anyone whose finisher is ready.
+    actor.glow.visible = f.meter >= MAX_METER && match.phase === "fight" && f.y < 0.1;
+    actor.glow.scale.setScalar(this.calm ? 1 : 1 + Math.sin(time * 5) * 0.06);
+
     actor.stars.visible = f.state === "dizzy";
     actor.stars.position.y = actor.rig.build.hip + actor.rig.build.headY + 0.5;
     actor.stars.rotation.y = time * 6;
+  }
+
+  /** The streak behind a fist or a shoe, and what a finisher leaves behind. */
+  private drawAttack(match: Match, actor: Actor, f: Fighter, dt: number): void {
+    const finisher = f.move === "finisher";
+    const swinging = f.state === "attack" && f.move !== "throw" && !(finisher && f.y > 0.2);
+    // While a hit freezes the action there is nothing to follow.
+    if (match.hitstop > 0) return;
+    this.effects.swooshes.follow(f.side, actor.rig, swinging ? (finisher ? messOf(match, f.side).sauce : "#ffd34d") : null, dt);
+    if (!finisher || match.phase !== "fight") return;
+    const { kind } = f.spec.finisher;
+    if (f.y > 0.2) this.effects.wake({ x: f.x, y: f.y + 0.3, z: f.z }, match, f.side, true, dt);
+    else if (kind === "swirl" || (f.t > 14 && f.t < 60 && (kind === "rush" || kind === "roll"))) {
+      const a = Math.random() * Math.PI * 2;
+      const out = kind === "swirl" ? 0.8 : 0.25;
+      this.effects.wake({ x: f.x - f.hx * 0.3 + Math.cos(a) * out, y: 0.4 + Math.random() * 0.8, z: f.z + Math.sin(a) * out }, match, f.side, false, dt);
+    }
   }
 
   private clearServing(actor: Actor): void {
@@ -340,7 +363,11 @@ export class View {
     group.scale.y = t < 1 ? 1 : 1 - Math.sin(settle * Math.PI) * 0.16;
     if (before < 0.34 && actor.servingAge >= 0.34) {
       this.quake = 0.9;
-      this.effects.crumble({ x: f.x, y: 0.2, z: f.z }, crumbsOf(match, server), 34, 4);
+      const { crumbs, shape, sauce } = messOf(match, server);
+      this.effects.crumble({ x: f.x, y: 0.2, z: f.z }, crumbs, 34, 4, shape);
+      this.effects.splash({ x: f.x, y: 0.3, z: f.z }, sauce, 14, 3.4);
+      this.effects.puff({ x: f.x, y: 0.1, z: f.z }, DUST, 14, 2.4, 0.18);
+      this.onDish();
     }
   }
 
@@ -362,62 +389,107 @@ export class View {
   puff(match: Match, side: Side, { puff, height = 0.1 }: Cue): void {
     if (document.hidden || !puff) return;
     const f = match.fighters[side];
-    this.effects.crumble({ x: f.x, y: height, z: f.z }, crumbsOf(match, side), puff, 2.6);
+    const { crumbs, shape } = messOf(match, side);
+    this.effects.crumble({ x: f.x, y: height, z: f.z }, crumbs, puff, 2.6, shape);
   }
 
   react(match: Match, e: GameEvent): void {
     // A hidden tab never draws, so effects would only pile up until it is opened again.
     if (document.hidden) return;
+    const { effects } = this;
+    const shake = (by: number) => { this.quake = Math.max(this.quake, by); };
     switch (e.type) {
       case "hit": {
-        const colors = crumbsOf(match, e.side);
-        this.effects.crumble(e, colors, e.heavy ? 22 : 9, e.heavy ? 4.2 : 2.6);
-        this.effects.flash(e, "#ffffff", e.heavy ? 0.85 : 0.5);
-        this.effects.flash(e, e.heavy ? "#ffb238" : "#ffe58a", e.heavy ? 0.62 : 0.34, 0.2);
-        this.quake = Math.max(this.quake, e.heavy ? 0.85 : 0.4);
+        const { crumbs, shape, sauce } = messOf(match, e.side);
+        // Bits fly the way the punch was going.
+        const way = -match.fighters[e.side].hx;
+        // From about 0.2 for a jab to 1 for the biggest hits.
+        const might = Math.min(1, e.damage / 18);
+        effects.crumble(e, crumbs, e.heavy ? 14 + might * 14 : 8, e.heavy ? 4.2 : 2.8, shape, way);
+        effects.splash(e, sauce, e.heavy ? 5 + might * 6 : 2, e.heavy ? 3.4 : 2.2, way);
+        effects.flash(e, "#ffffff", e.heavy ? 0.75 + might * 0.35 : 0.5);
+        effects.flash(e, e.heavy ? "#ffb238" : "#ffe58a", e.heavy ? 0.6 + might * 0.2 : 0.34, 0.2);
+        if (e.heavy) {
+          effects.flash(e, "#ffffff", 1.1 + might * 0.5, 0.24, "lines");
+          effects.flash(e, sauce, 0.9 + might * 0.35, 0.22, "ring");
+        }
+        const actor = this.actors[e.side];
+        if (actor) actor.squash = e.heavy ? 0.24 : 0.13;
+        shake(e.heavy ? 0.65 + might * 0.35 : 0.4);
         break;
       }
       case "block":
-        this.effects.flash(e, "#8fe3ff", 0.42);
+        effects.flash(e, "#8fe3ff", 0.42);
+        effects.flash(e, "#c9f3ff", 0.75, 0.22, "shield");
+        effects.crumble(e, ["#8fe3ff", "#ffffff"], 5, 2.2, [0.5, 0.5, 1.4], match.fighters[e.side].hx);
         break;
       case "parry":
-        this.effects.flash(e, "#ffffff", 1.1, 0.28);
-        this.effects.flash(e, "#d4ec4a", 0.8, 0.34);
-        this.quake = Math.max(this.quake, 0.5);
+        effects.flash(e, "#ffffff", 0.9, 0.24);
+        effects.flash(e, "#d4ec4a", 0.65, 0.3);
+        effects.flash(e, "#d4ec4a", 1.45, 0.36, "ring");
+        effects.flash(e, "#ffffff", 1.6, 0.36, "lines");
+        effects.crumble(e, ["#d4ec4a", "#ffffff"], 14, 3.4, [0.5, 0.5, 1.6]);
+        shake(0.5);
         break;
       case "throwBreak":
-        this.effects.flash(e, "#ffb238", 0.9, 0.25);
-        this.quake = Math.max(this.quake, 0.5);
+        effects.flash(e, "#ffb238", 0.9, 0.25);
+        effects.flash(e, "#ffb238", 1.3, 0.3, "ring");
+        shake(0.5);
         break;
       case "slam":
         this.quake = 1.2;
-        this.effects.crumble({ x: e.x, y: 0.1, z: e.z }, ["#fff3e2", "#ff8fb0", "#ffffff"], 30, 4);
+        effects.crumble({ x: e.x, y: 0.1, z: e.z }, ["#fff3e2", "#ff8fb0", "#ffffff"], 24, 4);
+        effects.puff({ x: e.x, y: 0.12, z: e.z }, DUST, 16, 3, 0.15);
+        effects.flash({ x: e.x, y: 0.05, z: e.z }, "#ffffff", 2.4, 0.35, "ring", true);
         break;
+      case "shoot": {
+        const f = match.fighters[e.side];
+        effects.puff({ x: f.x + f.hx * 0.6, y: 1.1, z: f.z }, "#ffffff", 4, 0.9, 0.1);
+        break;
+      }
       case "dash": {
         // Dust kicked up from under the shoes, on the side they push off from.
         const f = match.fighters[e.side];
         const behind = e.back ? 0.3 : -0.3;
-        this.effects.crumble({ x: f.x + f.hx * behind, y: 0.08, z: f.z + 0.1 }, ["#fff3e2", "#ffd9e4", "#ffffff"], 9, 1.7);
+        effects.puff({ x: f.x + f.hx * behind, y: 0.1, z: f.z + 0.1 }, DUST, 9, 1.2, 0.15);
         break;
       }
       case "land":
-        this.quake = Math.max(this.quake, 0.5);
-        this.effects.crumble({ x: e.x, y: 0.1, z: e.z }, ["#ffd9e4", "#ffffff"], 10, 2);
+        shake(0.5);
+        effects.crumble({ x: e.x, y: 0.1, z: e.z }, ["#ffd9e4", "#ffffff"], 6, 2);
+        effects.puff({ x: e.x, y: 0.1, z: e.z }, DUST, 12, 2, 0.16);
         break;
       case "finisher": {
         this.spotlight = { side: e.side, left: 0.42 };
         const f = match.fighters[e.side];
-        this.effects.flash({ x: f.x, y: 1.1, z: f.z }, f.spec.color, 1.5, 0.35);
+        const { crumbs, shape } = messOf(match, e.side);
+        effects.backdrop.show(f.x, 1.2, f.spec.color, 0.5);
+        effects.flash({ x: f.x, y: 1.1, z: f.z }, "#ffffff", 1.9, 0.4, "lines");
+        effects.crumble({ x: f.x, y: 0.4, z: f.z }, crumbs, 18, 3.6, shape);
         break;
       }
       case "guardbreak": {
         const f = match.fighters[e.side];
-        this.effects.flash({ x: f.x, y: 1.2, z: f.z }, "#8fe3ff", 1.3, 0.3);
-        this.quake = 0.9;
+        const at = { x: f.x, y: 1.2, z: f.z };
+        effects.flash(at, "#8fe3ff", 1.3, 0.3);
+        effects.flash(at, "#c9f3ff", 1.7, 0.4, "shield");
+        // The shield goes to pieces.
+        effects.crumble(at, ["#8fe3ff", "#c9f3ff", "#ffffff"], 26, 4, [1.8, 0.3, 1.4]);
+        shake(0.9);
         break;
       }
-      case "ko":
+      case "ko": {
+        const f = match.fighters[e.side];
+        const at = { x: f.x, y: f.y + 1.1, z: f.z };
         this.quake = 1.3;
+        effects.backdrop.show(f.x, 1.2, "#ff5c8a", 0.55);
+        effects.flash(at, "#ffffff", 2.4, 0.5, "lines");
+        effects.flash(at, "#ffb238", 2.2, 0.45, "ring");
+        effects.splash(at, messOf(match, e.side).sauce, 16, 4, -f.hx);
+        break;
+      }
+      case "round":
+        effects.wipe();
         break;
     }
   }

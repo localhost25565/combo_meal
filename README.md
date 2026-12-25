@@ -17,7 +17,7 @@ Then open http://localhost:3000.
 | --- | --- |
 | `bun run dev` | Local server that reloads as you edit |
 | `bun run start` | Production server |
-| `bun test` | Fight engine, balance, online room and fighter personality tests |
+| `bun test` | Fight engine, balance, online room, sound and fighter personality tests |
 | `bun run typecheck` | Type check |
 
 ## Controls
@@ -66,6 +66,10 @@ The K.O. that wins a match is shown again in slow motion before the results. Pun
 Player one always wears red gloves and the usual flavor. Player two wears blue gloves and the second flavor, so a
 player one Ice Cream is strawberry and a player two Ice Cream is matcha. Only training lets you switch flavors.
 
+Every fighter sounds like the food they are when hit, and climbs in pitch as a combo grows. Their crumbs and sauce end up
+on the plate until the next round. Each finisher has its own sound too. A chime and a glowing ring mean a finisher is ready.
+If your computer is set to reduce motion, there is no camera shake, less flies about and the big effects stay still.
+
 After 45 idle seconds on the menu, two bots play a demo.
 
 ## How online play works
@@ -87,6 +91,12 @@ Matches live in memory on one server, so a restart or new deploy ends them.
 | Soft shapes that melt together | `src/view/melt.ts` |
 | Second flavors | `src/data/skins.ts` |
 | Entrances | `src/view/intros.ts` |
+| Sounds: hits for each food, finishers, menus | `src/data/sounds.ts` |
+| Which sound an event plays, and the clock and full bar alerts | `src/sounds.ts` |
+| Crumbs and sauce of each fighter | `src/data/mess.ts` |
+| Hit flashes, dust, steam and confetti | `react` in `src/view/view.ts`, and `src/view/fx.ts` |
+| Streaks behind punches and kicks | top of `src/view/swoosh.ts` |
+| Rays behind finishers and K.O.s | `src/view/backdrop.ts` |
 | Fighter music | `src/data/themes.ts` |
 | Win lines on the receipt | `src/data/lines.ts` |
 | What losers are served in | `src/view/servings.ts` |

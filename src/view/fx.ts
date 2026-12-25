@@ -1,90 +1,141 @@
 import * as THREE from "three";
 import { skinFor } from "../data/skins.ts";
-import type { Match, ShotKind } from "../game/types.ts";
+import { messOf } from "../data/mess.ts";
+import type { Match, ShotKind, Side } from "../game/types.ts";
+import { Backdrop } from "./backdrop.ts";
 import { fry, pineapple } from "./looks.ts";
+import { Stains, Swarm } from "./swarm.ts";
+import { Swooshes } from "./swoosh.ts";
 import { ball, discard, mesh, repaint, ribbon, secondOnly, toon, tube, usualOnly } from "./toon.ts";
 
-type Crumb = { x: number; y: number; z: number; vx: number; vy: number; vz: number; spin: number; size: number; life: number };
-type Flash = { object: THREE.Mesh; age: number; length: number; size: number };
+type Spot = { x: number; y: number; z: number };
+type FlashShape = "burst" | "ring" | "lines" | "shield";
+type Flash = { object: THREE.Mesh; age: number; length: number; size: number; flat: boolean };
 
-const CRUMBS = 260;
+/** Bright bits for the winner. */
+const confetti = ["#d4ec4a", "#ff5c8a", "#ffb238", "#8fe3ff", "#ffffff", "#a77bf5"];
 
-/** Crumbs, hit flashes, projectiles and shockwaves. */
+/** Crumbs, sauce, steam, hit flashes, projectiles and shockwaves. */
 export class Effects {
+  readonly swooshes: Swooshes;
+  readonly backdrop: Backdrop;
   private scene: THREE.Scene;
-  private crumbs: Crumb[] = [];
-  private crumbMesh: THREE.InstancedMesh;
+  /** Fewer loose bits for anyone who asked for less motion. */
+  private share: number;
+  private stains: Stains;
+  private crumbs: Swarm;
+  private drips: Swarm;
+  private puffs: Swarm;
   private flashes: Flash[] = [];
   private shots = new Map<number, THREE.Object3D>();
   private waves = new Map<number, THREE.Mesh>();
-  private spot = new THREE.Object3D();
-  private next = 0;
-  private burstShape = burst();
+  private shapes: Record<FlashShape, THREE.BufferGeometry> = {
+    burst: burst(), ring: new THREE.RingGeometry(0.93, 1, 48), lines: lines(), shield: new THREE.RingGeometry(0.88, 1, 6),
+  };
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, calm: boolean) {
     this.scene = scene;
-    this.crumbMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshToonMaterial(), CRUMBS);
-    this.crumbMesh.frustumCulled = false;
-    for (let i = 0; i < CRUMBS; i++) {
-      this.crumbs.push({ x: 0, y: -9, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, size: 0, life: 0 });
-      this.crumbMesh.setColorAt(i, new THREE.Color("#ffffff"));
-    }
-    scene.add(this.crumbMesh);
+    this.share = calm ? 0.4 : 1;
+    this.stains = new Stains(scene);
+    this.crumbs = new Swarm(scene, new THREE.BoxGeometry(1, 1, 1), 320);
+    this.drips = new Swarm(scene, new THREE.SphereGeometry(1, 8, 6), 160, (drip, color) => {
+      this.stains.add(drip.x, drip.z, drip.size * (2 + Math.random() * 1.6), color);
+      return true;
+    });
+    this.puffs = new Swarm(scene, new THREE.SphereGeometry(1, 10, 8), 90);
+    this.swooshes = new Swooshes(scene);
+    this.backdrop = new Backdrop(scene, calm);
   }
 
-  crumble(at: { x: number; y: number; z: number }, colors: string[], count: number, force: number): void {
-    for (let i = 0; i < count; i++) {
-      const id = this.next++ % CRUMBS;
+  /** `way` is where the blow came from, as -1 or 1 along the ring, and sends most of the bits off that way. */
+  crumble(at: Spot, colors: string[], count: number, force: number, shape: [number, number, number] = [1, 1, 1], way = 0): void {
+    for (let i = 0; i < count * this.share; i++) {
       const a = Math.random() * Math.PI * 2;
       const out = force * (0.3 + Math.random() * 0.7);
-      this.crumbs[id] = {
-        ...at, vx: Math.cos(a) * out, vz: Math.sin(a) * out, vy: force * (0.4 + Math.random() * 0.9),
-        spin: Math.random() * 9, size: 0.04 + Math.random() * 0.07, life: 0.9 + Math.random() * 0.5,
-      };
-      this.crumbMesh.setColorAt(id, new THREE.Color(colors[i % colors.length]));
+      this.crumbs.add({
+        ...at, vx: Math.cos(a) * out + way * force * 0.6 * Math.random(), vz: Math.sin(a) * out, vy: force * (0.4 + Math.random() * 0.9),
+        spin: Math.random() * 9, size: 0.05 + Math.random() * 0.07, shape, life: 0.9 + Math.random() * 0.5,
+      }, colors[i % colors.length]!);
     }
-    if (this.crumbMesh.instanceColor) this.crumbMesh.instanceColor.needsUpdate = true;
   }
 
-  flash(at: { x: number; y: number; z: number }, color: string, size: number, length = 0.16): void {
-    const material = new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false, side: THREE.DoubleSide });
-    const object = new THREE.Mesh(this.burstShape, material);
+  /** Drips of sauce that stain the plate where they land. */
+  splash(at: Spot, color: string, count: number, force: number, way = 0): void {
+    for (let i = 0; i < count * this.share; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const out = force * Math.random() * 0.7;
+      this.drips.add({
+        ...at, vx: Math.cos(a) * out + way * force * Math.random(), vz: Math.sin(a) * out, vy: force * (0.2 + Math.random() * 0.8),
+        size: 0.035 + Math.random() * 0.055, life: 2,
+      }, color);
+    }
+  }
+
+  /** Steam, or dust off the plate. It rolls outward and shrinks away. */
+  puff(at: Spot, color: string, count: number, force: number, size = 0.13): void {
+    for (let i = 0; i < count * this.share; i++) {
+      const a = (i / count) * Math.PI * 2 + Math.random();
+      const out = force * (0.6 + Math.random() * 0.4);
+      this.puffs.add({
+        ...at, vx: Math.cos(a) * out, vz: Math.sin(a) * out, vy: 0.2 + Math.random() * 0.4, fall: -0.7,
+        size: size * (0.6 + Math.random() * 0.7), life: 0.3 + Math.random() * 0.3,
+      }, color);
+    }
+  }
+
+  /** A little of whatever a finisher is made of, left behind as it moves. Call every frame. */
+  wake(at: Spot, match: Match, side: Side, steam: boolean, dt: number): void {
+    // As many a second on a fast screen as on a slow one.
+    if (Math.random() > dt * 45) return;
+    const { crumbs, sauce, shape } = messOf(match, side);
+    const near = (n: number) => n + (Math.random() - 0.5) * 0.45;
+    if (steam) this.puff({ x: near(at.x), y: near(at.y), z: near(at.z) }, "#ffffff", 1, 0.3, 0.12);
+    else {
+      this.splash(at, sauce, 1, 0.9);
+      this.crumble(at, crumbs, 1, 0.9, shape);
+    }
+  }
+
+  /** Falls slowly around the winner. Call every frame. */
+  celebrate(x: number, z: number, dt: number): void {
+    if (Math.random() > dt * 55 * this.share) return;
+    this.crumbs.add({
+      x: x + (Math.random() - 0.5) * 3.6, y: 3.4, z: z + (Math.random() - 0.5) * 2.4,
+      vx: (Math.random() - 0.5) * 0.6, vy: -0.9, vz: 0, fall: 0.25, spin: Math.random() * 9, size: 0.06 + Math.random() * 0.04, shape: [1.5, 0.25, 1], life: 3.4,
+    }, confetti[Math.floor(Math.random() * confetti.length)]!);
+  }
+
+  /** `flat` lies on the plate instead of facing the camera. */
+  flash(at: Spot, color: string, size: number, length = 0.16, shape: FlashShape = "burst", flat = false): void {
+    const material = new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: flat, depthWrite: false, side: THREE.DoubleSide });
+    const object = new THREE.Mesh(this.shapes[shape], material);
     object.position.set(at.x, at.y, at.z);
-    object.rotation.z = Math.random() * 6;
+    object.rotation.z = shape === "shield" ? 0 : Math.random() * 6;
+    if (flat) object.rotation.x = -Math.PI / 2;
     object.renderOrder = 5;
     this.scene.add(object);
-    this.flashes.push({ object, age: 0, length, size });
+    this.flashes.push({ object, age: 0, length, size, flat });
+  }
+
+  /** Clears the plate for a new round. */
+  wipe(): void {
+    this.stains.wipe();
+    this.backdrop.clear();
   }
 
   update(match: Match | null, dt: number, camera: THREE.Camera): void {
-    this.crumbs.forEach((c, i) => {
-      if (c.life > 0) {
-        c.life -= dt;
-        c.vy -= 11 * dt;
-        c.x += c.vx * dt;
-        c.y += c.vy * dt;
-        c.z += c.vz * dt;
-        if (c.y < 0.03 && Math.hypot(c.x, c.z) < 6.4) {
-          c.y = 0.03;
-          c.vy *= -0.35;
-          c.vx *= 0.6;
-          c.vz *= 0.6;
-        }
-      }
-      this.spot.position.set(c.x, c.y, c.z);
-      this.spot.rotation.set(c.spin * c.life * 2, c.spin, 0);
-      this.spot.scale.setScalar(c.life > 0 ? c.size * Math.min(1, c.life * 3) : 0);
-      this.spot.updateMatrix();
-      this.crumbMesh.setMatrixAt(i, this.spot.matrix);
-    });
-    this.crumbMesh.instanceMatrix.needsUpdate = true;
+    for (const each of [this.crumbs, this.drips, this.puffs, this.stains]) each.update(dt);
+    this.swooshes.update(dt, camera);
+    this.backdrop.update(dt, camera);
 
     this.flashes = this.flashes.filter((f) => {
       f.age += dt;
       const t = f.age / f.length;
       const spin = f.object.rotation.z;
-      f.object.quaternion.copy(camera.quaternion);
-      f.object.rotateZ(spin);
+      if (!f.flat) {
+        f.object.quaternion.copy(camera.quaternion);
+        f.object.rotateZ(spin);
+      }
       f.object.scale.setScalar(f.size * (0.45 + Math.sqrt(Math.min(t, 1)) * 0.75));
       const material = f.object.material as THREE.MeshBasicMaterial;
       material.opacity = Math.max(0, 1 - t * t);
@@ -103,9 +154,10 @@ export class Effects {
     }, (object, p) => {
       object.position.set(p.x, p.y, p.z);
       object.children[0]!.rotation[p.kind === "pizza" ? "y" : p.kind === "egg" ? "x" : "z"] += dt * 14;
+      this.wake(p, match!, p.owner, p.kind === "egg", dt);
     });
-    this.sync(this.waves, match?.waves ?? [], () => {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.11, 8, 48), toon("#ffc93c", { opacity: 0.9 }));
+    this.sync(this.waves, match?.waves ?? [], (w) => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.11, 8, 48), toon(messOf(match!, w.owner).sauce, { opacity: 0.9 }));
       ring.rotation.x = Math.PI / 2;
       return ring;
     }, (ring, w) => {
@@ -213,4 +265,21 @@ function burst(): THREE.ShapeGeometry {
     else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
   }
   return new THREE.ShapeGeometry(shape);
+}
+
+/** Thin spikes flying outward, like the lines around a punch in a comic. */
+function lines(): THREE.BufferGeometry {
+  const corners: number[] = [];
+  const reach = [1, 0.7, 0.88, 0.62, 0.95, 0.74, 1.05, 0.66, 0.84, 0.72, 0.98];
+  reach.forEach((r, i) => {
+    const a = (i / reach.length) * Math.PI * 2 + (i % 3) * 0.09;
+    const point = (angle: number, out: number) => corners.push(Math.cos(angle) * out, Math.sin(angle) * out, 0);
+    point(a - 0.035, r * 0.8);
+    point(a + 0.035, r * 0.8);
+    point(a, r * 1.45);
+    point(a + 0.035, r * 0.8);
+    point(a - 0.035, r * 0.8);
+    point(a, 0.5);
+  });
+  return new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(corners, 3));
 }
