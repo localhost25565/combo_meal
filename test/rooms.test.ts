@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { noInput } from "../src/game/sim.ts";
+import { INTRO_FRAMES, noInput } from "../src/game/sim.ts";
 import type { Input } from "../src/game/types.ts";
 import { type ServerMessage, cleanName, encode, fromBits, toBits } from "../src/net/protocol.ts";
 import { Rooms, makePlayer } from "../src/net/rooms.ts";
@@ -120,7 +120,7 @@ describe("rooms", () => {
       const { rooms, a, b } = paired();
       const me = side === 0 ? a : b;
       const x = side === 0 ? 1 : -1;
-      for (let i = 0; i < 100; i++) rooms.step();
+      for (let i = 0; i < INTRO_FRAMES + 16; i++) rooms.step();
       for (const way of [x, 0, x, 0]) {
         me.say({ t: "input", bits: toBits({ ...noInput, x: way }) });
         if (!clumped) for (let i = 0; i < 4; i++) rooms.step();
@@ -138,7 +138,7 @@ describe("rooms", () => {
 
   test("a jump goes the way that was held, even when an earlier turn arrives with it", () => {
     const { rooms, a } = paired();
-    for (let i = 0; i < 100; i++) rooms.step();
+    for (let i = 0; i < INTRO_FRAMES + 16; i++) rooms.step();
     a.say({ t: "input", bits: toBits({ ...noInput, x: -1 }) });
     rooms.step();
     for (const change of [{}, { x: 1, y: 1 }, {}]) a.say({ t: "input", bits: toBits({ ...noInput, ...change }) });
