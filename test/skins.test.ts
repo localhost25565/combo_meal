@@ -28,6 +28,12 @@ describe("gloves", () => {
   }
 });
 
+test("the ice cream's shoes match its gloves, in either flavor", () => {
+  for (const skin of [null, skins.cone]) for (const side of [0, 1] as const) {
+    for (const leg of makeLook("cone", skin, side).legs) expect(colors(leg.end).has(gloveColors[side])).toBe(true);
+  }
+});
+
 describe("second flavors", () => {
   test("two ice creams are strawberry and matcha", () => {
     const m = match("cone", "cone");

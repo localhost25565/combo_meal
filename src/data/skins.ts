@@ -49,7 +49,7 @@ export const skins: Record<FighterId, Skin> = {
   cone: {
     name: "Matcha Ice Cream",
     usual: "Strawberry Ice Cream",
-    paint: { "#ff9dbd": "#a3c65c", "#6d3a24": "#3f6b35", "#35b8cf": "#4f7f34" },
+    paint: { "#ff9dbd": "#a3c65c", "#6d3a24": "#3f6b35", "#35b8cf": "#4f7f34", "#8d5be0": "#3f6b35" },
   },
   pizza: {
     // Its pineapple is modelled with the pizza and only shows in this flavor.

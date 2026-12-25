@@ -2,20 +2,20 @@ import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Skin } from "../data/skins.ts";
 import type { FighterId, Side } from "../game/types.ts";
-import { wearGloves } from "./gloves.ts";
+import { gloveColors, wearGloves } from "./gloves.ts";
 import { type Rig, addFace, makeRig } from "./rig.ts";
 import { ball, box, lathe, mesh, pill, ribbon, repaint, secondOnly, softLathe, toon, tube, usualOnly } from "./toon.ts";
 
 /** Builds a fighter from simple shapes. All of them are food mascots. */
 export function makeLook(id: FighterId, skin: Skin | null = null, side: Side = 0): Rig {
-  const rig = ((skin && secondLooks[id]) ?? looks[id])();
+  const rig = ((skin && secondLooks[id]) ?? looks[id])(side);
   // Gloves put held things in the hands, which must happen before they are repainted.
   wearGloves(rig, side);
   repaint(rig.root, skin?.paint);
   return rig;
 }
 
-const looks: Record<FighterId, () => Rig> = {
+const looks: Record<FighterId, (side: Side) => Rig> = {
   // A masked wrestler whose torso is a stacked burger.
   stack() {
     const rig = makeRig({
@@ -246,11 +246,11 @@ const looks: Record<FighterId, () => Rig> = {
     return rig;
   },
 
-  // A waffle cone with strawberry soft serve for a head.
-  cone() {
+  // A waffle cone with strawberry soft serve for a head, and shoes that match the gloves.
+  cone(side) {
     const rig = makeRig({
       hip: 0.78, legRadius: 0.085, armLength: 0.78, armRadius: 0.08, shoulder: [0.37, 0.48], headY: 0.8,
-      limb: "#e0a458", leg: "#e0a458", handSize: 0.15, shoe: "#6d3a24",
+      limb: "#e0a458", leg: "#e0a458", handSize: 0.15, shoe: gloveColors[side],
     });
     const { torso, head } = rig;
     const radius = (y: number) => 0.17 + ((y + 0.14) / 0.72) * 0.2;
@@ -423,7 +423,7 @@ function isaw(): Rig {
 }
 
 /** Second flavors that are a different dish, not just a repaint. */
-const secondLooks: Partial<Record<FighterId, () => Rig>> = { kwek: isaw };
+const secondLooks: Partial<Record<FighterId, (side: Side) => Rig>> = { kwek: isaw };
 
 /** The donut's ring: its outer radius, and the height of its middle above the hips. */
 export const DONUT = { radius: 0.6, middle: 0.4 };
