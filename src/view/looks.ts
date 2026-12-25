@@ -209,10 +209,10 @@ const looks: Record<FighterId, (side: Side) => Rig> = {
   },
 
   // Quail eggs in bright orange batter on a skewer, served in a paper cup.
-  kwek() {
+  kwek(side) {
     const rig = makeRig({
       hip: 0.6, legRadius: 0.11, armLength: 0.74, armRadius: 0.1, shoulder: [0.46, 0.42], headY: 0.92,
-      limb: "#ffab45", leg: "#ffab45", handSize: 0.18, shoe: "#7a3f1d",
+      limb: "#ffab45", leg: "#ffab45", handSize: 0.18, shoe: gloveColors[side],
     });
     const { torso, head } = rig;
     const batter: [string, string] = ["#f58220", "#ffab45"];
@@ -385,10 +385,10 @@ const looks: Record<FighterId, (side: Side) => Rig> = {
 };
 
 // Grilled isaw folded back and forth along its stick, with long arms to match.
-function isaw(): Rig {
+function isaw(side: Side): Rig {
   const rig = makeRig({
     hip: 0.84, legRadius: 0.075, armLength: 1, armRadius: 0.07, shoulder: [0.36, 0.56], headY: 0.98,
-    limb: "#dd9455", leg: "#dd9455", handSize: 0.13, shoe: "#d3203f",
+    limb: "#dd9455", leg: "#dd9455", handSize: 0.13, shoe: gloveColors[side],
   });
   const { torso, head } = rig;
   // Rows running side to side, joined at alternate ends.
