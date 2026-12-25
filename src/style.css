@@ -1,6 +1,7 @@
-@import "@fontsource/chango/latin-400.css";
-@import "@fontsource/asap-condensed/latin-500.css";
-@import "@fontsource/asap-condensed/latin-700.css";
+/* Not the packages' own stylesheets, which also carry an older copy of each font that no browser we support needs. */
+@font-face { font-family: "Chango"; font-weight: 400; font-display: swap; src: url("@fontsource/chango/files/chango-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Asap Condensed"; font-weight: 500; font-display: swap; src: url("@fontsource/asap-condensed/files/asap-condensed-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Asap Condensed"; font-weight: 700; font-display: swap; src: url("@fontsource/asap-condensed/files/asap-condensed-latin-700-normal.woff2") format("woff2"); }
 
 :root {
   --ink: #1e1138;
