@@ -5,7 +5,7 @@ export class Backdrop {
   private mesh: THREE.Mesh;
   private look = { paint: { value: new THREE.Color() }, strength: { value: 0 }, turn: { value: 0 } };
   private left = 0;
-  private calm: boolean;
+  calm: boolean;
 
   /** `calm` keeps the rays still and faint. */
   constructor(scene: THREE.Scene, calm: boolean) {

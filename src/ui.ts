@@ -6,9 +6,10 @@ import { FPS, MAX_GUARD, MAX_METER, WINS_NEEDED } from "./game/sim.ts";
 import { type DrillStep, type Training, dummyDoing, progress } from "./game/training.ts";
 import type { FighterId, Match, Side } from "./game/types.ts";
 import { NAME_LENGTH } from "./net/protocol.ts";
+import { type Action, actions, botLevels, type BotLevel, codeOf, defaults, isBound, isCalm, keyLabel, labelOf, rebind, settings } from "./settings.ts";
 import type { Portraits } from "./view/portraits.ts";
 
-export type Screen = "menu" | "waiting" | "fight" | "results";
+export type Screen = "menu" | "waiting" | "settings" | "fight" | "results";
 
 export type Handlers = {
   pick(index: number): void;
@@ -24,6 +25,9 @@ export type Handlers = {
   cancel(): void;
   skipInvite(): void;
   mute(): void;
+  settings(): void;
+  /** A setting has changed, and has to be saved and put to use. */
+  changed(): void;
   rematch(): void;
   rename(name: string): void;
 };
@@ -49,7 +53,16 @@ const control = (label: string, ...caps: string[]) => el("li", "", el("span", "c
 
 /** Keys pressed together, joined with a plus, or one key tapped twice. */
 const stepKeys = ({ keys, twice }: DrillStep) =>
-  el("span", "step", ...(twice ? [...keys, ...keys].map(keycap) : keys.flatMap((k, i) => (i ? ["+", keycap(k)] : [keycap(k)]))));
+  el("span", "step", ...(twice ? [...keys, ...keys].map((k) => keycap(keyLabel(k))) : keys.flatMap((k, i) => (i ? ["+", keycap(keyLabel(k))] : [keycap(keyLabel(k))]))));
+
+/** The keys for moves of the player's own. */
+const move = (label: string, ...use: Action[]) => control(label, ...use.map(keyLabel));
+/** A shortcut on the training panel, unless the player fights with that key. */
+const shortcut = (key: string) => (isBound(`Key${key}`) ? "" : keycap(key));
+
+const actionNames: Record<Action, string> = {
+  left: "Back. Twice to dash", right: "Forward. Twice to dash", up: "Jump", down: "Duck", block: "Block and parry", punch: "Punch", kick: "Kick and finisher",
+};
 
 type Bars = { hp: HTMLElement; ghost: HTMLElement; meter: HTMLElement; guard: HTMLElement; wins: HTMLElement; combo: HTMLElement; side: HTMLElement; portrait: HTMLImageElement; dish: HTMLElement };
 
@@ -59,6 +72,9 @@ export class UI {
   private portraits: Portraits;
   private menu = el("section", "menu");
   private waiting = el("section", "waiting");
+  private options = el("section", "settings");
+  /** Stops waiting for a key to be pressed, if that is what the settings are doing. */
+  private stopAsking: (() => void) | null = null;
   private hud = el("section", "hud");
   private results = el("section", "results");
   private call = el("div", "call");
@@ -70,7 +86,8 @@ export class UI {
   /** The scene that ends a match: its lettering, the name of the dish and how to skip it. */
   private word = el("strong", "word");
   private feast = el("div", "feast");
-  private film = el("div", "film", this.word, this.feast, el("span", "skip", keycap("Space"), "Skip"));
+  private skip = el("span", "skip");
+  private film = el("div", "film", this.word, this.feast, this.skip);
   private demoNote = el("p", "demo-note", "Press any key to play");
   private notice = el("p", "notice");
   private tiles: HTMLButtonElement[] = [];
@@ -170,11 +187,12 @@ export class UI {
       el("header", "", el("h1", "", "Kombo Meal"),
         el("ul", "menu-keys", control("Fighter", "A", "D"), control("Buttons", "W", "S"), control("Press", "Space")),
         el("ul", "menu-keys typing", control("Leave the box", "Esc")),
+        button("mute", "Settings", () => handlers.settings()),
         this.muteButton),
       el("div", "middle", this.card, this.play),
       tiles);
     this.call.setAttribute("role", "status");
-    root.append(this.menu, this.waiting, this.hud, this.coach, this.prompt, this.call, this.tip, this.film, this.demoNote, this.results);
+    root.append(this.menu, this.waiting, this.options, this.hud, this.coach, this.prompt, this.call, this.tip, this.film, this.demoNote, this.results);
   }
 
   private portrait(id: FighterId, className = ""): HTMLImageElement {
@@ -185,6 +203,7 @@ export class UI {
   }
 
   show(screen: Screen, demo = false): void {
+    this.stopAsking?.();
     this.root.dataset.screen = screen;
     this.root.dataset.demo = String(demo);
     if (screen !== "fight") {
@@ -193,12 +212,12 @@ export class UI {
     }
     // A first-time guest types their name first. Everyone else can press the main button straight away.
     if (screen === "menu" && this.invite && !this.name.value) this.name.focus();
-    else if (screen === "menu" || screen === "waiting") this.focusMain();
+    else if (screen !== "fight" && screen !== "results") this.focusMain();
     else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   }
 
   private section(): HTMLElement {
-    return { menu: this.menu, waiting: this.waiting, fight: this.hud, results: this.results }[this.root.dataset.screen as Screen];
+    return { menu: this.menu, waiting: this.waiting, settings: this.options, fight: this.hud, results: this.results }[this.root.dataset.screen as Screen];
   }
 
   /** Puts Space and Enter on the screen's main button. */
@@ -219,6 +238,7 @@ export class UI {
     this.root.dataset.film = String(on);
     this.drawFilm(null, null, false);
     if (on) {
+      this.skip.replaceChildren(keycap(keyLabel("punch")), "Skip");
       this.call.classList.remove("on");
       this.tip.classList.remove("on");
     }
@@ -265,13 +285,13 @@ export class UI {
       el("h2", "", f.name),
       el("p", "", f.blurb),
       el("ul", "controls",
-        control("Back and forward. Tap twice to dash", "A", "D"),
-        control("Jump and duck", "W", "S"),
-        control("Hold to block. Tap just before a hit to parry", "Tab"),
-        control("Throw. Beats blocking", "Tab", "Space"),
-        control(`Punch. Keep tapping for ${kit.comboName}`, "Space"),
-        control("Kick. Launches after a punch", "Enter"),
-        control(`Full bar: ${f.finisherName}`, "Enter")));
+        move("Back and forward. Tap twice to dash", "left", "right"),
+        move("Jump and duck", "up", "down"),
+        move("Hold to block. Tap just before a hit to parry", "block"),
+        move("Throw. Beats blocking", "block", "punch"),
+        move(`Punch. Keep tapping for ${kit.comboName}`, "punch"),
+        move("Kick. Launches after a punch", "kick"),
+        move(`Full bar: ${f.finisherName}`, "kick")));
   }
 
   showWaiting(code: string | null): void {
@@ -292,6 +312,114 @@ export class UI {
       button("bot", "Practice instead", () => this.handlers.bot()),
       button("back", "Cancel", () => this.handlers.cancel())));
     this.show("waiting");
+  }
+
+  /** Every setting takes effect, and is saved, as soon as it is changed. */
+  showSettings(note = "", focus = ""): void {
+    this.stopAsking?.();
+    const { changed } = this.handlers;
+    const row = (label: string, part: HTMLElement, id: string) => {
+      part.id = `set-${id}`;
+      const name = el("label", "", label);
+      name.htmlFor = part.id;
+      return el("div", "row", name, part);
+    };
+    const key = (action: Action) => {
+      const b = button("key", keyLabel(action), () => this.askKey(b, action));
+      return row(actionNames[action], b, action);
+    };
+    const slider = (label: string, which: "sound" | "music") => {
+      const range = el("input");
+      Object.assign(range, { type: "range", min: "0", max: "100", step: "5" });
+      range.value = String(settings[which]);
+      range.addEventListener("input", () => {
+        settings[which] = Number(range.value);
+        changed();
+      });
+      return row(label, range, which);
+    };
+    /** A button that steps through its choices. */
+    const choice = (label: string, id: string, now: () => string, next: () => void) => {
+      const b = button("choice", now(), () => {
+        next();
+        b.textContent = now();
+        changed();
+      });
+      return row(label, b, id);
+    };
+    const onOff = (on: boolean) => (on ? "On" : "Off");
+    const bots = Object.keys(botLevels) as BotLevel[];
+    const message = el("p", "note", note);
+    message.setAttribute("role", "status");
+    this.options.replaceChildren(el("div", "settings-panel",
+      el("h2", "", "Settings"),
+      el("section", "", el("h3", "", "Fight keys"), ...actions.map(key)),
+      el("section", "", el("h3", "", "Options"),
+        slider("Sound volume", "sound"),
+        slider("Music volume", "music"),
+        choice("Practice bot", "bot", () => settings.bot, () => { settings.bot = bots[(bots.indexOf(settings.bot) + 1) % bots.length]!; }),
+        choice("Foodality after the last K.O.", "foodality", () => onOff(settings.foodality), () => { settings.foodality = !settings.foodality; }),
+        choice("Less motion and flashing", "calm", () => onOff(isCalm()), () => { settings.calm = !isCalm(); }),
+        choice("Show keys as a fight starts", "tips", () => onOff(settings.tips), () => { settings.tips = !settings.tips; })),
+      message,
+      el("div", "buttons",
+        button("create", "Reset everything", () => {
+          Object.assign(settings, defaults());
+          changed();
+          this.showSettings("Everything is back to how it came.");
+        }),
+        button("go", "Done", () => this.handlers.cancel()))));
+    this.show("settings");
+    if (focus) document.getElementById(`set-${focus}`)?.focus();
+  }
+
+  /** Waits for a key, and gives it to an action. */
+  private askKey(b: HTMLButtonElement, action: Action): void {
+    this.stopAsking?.();
+    const note = this.options.querySelector(".note")!;
+    b.textContent = "Press a key";
+    b.classList.add("asking");
+    note.textContent = "Esc keeps the key you had.";
+    const stop = () => {
+      window.removeEventListener("keydown", hear, true);
+      window.removeEventListener("pointerdown", stop, true);
+      window.removeEventListener("blur", stop);
+      this.stopAsking = null;
+      b.textContent = keyLabel(action);
+      b.classList.remove("asking");
+      note.textContent = "";
+    };
+    const hear = (e: KeyboardEvent) => {
+      // Reloading and the like still work, and are not taken for a choice of key.
+      if ((e.ctrlKey || e.metaKey || e.altKey) && !["Control", "Meta", "Alt"].includes(e.key)) return e.stopImmediatePropagation();
+      // Nobody else hears this press, or it would also press buttons and walk the menu.
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      // The Enter that pressed the button may still be down.
+      if (e.repeat) return;
+      if (e.code === "Escape") return stop();
+      const code = codeOf(e.code);
+      const label = labelOf(code);
+      if (label === null) {
+        note.textContent = "The game can't use that key. Try another.";
+        return;
+      }
+      stop();
+      // Some browsers press a focused button as Space comes back up.
+      const swallow = (up: KeyboardEvent) => {
+        if (codeOf(up.code) === code) up.preventDefault();
+        window.removeEventListener("keyup", swallow, true);
+      };
+      window.addEventListener("keyup", swallow, true);
+      const other = actions.find((a) => a !== action && settings.keys[a] === code);
+      settings.keys = rebind(settings.keys, action, code);
+      this.handlers.changed();
+      this.showSettings(other ? `${label} was taken, so the two keys have traded places.` : "", action);
+    };
+    this.stopAsking = stop;
+    window.addEventListener("keydown", hear, true);
+    window.addEventListener("pointerdown", stop, true);
+    window.addEventListener("blur", stop);
   }
 
   /** The training panel: every move with a tick once landed, and the keys for the current one along the bottom. */
@@ -324,9 +452,9 @@ export class UI {
         press("flavor", "", () => this.handlers.flavor()),
         press("recentre", "", () => this.handlers.recentre()),
         press("leave", "", () => this.handlers.cancel())));
-    this.coach.querySelector(".dummy")!.append(keycap("F"), `Dummy: ${dummyDoing(t)}`);
-    this.coach.querySelector(".flavor")!.append(keycap("C"), "Switch flavor");
-    this.coach.querySelector(".recentre")!.append(keycap("R"), "Back to the middle");
+    this.coach.querySelector(".dummy")!.append(shortcut("F"), `Dummy: ${dummyDoing(t)}`);
+    this.coach.querySelector(".flavor")!.append(shortcut("C"), "Switch flavor");
+    this.coach.querySelector(".recentre")!.append(shortcut("R"), "Back to the middle");
     this.coach.querySelector(".leave")!.append(keycap("Esc"), "Back to menu");
 
     const drill = t.drills[t.current]!;
@@ -337,7 +465,7 @@ export class UI {
       return step;
     });
     this.prompt.replaceChildren(
-      el("div", "prompt-top", keycap("Q"), el("strong", "", drill.name), keycap("E")),
+      el("div", "prompt-top", shortcut("Q"), el("strong", "", drill.name), shortcut("E")),
       el("div", "steps", ...steps),
       el("p", "", drill.hint));
     this.prompt.classList.toggle("landed", t.nextIn > 0);
@@ -367,7 +495,7 @@ export class UI {
         el("div", "bars",
           el("div", "names", el("strong", "", names[f.side]), dish, wins),
           el("div", "hp", ghost, hp),
-          el("div", "low", el("div", "meter", meter, el("span", "", f.side === viewer && !demo ? "Press Enter" : "Finisher ready")), el("div", "guard", guard))),
+          el("div", "low", el("div", "meter", meter, el("span", "", f.side === viewer && !demo ? `Press ${keyLabel("kick")}` : "Finisher ready")), el("div", "guard", guard))),
         combo);
       this.bars.push({ hp, ghost, meter, guard, wins, combo, side, portrait, dish });
     });
@@ -376,14 +504,14 @@ export class UI {
     this.comboTimers = [0, 0];
     this.show("fight", demo);
     this.tip.classList.remove("on");
-    if (demo || training) return;
+    if (demo || training || !settings.tips) return;
     this.tip.replaceChildren(
-      control("Move, tap twice to dash", "A", "D"),
-      control("Jump, duck", "W", "S"),
-      control("Block", "Tab"),
-      control("Throw", "Tab", "Space"),
-      control("Punch, keep tapping", "Space"),
-      control("Kick, or finisher on a full bar", "Enter"));
+      move("Move, tap twice to dash", "left", "right"),
+      move("Jump, duck", "up", "down"),
+      move("Block", "block"),
+      move("Throw", "block", "punch"),
+      move("Punch, keep tapping", "punch"),
+      move("Kick, or finisher on a full bar", "kick"));
     this.tip.classList.add("on");
     this.tipTimer = 9;
   }

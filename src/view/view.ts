@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { messOf } from "../data/mess.ts";
+import { isCalm } from "../settings.ts";
 import { type Skin, skinFor } from "../data/skins.ts";
 import { MAX_METER } from "../game/sim.ts";
 import type { Fighter, FighterId, GameEvent, Match, Side } from "../game/types.ts";
@@ -106,7 +107,7 @@ export class View {
   /** Which fighter this screen belongs to. They always stand on the left. */
   private viewer: Side = 0;
   private spotlight: { side: Side; left: number } | null = null;
-  readonly calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  calm = isCalm();
   /** Seconds since the match was won. */
   private party = 0;
   /** Called when a finisher's dish lands on the loser. */
@@ -128,6 +129,12 @@ export class View {
     };
     addEventListener("resize", fit);
     fit();
+  }
+
+  /** With less motion nothing shakes or flashes, and less flies about. */
+  setCalm(calm: boolean): void {
+    this.calm = calm;
+    this.effects.setCalm(calm);
   }
 
   setViewer(side: Side): void {

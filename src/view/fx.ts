@@ -47,6 +47,11 @@ export class Effects {
     this.backdrop = new Backdrop(scene, calm);
   }
 
+  setCalm(calm: boolean): void {
+    this.share = calm ? 0.4 : 1;
+    this.backdrop.calm = calm;
+  }
+
   /** `way` is where the blow came from, as -1 or 1 along the ring, and sends most of the bits off that way. */
   crumble(at: Spot, colors: string[], count: number, force: number, shape: [number, number, number] = [1, 1, 1], way = 0): void {
     for (let i = 0; i < count * this.share; i++) {

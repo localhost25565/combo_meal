@@ -15,7 +15,7 @@ function follow(t: Training, m: Match, f: number, gap: number): Input {
   const [me, dummy] = m.fighters;
   if (!next || t.nextIn > 0) return noInput;
   const pressed = f % gap < 3;
-  if (next.twice) return { ...noInput, x: pressed ? (next.keys[0] === "D" ? 1 : -1) : 0 };
+  if (next.twice) return { ...noInput, x: pressed ? (next.keys[0] === "right" ? 1 : -1) : 0 };
   if (next.move === "air") return me.y > 0 ? { ...noInput, punch: me.vy < 0 && pressed } : { ...noInput, x: 1, y: f % 2 };
   if (next.move === "parry") {
     if (dummy.state !== "attack" || !dummy.move) return noInput;
@@ -24,7 +24,7 @@ function follow(t: Training, m: Match, f: number, gap: number): Input {
     return { ...noInput, block: dummy.t >= startup - 4 };
   }
   if (at === 0 && dummy.x - me.x > 1.3) return { ...noInput, x: 1 };
-  return { ...noInput, y: next.keys.includes("S") ? -1 : 0, block: next.keys.includes("Tab"), punch: pressed && next.keys.includes("Space"), kick: pressed && next.keys.includes("Enter") };
+  return { ...noInput, y: next.keys.includes("down") ? -1 : 0, block: next.keys.includes("block"), punch: pressed && next.keys.includes("punch"), kick: pressed && next.keys.includes("kick") };
 }
 
 describe("training", () => {

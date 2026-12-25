@@ -8,6 +8,10 @@ let ctx: AudioContext | null = null;
 let master: GainNode;
 /** The music on its own, so it can make way for the big moments. It goes through the master like everything else. */
 let music: GainNode;
+/** How loud the player wants each. */
+let soundLevel: GainNode;
+let musicLevel: GainNode;
+let levels = { sound: 1, music: 1 };
 let noise: AudioBuffer;
 let muted = false;
 
@@ -22,7 +26,12 @@ export function unlockAudio(): void {
   const limiter = ctx.createDynamicsCompressor();
   master.connect(limiter).connect(ctx.destination);
   music = ctx.createGain();
-  music.connect(master);
+  soundLevel = ctx.createGain();
+  musicLevel = ctx.createGain();
+  soundLevel.gain.value = levels.sound;
+  musicLevel.gain.value = levels.music;
+  soundLevel.connect(master);
+  music.connect(musicLevel).connect(master);
   noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -32,6 +41,15 @@ export function toggleMute(): boolean {
   muted = !muted;
   if (ctx) master.gain.setTargetAtTime(muted ? 0 : 0.5, ctx.currentTime, 0.02);
   return muted;
+}
+
+/** From 0 to 100 each. */
+export function setVolumes(sound: number, music: number): void {
+  // Squared, because ears hear a steady climb that way.
+  levels = { sound: (sound / 100) ** 2, music: (music / 100) ** 2 };
+  if (!ctx) return;
+  soundLevel.gain.setTargetAtTime(levels.sound, ctx.currentTime, 0.02);
+  musicLevel.gain.setTargetAtTime(levels.music, ctx.currentTime, 0.02);
 }
 
 function playLayer(l: Layer, start: number, pitch: number, loud: number, out: AudioNode): void {
@@ -75,7 +93,7 @@ export function play({ layers, pan, pitch, gain, vary, hush }: Sound): void {
   const now = ctx.currentTime;
   const side = ctx.createStereoPanner();
   side.pan.value = pan;
-  side.connect(master);
+  side.connect(soundLevel);
   // A panner in the middle is 3 dB quieter than no panner.
   const loud = gain * Math.SQRT2;
   const shift = pitch * (vary ? 0.95 + Math.random() * 0.1 : 1);

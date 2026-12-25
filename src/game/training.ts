@@ -1,9 +1,10 @@
+import type { Action } from "../settings.ts";
 import { kits } from "./moves.ts";
 import { FPS, MAX_HP, MAX_METER, ROUND_SECONDS, canAct, createMatch, noInput, step } from "./sim.ts";
 import type { FighterSpec, Input, Match, MoveId } from "./types.ts";
 
 /** One part of a drill, and the keys that throw it. Keys in the same step are held together. */
-export type DrillStep = { move: MoveId | "parry" | "dash" | "backdash"; keys: string[]; /** Tap the key twice. */ twice?: true };
+export type DrillStep = { move: MoveId | "parry" | "dash" | "backdash"; keys: Action[]; /** Tap the key twice. */ twice?: true };
 export type Drill = {
   name: string;
   hint: string;
@@ -38,26 +39,26 @@ const DASH_COUNTS_FOR = 45;
 /** More than any single blow does, so nobody is ever knocked out. */
 const SAFE_HP = 50;
 
-const punch = (n: number): DrillStep => ({ move: `p${n}`, keys: ["Space"] });
-const launch: DrillStep = { move: "launcher", keys: ["Enter"] };
-const finish: DrillStep = { move: "finisher", keys: ["Enter"] };
+const punch = (n: number): DrillStep => ({ move: `p${n}`, keys: ["punch"] });
+const launch: DrillStep = { move: "launcher", keys: ["kick"] };
+const finish: DrillStep = { move: "finisher", keys: ["kick"] };
 
 export function drillsFor(spec: FighterSpec): Drill[] {
   const kit = kits[spec.id];
   return [
     { name: kit.comboName, hint: "Keep tapping punch.", steps: kit.combo.map((_, i) => punch(i)) },
-    { name: "Kick", hint: "Reaches further than a punch, and hits people who duck.", steps: [{ move: "kick", keys: ["Enter"] }] },
-    { name: "Dash punch", hint: "Tap D twice to dash in, then punch.", steps: [{ move: "dash", keys: ["D"], twice: true }, punch(0)] },
-    { name: "Backdash", hint: "Tap A twice. You cannot block until it ends.", steps: [{ move: "backdash", keys: ["A"], twice: true }] },
-    { name: "Trip", hint: "Goes under punches. Jumping beats it.", steps: [{ move: "low", keys: ["S", "Enter"] }] },
-    { name: "Jump attack", hint: "Jump toward them, then punch on the way down.", steps: [{ move: "air", keys: ["W", "Space"] }] },
-    { name: "Launcher", hint: "Sends them up. Risky if they block it.", steps: [{ move: "launcher", keys: ["S", "Space"] }] },
+    { name: "Kick", hint: "Reaches further than a punch, and hits people who duck.", steps: [{ move: "kick", keys: ["kick"] }] },
+    { name: "Dash punch", hint: "Tap forward twice to dash in, then punch.", steps: [{ move: "dash", keys: ["right"], twice: true }, punch(0)] },
+    { name: "Backdash", hint: "Tap back twice. You cannot block until it ends.", steps: [{ move: "backdash", keys: ["left"], twice: true }] },
+    { name: "Trip", hint: "Goes under punches. Jumping beats it.", steps: [{ move: "low", keys: ["down", "kick"] }] },
+    { name: "Jump attack", hint: "Jump toward them, then punch on the way down.", steps: [{ move: "air", keys: ["up", "punch"] }] },
+    { name: "Launcher", hint: "Sends them up. Risky if they block it.", steps: [{ move: "launcher", keys: ["down", "punch"] }] },
     { name: "Combo launcher", hint: "Kick after a punch to launch.", steps: [punch(0), punch(1), launch] },
     { name: "Air combo", hint: "Launch them, then punch before they land.", steps: [punch(0), punch(1), launch, punch(0)] },
-    { name: "Throw", hint: "Goes through a block. Get close first.", steps: [{ move: "throw", keys: ["Tab", "Space"] }], dummy: "Blocks" },
-    { name: "Parry", hint: "Tap block just before a hit, then punch.", steps: [{ move: "parry", keys: ["Tab"] }, punch(0)], dummy: "Attacks" },
+    { name: "Throw", hint: "Goes through a block. Get close first.", steps: [{ move: "throw", keys: ["block", "punch"] }], dummy: "Blocks" },
+    { name: "Parry", hint: "Tap block just before a hit, then punch.", steps: [{ move: "parry", keys: ["block"] }, punch(0)], dummy: "Attacks" },
     { name: spec.finisherName, hint: "Your bar is full, so kick is your finisher.", steps: [finish] },
-    { name: "Launcher to finisher", hint: "Kick the moment your launcher hits.", steps: [{ move: "launcher", keys: ["S", "Space"] }, finish] },
+    { name: "Launcher to finisher", hint: "Kick the moment your launcher hits.", steps: [{ move: "launcher", keys: ["down", "punch"] }, finish] },
   ];
 }
 

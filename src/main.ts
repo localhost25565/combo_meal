@@ -1,4 +1,4 @@
-import { play, playMusic, playNamed, toggleMute, unlockAudio } from "./audio.ts";
+import { play, playMusic, playNamed, setVolumes, toggleMute, unlockAudio } from "./audio.ts";
 import { fighterById, fighters } from "./data/fighters.ts";
 import { finisherCalls, foodHits, sounds } from "./data/sounds.ts";
 import { skinFor } from "./data/skins.ts";
@@ -8,9 +8,10 @@ import { kits } from "./game/moves.ts";
 import { FPS, createMatch, matchWinner, noInput, step } from "./game/sim.ts";
 import { type Training, chooseDrill, createTraining, createTrainingMatch, nextDummy, resetTraining, stepTraining, swapFlavors } from "./game/training.ts";
 import type { GameEvent, Input, Match, Side } from "./game/types.ts";
-import { readInput, setFighting } from "./input.ts";
+import { isTyping, readInput, setFighting } from "./input.ts";
 import { Online } from "./net/client.ts";
 import { type ServerMessage, cleanName, fromBits, unpack } from "./net/protocol.ts";
+import { botLevels, isBound, isCalm, saveSettings, settings } from "./settings.ts";
 import { Alerts, soundsFor } from "./sounds.ts";
 import { type Screen, UI } from "./ui.ts";
 import { type Beat, Fatality, beatSounds } from "./view/fatality.ts";
@@ -19,8 +20,6 @@ import { portraits } from "./view/portraits.ts";
 import { View } from "./view/view.ts";
 
 const IDLE_SECONDS_BEFORE_DEMO = 45;
-/** 0 is a pushover, 1 is hard. Low, so first-timers can win. */
-const BOT_SKILL = 0.35;
 /** How far to carry on by ourselves when the server's updates are late. */
 const MAX_GUESSED_STEPS = 6;
 /** Seconds from the K.O. that wins a match to the scene that shows it off. */
@@ -61,6 +60,17 @@ const ui = new UI(document.querySelector<HTMLElement>("#ui")!, portraits(), play
     openMenu();
   },
   mute: () => ui.setMuted(toggleMute()),
+  settings: () => {
+    // Settings that open over a match being looked for would lose track of it.
+    if (connecting || screen !== "menu") return;
+    ui.showSettings();
+    go("settings");
+  },
+  changed: () => {
+    saveSettings();
+    applySettings();
+    playNamed("move");
+  },
   rematch,
   rename: (name) => {
     playerName = name;
@@ -95,6 +105,12 @@ let news: { text: string; canAsk: boolean } | null = null;
 let connecting = false;
 /** The code from a friend's link. The menu asks for a name and fighter before joining with it. */
 let invite = new URLSearchParams(location.search).get("code")?.trim() || null;
+
+function applySettings(): void {
+  setVolumes(settings.sound, settings.music);
+  view.setCalm(isCalm());
+  document.querySelector<HTMLElement>("#ui")!.dataset.calm = String(isCalm());
+}
 
 function go(next: Screen): void {
   screen = next;
@@ -228,7 +244,7 @@ function startLocal(next: "bot" | "demo"): void {
   // The practice bot may pick your fighter, in its second flavor. The demo always shows two different ones.
   const theirs = next === "bot" ? random() : (mine + 1 + Math.floor(Math.random() * (fighters.length - 1))) % fighters.length;
   const fresh = createMatch(fighters[mine]!, fighters[theirs]!);
-  brains = [createBrain(), next === "bot" ? createBrain(BOT_SKILL, true) : createBrain()];
+  brains = [createBrain(), next === "bot" ? createBrain(botLevels[settings.bot], true) : createBrain()];
   begin(next, fresh, next === "demo" ? ["Bot", "Bot"] : [cleanName(playerName), "Bot"], 0);
   fresh.events.forEach(react);
   fresh.events = [];
@@ -343,7 +359,7 @@ function react(e: GameEvent): void {
       break;
     case "timeup": ui.announce("Time's up!", 1.6); break;
     case "roundEnd":
-      if (e.winner !== null && match.fighters[e.winner === 0 ? 1 : 0].hp <= 0 && matchWinner(match) === e.winner) filmIn = FATALITY_IN;
+      if (settings.foodality && e.winner !== null && match.fighters[e.winner === 0 ? 1 : 0].hp <= 0 && matchWinner(match) === e.winner) filmIn = FATALITY_IN;
       break;
     case "matchEnd":
       if (!filmed) playNamed("win");
@@ -467,14 +483,15 @@ window.addEventListener("pointerdown", () => {
 window.addEventListener("keydown", (e) => {
   unlockAudio();
   idle = 0;
-  if (e.repeat || e.target instanceof HTMLInputElement) return;
+  if (e.repeat || isTyping(e)) return;
   if (mode === "demo" && screen === "fight") {
     // Without this, the same press would go on to click the menu button it lands on.
     if (e.key === "Enter") e.preventDefault();
     return openMenu();
   }
   if (e.code === "Escape" && screen !== "menu") return openMenu();
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  // Keys chosen for fighting do nothing else.
+  if (e.ctrlKey || e.metaKey || e.altKey || isBound(e.code)) return;
   if (e.code === "KeyQ") coach((t) => chooseDrill(t, t.current - 1));
   else if (e.code === "KeyE") coach((t) => chooseDrill(t, t.current + 1));
   else if (e.code === "KeyF") coach(nextDummy);
@@ -486,5 +503,6 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) online.input(noInput);
 });
 
+applySettings();
 openMenu();
 requestAnimationFrame(frame);

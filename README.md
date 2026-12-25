@@ -28,13 +28,17 @@ Then open http://localhost:3000.
 | W S | Jump, duck | Move between buttons |
 | Space | Punch. Keep tapping for the fighter's combo | Press the button |
 | Enter | Kick. With a full bar, the finisher | Press the button |
-| Tab | Hold to block. Tap just before a hit to parry | |
-| Tab + Space | Throw | |
+| Shift | Hold to block. Tap just before a hit to parry | |
+| Shift + Space | Throw | |
+
+These are the keys the game comes with. **Settings** on the menu changes any of them, along with the volumes, how hard the
+practice bot is, less motion and flashing, and whether matches end in a Foodality. It is all saved in your browser. Menus
+always use the keys above or the arrow keys.
 
 You are always on the left of your own screen, so D is always toward your opponent.
 
-- Tap D twice to dash in. You can punch, kick or throw out of the dash, but not block or jump until it ends.
-- Tap A twice to dash back, out of reach of most close attacks. You can be hit on the way and can do nothing until you
+- Tap forward twice to dash in. You can punch, kick or throw out of the dash, but not block or jump until it ends.
+- Tap back twice to dash back, out of reach of most close attacks. You can be hit on the way and can do nothing until you
   have your balance again, so someone who sees it coming can catch you.
 - Both taps have to come within a quarter of a second with nothing pressed in between, so walking back and forth never
   dashes. Faster fighters dash further.
@@ -71,7 +75,7 @@ player one Ice Cream is strawberry and a player two Ice Cream is matcha. Only tr
 
 Every fighter sounds like the food they are when hit, and climbs in pitch as a combo grows. Their crumbs and sauce end up
 on the plate until the next round. Each finisher has its own sound too. A chime and a glowing ring mean a finisher is ready.
-If your computer is set to reduce motion, there is no camera shake, less flies about and the big effects stay
+If your computer is set to reduce motion, or you choose that in Settings, there is no camera shake, less flies about and the big effects stay
 still. A Foodality then freezes on one flat color, without the switches between black and white.
 
 After 45 idle seconds on the menu, two bots play a demo.
@@ -107,7 +111,7 @@ Matches live in memory on one server, so a restart or new deploy ends them.
 | Win lines on the receipt | `src/data/lines.ts` |
 | What losers are served in | `src/view/servings.ts` |
 | Round length, rounds to win, dash speed and length | top of `src/game/sim.ts` |
-| Practice bot difficulty | `BOT_SKILL` in `src/main.ts` |
+| Practice bot difficulty, and the keys and options to begin with | top of `src/settings.ts` |
 
 ## Deploy to Render
 
