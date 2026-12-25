@@ -32,8 +32,9 @@ export const skins: Record<FighterId, Skin> = {
     paint: { "#d0503a": "#cf8630", "#8f2a1e": "#a8641f", "#3b4fa8": "#c9302c" },
   },
   pao: {
-    name: "Ube Siopao",
-    paint: { "#fff4e2": "#b79be8", "#f0567c": "#5b35a8", "#e6cfa9": "#8e6fcb", "#ffb3c4": "#e58fd0" },
+    // The filling is modelled with the bun and only shows in this flavor.
+    name: "Asado Siopao",
+    paint: { "#f0567c": "#8e1f22", "#e6cfa9": "#a83a22", "#ffb3c4": "#f0a08a" },
   },
   dina: {
     name: "Spicy Chicken",

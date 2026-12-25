@@ -158,10 +158,11 @@ const looks: Record<FighterId, () => Rig> = {
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * Math.PI * 2;
       const fold = (t: number, r: number, y: number): [number, number, number] => [Math.cos(a + t) * r, y, Math.sin(a + t) * r];
-      torso.add(mesh(ribbon([fold(0, 0.47, 0.72), fold(0.35, 0.32, 0.85), fold(0.8, 0.13, 0.95)], 0.022), toon("#e6cfa9"), [0, 0, 0], { inked: false, shadow: false }));
+      torso.add(usualOnly(mesh(ribbon([fold(0, 0.47, 0.72), fold(0.35, 0.32, 0.85), fold(0.8, 0.13, 0.95)], 0.022), toon("#e6cfa9"), [0, 0, 0], { inked: false, shadow: false })));
     }
-    head.add(mesh(ball(0.13), toon("#fff4e2"), [0, 0.12, 0]));
-    head.add(mesh(ball(0.055), toon("#f0567c"), [0, 0.26, 0]));
+    head.add(usualOnly(mesh(ball(0.13), toon("#fff4e2"), [0, 0.12, 0])));
+    head.add(usualOnly(mesh(ball(0.055), toon("#f0567c"), [0, 0.26, 0])));
+    torso.add(secondOnly(asado()));
     addFace(torso, [0, 0.46, 0.59], { gap: 0.15, size: 0.08 });
     for (const s of [-1, 1]) {
       const cheek = mesh(ball(0.07), toon("#ffb3c4"), [s * 0.31, 0.33, 0.53], { inked: false, shadow: false });
@@ -449,6 +450,27 @@ function crunch(parent: THREE.Object3D, count: number, at: (i: number) => [numbe
     bit.rotation.set(i, i * 2, 0);
     parent.add(bit);
   }
+}
+
+/** The top of a siopao burst open: a heap of sticky pork, with the torn bun folded back around it. */
+function asado(): THREE.Group {
+  const group = new THREE.Group();
+  group.add(mesh(softLathe([[0.47, 0.73], [0.36, 0.85], [0.15, 0.95], [0, 0.965]]), toon("#8a2c1c")));
+  for (let i = 0; i < 13; i++) {
+    const a = i * 2.4;
+    const r = 0.06 + i * 0.021;
+    const chunk = mesh(new THREE.IcosahedronGeometry(0.1 + (i % 3) * 0.015, 1), toon(i % 3 ? "#a83a22" : "#c9562e"), [Math.sin(a) * r, 1.02 - r * 0.55, Math.cos(a) * r]);
+    chunk.rotation.set(i, i * 2, 0);
+    group.add(chunk);
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.5;
+    const flap = mesh(ball(0.2), toon("#fff4e2"), [Math.sin(a) * 0.47, 0.74, Math.cos(a) * 0.47]);
+    flap.scale.set(1, 0.85, 0.32);
+    flap.rotation.set(0.35, a, 0, "YXZ");
+    group.add(flap);
+  }
+  return group;
 }
 
 /** Waves a ring up and down so it reads as a leaf. */

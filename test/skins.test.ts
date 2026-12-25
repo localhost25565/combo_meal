@@ -75,13 +75,13 @@ describe("second flavors", () => {
     expect([dishName(m, 0), dishName(m, 1)]).toEqual(["Strawberry Ice Cream", "Bacon Burger"]);
   });
 
-  test("bacon and pineapple only show in the second flavor", () => {
+  test("bacon, pineapple and asado only show in the second flavor", () => {
     const shown = (root: THREE.Object3D) => {
       let count = 0;
       root.traverseVisible((node) => { if (node.userData.secondOnly) count++; });
       return count;
     };
-    for (const id of ["stack", "pizza"] as const) {
+    for (const id of ["stack", "pizza", "pao"] as const) {
       expect(shown(makeLook(id).root)).toBe(0);
       expect(shown(makeLook(id, skins[id], 1).root)).toBeGreaterThan(0);
     }
