@@ -49,6 +49,9 @@ export const poses = {
   smash: pose({ hip: 0.55, lean: 0.85, twist: 0, squash: 0.14, armL: [0.8, 0.5, 0.1], armR: [0.8, 0.5, 0.1], legL: [1.2, 0.5, 1.6], legR: [1.2, 0.5, 1.6] }),
   cannonball: pose({ hip: 0.9, lean: 0.4, twist: 0, squash: -0.08, armL: [0.9, 1.3, 0.2], armR: [0.9, 1.3, 0.2], legL: [1.5, 0.5, 0.5], legR: [1.5, 0.5, 0.5] }),
   dash: pose({ hip: 0.8, lean: 0.95, twist: 0.2, nod: -0.7, armL: [1.9, 0, 0.1], armR: [1.9, 0, 0.1], legL: [0.8, 0.05, 0.7], legR: [-0.9, 0.05, 0.4] }),
+  surge: pose({ hip: 0.82, lean: 0.6, twist: -0.2, nod: -0.4, armL: [0.9, 0.2, 1.7], armR: [-0.7, 0.35, 1], legL: [1.05, 0.08, 0.75], legR: [-0.95, 0.08, 0.35] }),
+  hopBack: pose({ hip: 0.96, lean: -0.3, twist: -0.15, nod: 0.25, armL: [1.35, 0.25, 1.3], armR: [1.2, 0.35, 1.5], legL: [0.95, 0.1, 0.35], legR: [0.1, 0.12, 1.1] }),
+  skid: pose({ hip: 0.76, lean: 0.35, twist: -0.2, armL: [0.8, 0.5, 1], armR: [0.4, 0.6, 1], legL: [0.95, 0.15, 0.7], legR: [-0.35, 0.18, 1.1] }),
   wheel: pose({ lean: 0, twist: 0, nod: 0, armL: [0.3, 0.1, 2.2], armR: [0.3, 0.1, 2.2], legL: [2.3, 0.05, 2.5], legR: [2.3, 0.05, 2.5] }),
   throwWind: pose({ lean: -0.2, twist: 0.8, armL: [2.4, 0.4, 1.4], armR: [2.2, 0.3, 1.5] }),
   throwOut: pose({ lean: 0.4, twist: -0.4, armL: [1.5, 0.1, 0.1], armR: [1.4, 0.1, 0.1], legL: [0.8, 0.1, 0.6] }),
@@ -156,6 +159,10 @@ export function poseFor(f: Fighter, time: number): { pose: Pose; speed: number }
         pose: pose({ hip: 0.92 + Math.abs(s) * 0.03, legL: [0.15 + s * 0.55, 0.08, 0.35 + Math.max(0, -s) * 0.6], legR: [0.05 - s * 0.55, 0.08, 0.35 + Math.max(0, s) * 0.6] }),
       };
     }
+    case "dash":
+      return { speed: 34, pose: poses.surge };
+    case "backdash":
+      return f.t < 11 ? { speed: 34, pose: poses.hopBack } : { speed: 26, pose: poses.skid };
     case "guard":
     case "blockstun": {
       const s = f.state === "guard" ? Math.sin(f.t * 0.2) : 0;

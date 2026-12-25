@@ -24,7 +24,7 @@ Then open http://localhost:3000.
 
 | Key | In a fight | On menus |
 | --- | --- | --- |
-| A D | Back, forward | Choose a fighter |
+| A D | Back, forward. Tap either twice to dash that way | Choose a fighter |
 | W S | Jump, duck | Move between buttons |
 | Space | Punch. Keep tapping for the fighter's combo | Press the button |
 | Enter | Kick. With a full bar, the finisher | Press the button |
@@ -33,6 +33,11 @@ Then open http://localhost:3000.
 
 You are always on the left of your own screen, so D is always toward your opponent.
 
+- Tap D twice to dash in. You can punch, kick or throw out of the dash, but not block or jump until it ends.
+- Tap A twice to dash back, out of reach of most close attacks. You can be hit on the way and can do nothing until you
+  have your balance again, so someone who sees it coming can catch you.
+- Both taps have to come within a quarter of a second with nothing pressed in between, so walking back and forth never
+  dashes. Faster fighters dash further.
 - Punch then kick, or duck and punch, launches. Keep punching while they are in the air.
 - Duck and kick trips. Jump and press either attack for a jump attack.
 - Block a launcher or a trip and they are open for a moment, so hit back.
@@ -85,7 +90,7 @@ Matches live in memory on one server, so a restart or new deploy ends them.
 | Fighter music | `src/data/themes.ts` |
 | Win lines on the receipt | `src/data/lines.ts` |
 | What losers are served in | `src/view/servings.ts` |
-| Round length, rounds to win | top of `src/game/sim.ts` |
+| Round length, rounds to win, dash speed and length | top of `src/game/sim.ts` |
 | Practice bot difficulty | `BOT_SKILL` in `src/main.ts` |
 
 ## Deploy to Render

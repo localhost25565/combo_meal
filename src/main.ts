@@ -264,6 +264,7 @@ function playSound(e: GameEvent): void {
     case "block": case "throwBreak": sfx.block(); break;
     case "parry": sfx.parry(); break;
     case "whiff": case "throw": sfx.whiff(); break;
+    case "dash": if (e.back) sfx.backdash(); else sfx.dash(); break;
     case "finisher": sfx.special(); break;
     case "shoot": sfx.shoot(); break;
     case "slam": sfx.slam(); break;

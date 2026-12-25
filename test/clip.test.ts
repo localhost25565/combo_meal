@@ -9,7 +9,7 @@ import { blend, poseFor, restPose } from "../src/view/pose.ts";
 import { applyPose } from "../src/view/rig.ts";
 
 const moves: MoveId[] = ["p0", "p1", "p2", "kick", "launcher", "low", "air", "throw", "finisher"];
-const states: StateName[] = ["idle", "walk", "guard", "crouch", "jump", "hitstun", "dizzy", "launched", "down", "getup", "win"];
+const states: StateName[] = ["idle", "walk", "dash", "backdash", "guard", "crouch", "jump", "hitstun", "dizzy", "launched", "down", "getup", "win"];
 
 for (const spec of fighters) {
   test(`${spec.name} keeps gloves and shoes out of its own body`, () => {
@@ -18,6 +18,7 @@ for (const spec of fighters) {
       const base = createMatch(spec, spec).fighters[0];
       const looks: [string, Fighter][] = [
         ...states.map((state): [string, Fighter] => [state, { ...base, state, t: 5 }]),
+        ["backdash landing", { ...base, state: "backdash", t: 15 }],
         ...moves.flatMap((move) => [2, 10].map((t): [string, Fighter] => [`${move} at ${t}`, { ...base, state: "attack", move, t }])),
       ];
       for (const [name, f] of looks) {

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { fighterById, fighters } from "../src/data/fighters.ts";
 import { createBrain, think } from "../src/game/ai.ts";
 import { kits } from "../src/game/moves.ts";
-import { ARENA_RADIUS, FPS, INTRO_FRAMES, MAX_HP, createMatch, noInput, step } from "../src/game/sim.ts";
+import { ARENA_RADIUS, BACKDASH_FRAMES, DASH_COMMIT, DASH_FRAMES, FPS, INTRO_FRAMES, MAX_HP, createMatch, noInput, step } from "../src/game/sim.ts";
 import type { GameEvent, Input, Match } from "../src/game/types.ts";
 
 function seeded(seed: number): () => number {
@@ -303,6 +303,110 @@ describe("fighting", () => {
     expect(seen.some((e) => e.type === "finisher")).toBe(true);
     expect(m.fighters[1].hp).toBeLessThan(MAX_HP - 5);
     expect(m.fighters[1].hp).toBeGreaterThan(50);
+  });
+});
+
+/** Holds each direction in turn: [way, frames], where 1 is screen right. */
+const walk = (...parts: [number, number][]) => (f: number): Input => {
+  for (const [x, frames] of parts) if ((f -= frames) < 0) return { ...noInput, x };
+  return noInput;
+};
+const twice = (x: number) => walk([x, 4], [0, 4], [x, 4]);
+const dashes = (seen: GameEvent[]) => seen.filter((e) => e.type === "dash");
+
+describe("dashing", () => {
+  test.each(fighters.map((f) => f.id))("%s: both dashes beat walking, on either side", (id) => {
+    for (const side of [0, 1] as const) for (const x of [1, -1]) {
+      const back = (side === 0) !== (x === 1);
+      const go = (how: (f: number) => Input) => {
+        const m = ready(id, id, 5);
+        const from = m.fighters[side].x;
+        const seen = run(m, 8 + (back ? BACKDASH_FRAMES : DASH_FRAMES) + 1, side === 0 ? how : undefined, side === 1 ? how : undefined);
+        return { seen: dashes(seen), far: (m.fighters[side].x - from) * x, m };
+      };
+      const dashed = go(twice(x));
+      expect(dashed.seen).toEqual([{ type: "dash", side, back }]);
+      expect(dashed.far).toBeGreaterThan(go(walk([x, 60])).far * 1.1);
+      expect(dashed.m.fighters[side].state).toBe("idle");
+    }
+  });
+
+  test("one dash from the starting spot brings a punch into range", () => {
+    for (const f of fighters) {
+      const m = ready(f.id, "frank", 3);
+      const seen = run(m, 45, (i) => ({ ...twice(1)(i), punch: i === 14 }));
+      expect(seen.some((e) => e.type === "hit" && e.side === 1)).toBe(true);
+    }
+  });
+
+  test("walking back and forth, slow taps and held keys never dash", () => {
+    for (const n of [1, 2, 3, 5, 8, 14, 30]) for (const gap of [0, 1, 3]) {
+      const m = ready("stack", "frank", 4);
+      const cycle = walk([1, n], [0, gap], [-1, n], [0, gap]);
+      expect(dashes(run(m, 400, (f) => cycle(f % ((n + gap) * 2))))).toEqual([]);
+    }
+    expect(dashes(run(ready(), 60, walk([1, 4], [0, 14], [1, 4])))).toEqual([]);
+    expect(dashes(run(ready(), 60, walk([1, 60])))).toEqual([]);
+  });
+
+  test("a jump, duck, block or attack between the taps calls it off", () => {
+    for (const change of [{ y: 1 }, { y: -1 }, { block: true }, { punch: true }, { kick: true }]) {
+      const m = ready("stack", "frank", 4);
+      expect(dashes(run(m, 60, (f) => ({ ...twice(1)(f), ...(f === 5 ? change : {}) })))).toEqual([]);
+    }
+  });
+
+  test("three taps are one dash, and a round never starts with one", () => {
+    expect(dashes(run(ready("stack", "frank", 5), 60, walk([1, 3], [0, 3], [1, 3], [0, 3], [1, 3]))).length).toBe(1);
+    const m = createMatch(fighterById("stack"), fighterById("frank"));
+    expect(dashes(run(m, INTRO_FRAMES + 30, (f) => twice(1)(f - INTRO_FRAMES + 10)))).toEqual([]);
+  });
+
+  test("a dash cannot block, and only lets an attack out after a moment", () => {
+    const m = ready("stack", "frank", 5);
+    run(m, 9, twice(1));
+    expect(m.fighters[0].state).toBe("dash");
+    let out = 0;
+    while (m.fighters[0].state === "dash") run(m, 1, () => ({ ...noInput, punch: out++ === 0 }));
+    expect(m.fighters[0].move).toBe("p0");
+    expect(out).toBeGreaterThanOrEqual(DASH_COMMIT);
+    expect(out).toBeLessThan(DASH_FRAMES);
+    const hit = ready("stack", "frank", 2.2);
+    const seen = run(hit, 40, (f) => ({ ...twice(1)(f), block: f > 9 }), tap("kick", 0));
+    expect(seen.some((e) => e.type === "hit" && e.side === 0)).toBe(true);
+  });
+
+  test("a dash does not shove the opponent along", () => {
+    const m = ready("stack", "frank", 1.2);
+    run(m, 30, twice(1));
+    expect(m.fighters[1].x).toBeCloseTo(0.6);
+  });
+
+  test("a backdash gets away from a throw or a kick, but can be chased, thrown and cornered", () => {
+    const grab = (f: number) => ({ ...noInput, block: f >= 8 && f < 12, punch: f >= 9 && f < 12 });
+    const got = (m: Match, two: (f: number) => Input, frames = 60) => run(m, frames, twice(-1), two).some((e) => (e.type === "hit" || e.type === "throw"));
+    expect(got(ready("stack", "frank", 1.1), grab)).toBe(false);
+    expect(got(ready("stack", "stack", 1.1), tap("kick", 8))).toBe(false);
+    // The longest kick in the game still reaches the slowest fighter.
+    expect(got(ready("stack", "frank", 1.1), tap("kick", 8))).toBe(true);
+    // Already swinging, so it catches them on the way out.
+    expect(got(ready("stack", "frank", 1.1), tap("punch", 5))).toBe(true);
+    // Someone who follows them in reaches them before they can block.
+    const chased = ready("stack", "frank", 1.1);
+    const seen = run(chased, 30, (f) => ({ ...twice(-1)(f), block: f > 12 }), (f) => ({ ...twice(-1)(f), punch: f === 16 }));
+    expect(seen.some((e) => e.type === "hit" && e.side === 0)).toBe(true);
+    for (const attack of [grab, tap("kick", 8)]) {
+      const cornered = ready("stack", "frank", 1.1);
+      cornered.fighters[0].x = -ARENA_RADIUS;
+      cornered.fighters[1].x = -ARENA_RADIUS + 1.1;
+      expect(got(cornered, attack)).toBe(true);
+    }
+  });
+
+  test("a throw catches someone dashing in", () => {
+    const m = ready("stack", "frank", 1.6);
+    const seen = run(m, 40, twice(1), (f) => ({ ...noInput, block: f >= 7 && f < 12, punch: f >= 8 && f < 12 }));
+    expect(seen.some((e) => e.type === "throw" && e.side === 1)).toBe(true);
   });
 });
 

@@ -213,3 +213,6 @@ kbd { font: 700 1rem/1 var(--body); min-width: 1.8125rem; padding: 0.375rem 0.5r
 @media (prefers-reduced-motion: reduce) {
   .receipt, .call.on, .combo.on { animation: none; }
 }
+@media (max-height: 640px) {
+  .coach button { padding-block: 0.125rem; }
+}

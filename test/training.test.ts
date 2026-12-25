@@ -15,6 +15,7 @@ function follow(t: Training, m: Match, f: number, gap: number): Input {
   const [me, dummy] = m.fighters;
   if (!next || t.nextIn > 0) return noInput;
   const pressed = f % gap < 3;
+  if (next.twice) return { ...noInput, x: pressed ? (next.keys[0] === "D" ? 1 : -1) : 0 };
   if (next.move === "air") return me.y > 0 ? { ...noInput, punch: me.vy < 0 && pressed } : { ...noInput, x: 1, y: f % 2 };
   if (next.move === "parry") {
     if (dummy.state !== "attack" || !dummy.move) return noInput;
@@ -87,6 +88,15 @@ describe("training", () => {
     expect(t.done.has(0)).toBe(false);
     expect(t.drills[1]!.name).toBe("Kick");
     expect(t.done.has(1)).toBe(true);
+  });
+
+  test("dashing in first does not spoil a drill that never asked for it", () => {
+    const { t, m } = start();
+    for (let f = 0; f < 200 && !t.done.has(0); f++) {
+      const taps = { ...noInput, x: f < 3 || (f > 6 && f < 10) ? 1 : 0 };
+      stepTraining(t, m, f < 14 ? taps : { ...noInput, punch: f % 8 < 3 }, Math.random);
+    }
+    expect(t.drills.map((d) => d.name).filter((_, i) => t.done.has(i))).toEqual([t.drills[0]!.name, "Dash punch"]);
   });
 
   test("the attacking dummy attacks, and a blocking one takes no damage", () => {

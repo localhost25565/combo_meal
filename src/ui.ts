@@ -3,7 +3,7 @@ import { dishName, skinFor } from "./data/skins.ts";
 import { winLine } from "./data/lines.ts";
 import { kits } from "./game/moves.ts";
 import { FPS, MAX_GUARD, MAX_METER, WINS_NEEDED } from "./game/sim.ts";
-import { type Training, dummyDoing, progress } from "./game/training.ts";
+import { type DrillStep, type Training, dummyDoing, progress } from "./game/training.ts";
 import type { FighterId, Match, Side } from "./game/types.ts";
 import { NAME_LENGTH } from "./net/protocol.ts";
 import type { Portraits } from "./view/portraits.ts";
@@ -47,8 +47,9 @@ function button(className: string, label: string, onClick: () => void): HTMLButt
 const keycap = (label: string) => el("kbd", "", label);
 const control = (label: string, ...caps: string[]) => el("li", "", el("span", "caps", ...caps.map(keycap)), label);
 
-/** Keys pressed together, joined with a plus. */
-const together = (keys: string[]) => el("span", "step", ...keys.flatMap((k, i) => (i ? ["+", keycap(k)] : [keycap(k)])));
+/** Keys pressed together, joined with a plus, or one key tapped twice. */
+const stepKeys = ({ keys, twice }: DrillStep) =>
+  el("span", "step", ...(twice ? [...keys, ...keys].map(keycap) : keys.flatMap((k, i) => (i ? ["+", keycap(k)] : [keycap(k)]))));
 
 type Bars = { hp: HTMLElement; ghost: HTMLElement; meter: HTMLElement; guard: HTMLElement; wins: HTMLElement; combo: HTMLElement; side: HTMLElement; portrait: HTMLImageElement; dish: HTMLElement };
 
@@ -244,7 +245,7 @@ export class UI {
       el("h2", "", f.name),
       el("p", "", f.blurb),
       el("ul", "controls",
-        control("Back and forward", "A", "D"),
+        control("Back and forward. Tap twice to dash", "A", "D"),
         control("Jump and duck", "W", "S"),
         control("Hold to block. Tap just before a hit to parry", "Tab"),
         control("Throw. Beats blocking", "Tab", "Space"),
@@ -286,7 +287,7 @@ export class UI {
       b.addEventListener("pointerdown", (e) => e.preventDefault());
       return b;
     };
-    const keys = (index: number) => el("span", "caps", ...t.drills[index]!.steps.map((s) => together(s.keys)));
+    const keys = (index: number) => el("span", "caps", ...t.drills[index]!.steps.map(stepKeys));
     this.coach.replaceChildren(
       el("header", "", el("h2", "", "Moves"), el("span", "", `${t.done.size} of ${t.drills.length} landed`)),
       el("ol", "", ...t.drills.map((drill, i) => {
@@ -310,7 +311,7 @@ export class UI {
 
     const drill = t.drills[t.current]!;
     const steps = drill.steps.map((s, i) => {
-      const step = together(s.keys);
+      const step = stepKeys(s);
       step.classList.toggle("hit", i < at);
       step.classList.toggle("next", i === at);
       return step;
@@ -357,7 +358,7 @@ export class UI {
     this.tip.classList.remove("on");
     if (demo || training) return;
     this.tip.replaceChildren(
-      control("Move", "A", "D"),
+      control("Move, tap twice to dash", "A", "D"),
       control("Jump, duck", "W", "S"),
       control("Block", "Tab"),
       control("Throw", "Tab", "Space"),

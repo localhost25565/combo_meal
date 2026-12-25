@@ -161,6 +161,8 @@ export function think(m: Match, side: Side, brain: Brain, random: () => number):
       brain.plan = [...hold({ ...noInput, x: forward, y: 1 }, 3), ...hold(noInput, 17), ...hold({ ...noInput, kick: me.meter < MAX_METER, punch: me.meter >= MAX_METER }, 2)];
       return { ...noInput, x: forward, y: 1 };
     }
+    // Far enough away that a dash ends in range.
+    if (distance > reach + 0.8 && random() < 0.08 + brain.skill * 0.12) return dash(brain, forward);
     brain.hold = { ...noInput, x: forward };
     brain.think = Math.min(brain.think, 10);
     return brain.hold;
@@ -180,6 +182,7 @@ export function think(m: Match, side: Side, brain: Brain, random: () => number):
     return brain.hold;
   }
   if (roll < 0.26) {
+    if (random() < 0.3) return dash(brain, -forward);
     brain.hold = { ...noInput, x: -forward };
     return brain.hold;
   }
@@ -196,6 +199,13 @@ export function think(m: Match, side: Side, brain: Brain, random: () => number):
 }
 
 const hold = (input: Input, frames: number): Input[] => Array.from({ length: frames }, () => input);
+
+/** Taps a direction twice, as a person would. */
+function dash(brain: Brain, x: number): Input {
+  const way = { ...noInput, x };
+  brain.plan = [...hold(way, 3), ...hold(noInput, 3), ...hold(way, 2)];
+  return noInput;
+}
 
 /** Queues button taps with gaps, the way a person would mash out a string. */
 function press(brain: Brain, buttons: ("punch" | "kick")[]): Input {

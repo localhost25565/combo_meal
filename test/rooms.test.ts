@@ -115,6 +115,39 @@ describe("rooms", () => {
     expect(given()).toMatchObject({ y: -1, kick: true });
   });
 
+  test("double taps dash online for both players, however the messages bunch up", () => {
+    for (const side of [0, 1] as const) for (const clumped of [false, true]) {
+      const { rooms, a, b } = paired();
+      const me = side === 0 ? a : b;
+      const x = side === 0 ? 1 : -1;
+      for (let i = 0; i < 100; i++) rooms.step();
+      for (const way of [x, 0, x, 0]) {
+        me.say({ t: "input", bits: toBits({ ...noInput, x: way }) });
+        if (!clumped) for (let i = 0; i < 4; i++) rooms.step();
+      }
+      for (let i = 0; i < 6; i++) rooms.step();
+      for (const { inbox } of [a, b]) {
+        const events = inbox.flatMap((m) => (m.t === "state" ? m.events : []));
+        expect(events.filter((e) => e.type === "dash")).toEqual([{ type: "dash", side, back: false }]);
+        const state = inbox.findLast((m) => m.t === "state") as Extract<ServerMessage, { t: "state" }>;
+        expect(state.match.fighters[side].state).toBe("dash");
+        expect(state.match.fighters[side]).not.toHaveProperty("tap");
+      }
+    }
+  });
+
+  test("a jump goes the way that was held, even when an earlier turn arrives with it", () => {
+    const { rooms, a } = paired();
+    for (let i = 0; i < 100; i++) rooms.step();
+    a.say({ t: "input", bits: toBits({ ...noInput, x: -1 }) });
+    rooms.step();
+    for (const change of [{}, { x: 1, y: 1 }, {}]) a.say({ t: "input", bits: toBits({ ...noInput, ...change }) });
+    rooms.step();
+    const f = a.player.room!.match!.fighters[0];
+    expect(f.state).toBe("jump");
+    expect(f.vx).toBeGreaterThan(0);
+  });
+
   test("people coming, going and asking for rematches in any order never leave a room or a queue place behind", () => {
     const rooms = new Rooms();
     const crowd = Array.from({ length: 9 }, () => guest(rooms));

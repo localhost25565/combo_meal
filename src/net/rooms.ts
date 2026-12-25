@@ -8,6 +8,8 @@ const MAX_ROOMS = 250;
 const STEPS_PER_UPDATE = 2;
 /** Seconds a finished match waits for a rematch before the room closes. */
 const RESULTS_SECONDS = 180;
+/** More changes of direction than this in one clump are not from a person. */
+const MAX_TURNS = 6;
 // No vowels, so codes never spell anything, and no letters that look like digits.
 const CODE_LETTERS = "BCDFGHJKMNPQRTVWXZ";
 
@@ -23,6 +25,8 @@ type Seat = {
   held: Input;
   /** Buttons pressed since the last step, so quick taps are never missed. */
   tapped: Input;
+  /** Changes of direction the fight has not seen yet, oldest first. Each gets a step of its own, so double taps count. */
+  turns: number[];
   /** What the last step was given. */
   last: Input;
   rematch: boolean;
@@ -67,8 +71,16 @@ export class Rooms {
         const seat = player.room?.seats.find((s) => s.player === player);
         if (!seat || !Number.isInteger(message.bits)) return;
         const now = fromBits(message.bits);
-        for (const key of ["punch", "kick", "block"] as const) if (now[key] && !seat.held[key]) seat.tapped[key] = true;
-        if (now.y !== 0 && now.y !== seat.held.y) seat.tapped.y = now.y;
+        if (now.x !== seat.held.x) seat.turns.push(now.x);
+        let pressed = false;
+        for (const key of ["punch", "kick", "block"] as const) if (now[key] && !seat.held[key]) pressed = seat.tapped[key] = true;
+        if (now.y !== 0 && now.y !== seat.held.y) {
+          seat.tapped.y = now.y;
+          pressed = true;
+        }
+        // A jump or an attack goes the way that was held when it was pressed, not the way of an earlier turn.
+        if (pressed) seat.turns = [now.x];
+        if (seat.turns.length > MAX_TURNS) seat.turns.shift();
         seat.held = now;
         break;
       }
@@ -134,7 +146,7 @@ export class Rooms {
   }
 
   private sit(room: Room, player: Player): void {
-    room.seats.push({ player, held: noInput, tapped: { ...noInput }, last: noInput, rematch: false });
+    room.seats.push({ player, held: noInput, tapped: { ...noInput }, turns: [], last: noInput, rematch: false });
     player.room = room;
   }
 
@@ -155,6 +167,7 @@ export class Rooms {
       seat.rematch = false;
       seat.held = seat.last = noInput;
       seat.tapped = { ...noInput };
+      seat.turns = [];
       seat.player.send({ t: "start", side: side as Side, names: [a.name, b.name], fighters: [a.fighter, b.fighter] });
     });
   }
@@ -210,7 +223,7 @@ function takeInput(seat: Seat): Input {
   // because the fight only counts a button going down.
   const again = { punch: tapped.punch && last.punch, kick: tapped.kick && last.kick, block: tapped.block && last.block };
   const input: Input = {
-    x: held.x,
+    x: seat.turns.shift() ?? held.x,
     y: tapped.y || held.y,
     block: !again.block && (held.block || tapped.block),
     punch: !again.punch && (held.punch || tapped.punch),

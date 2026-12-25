@@ -20,7 +20,7 @@ export type ServerMessage =
   /** `dropped` means the connection failed, so the same request may well work next time. */
   | { t: "error"; message: string; dropped?: true };
 
-type Hidden = "spec" | "prev" | "buffer" | "bufferAge";
+type Hidden = "spec" | "prev" | "buffer" | "bufferAge" | "tap" | "tapAge" | "dash" | "dashAge";
 type PackedFighter = Omit<Fighter, Hidden>;
 export type Snapshot = Omit<Match, "fighters" | "events"> & { fighters: [PackedFighter, PackedFighter] };
 
@@ -34,7 +34,7 @@ export function cleanName(name: unknown): string {
 /** Everything a browser needs to draw this moment of the match. */
 export function pack(match: Match): Snapshot {
   const { events: _events, fighters, ...rest } = match;
-  const slim = ({ spec: _s, prev: _p, buffer: _b, bufferAge: _a, ...f }: Fighter): PackedFighter => f;
+  const slim = ({ spec: _s, prev: _p, buffer: _b, bufferAge: _a, tap: _t, tapAge: _ta, dash: _d, dashAge: _da, ...f }: Fighter): PackedFighter => f;
   return { ...rest, fighters: [slim(fighters[0]), slim(fighters[1])] };
 }
 
