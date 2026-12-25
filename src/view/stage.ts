@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Side } from "../game/types.ts";
-import { bake, ball, box, lathe, mesh, pill, softLathe, toon, tube } from "./toon.ts";
+import { INK, bake, ball, box, lathe, mesh, pill, softLathe, toon, tube } from "./toon.ts";
 
 /** The flat part of the plate, which holds the whole arena, and how far its rim spreads and rises. */
 const PLATE = { flat: 6.1, edge: 7.5, height: 0.42 };
@@ -42,15 +42,18 @@ export function makeStage(scene: THREE.Scene): Stage {
   middle.receiveShadow = true;
   scene.add(middle);
 
-  addCondiments(scene);
+  const scenery = new THREE.Group();
+  addCondiments(scenery);
+  const update = addLights(scenery);
+  scene.add(scenery);
 
   const face = (side: Side) => {
     const near = side === 0 ? 1 : -1;
     key.position.set(4 * near, 10, 6 * near);
-    middle.rotation.z = side === 0 ? 0 : Math.PI;
+    middle.rotation.z = scenery.rotation.y = side === 0 ? 0 : Math.PI;
   };
   face(0);
-  return { update: addLights(scene), face };
+  return { update, face };
 }
 
 /** Like lathe, but with enough sides for something this big to look round. */
@@ -148,20 +151,30 @@ function tablecloth(): THREE.Texture {
 /** Everything on the table, in order round the plate. */
 const TABLE: ((item: THREE.Group) => void)[] = [cutlery, ketchup, soySauce, salt, soda, pepper, vinegar, mustard];
 
-/** The set goes round twice, so both players see the same table behind the fight. */
-function addCondiments(scene: THREE.Scene): void {
+/** How many places there are round the plate, and the ones player one's camera can see. The rest are beside or behind it. */
+const SPOTS = 16;
+const FIRST_SPOT = 3;
+const LAST_SPOT = 13;
+
+/** The corners of the space the camera moves in on player one's side. Narrow windows push it a long way back. */
+const EYES = [2, 45].flatMap((z) => [-1, 1].flatMap((s) => [0.6, 3.2].map((y) => new THREE.Vector3(s * (z + 6.5), y, z))));
+
+/** Only what is behind the fight. It turns with the plate, so both players see the same table. */
+function addCondiments(scenery: THREE.Group): void {
   const table = new THREE.Group();
-  const spots = TABLE.length * 2;
-  for (let i = 0; i < spots; i++) {
-    const angle = (i / spots) * Math.PI * 2;
+  for (let i = FIRST_SPOT; i <= LAST_SPOT; i++) {
+    const angle = (i / SPOTS) * Math.PI * 2;
     const item = new THREE.Group();
     TABLE[i % TABLE.length]!(item);
     item.position.set(Math.sin(angle) * 11.6, -0.55, Math.cos(angle) * 11.6);
     item.rotation.y = angle + Math.PI;
     table.add(item);
   }
-  scene.add(bake(table));
+  scenery.add(bake(table, EYES));
 }
+
+/** A ball too small on screen to need many sides. */
+const dot = (r: number) => new THREE.SphereGeometry(r, 10, 7);
 
 const add = (item: THREE.Group, shape: THREE.BufferGeometry, color: string, at: [number, number, number] = [0, 0, 0]): THREE.Mesh => {
   const part = mesh(shape, toon(color), at, { shadow: false });
@@ -170,7 +183,7 @@ const add = (item: THREE.Group, shape: THREE.BufferGeometry, color: string, at: 
 };
 
 function squeezyBottle(item: THREE.Group, color: string, cap: string, text: string, paper: string, ink: string): void {
-  add(item, softLathe([[0, 0], [1.05, 0.02], [1.18, 0.2], [1.12, 1.5], [1.18, 2.7], [0.95, 3.2], [0.5, 3.4]]), color);
+  add(item, softLathe([[0, 0], [1.05, 0.02], [1.18, 0.2], [1.12, 1.5], [1.18, 2.7], [0.95, 3.2], [0.5, 3.4]], 3), color);
   add(item, lathe([[0, 3.36], [0.62, 3.36], [0.62, 3.7], [0.4, 3.8], [0.13, 4.65], [0, 4.68]]), cap);
   label(item, 1.19, 1.5, 1.5, text, paper, ink);
 }
@@ -184,7 +197,7 @@ function mustard(item: THREE.Group): void {
 }
 
 function glassBottle(item: THREE.Group, color: string, cap: string, text: string, paper: string, ink: string): void {
-  add(item, softLathe([[0, 0], [0.88, 0.02], [0.96, 0.2], [0.96, 2.2], [0.8, 2.8], [0.4, 3.4], [0.33, 4.1], [0, 4.12]]), color);
+  add(item, softLathe([[0, 0], [0.88, 0.02], [0.96, 0.2], [0.96, 2.2], [0.8, 2.8], [0.4, 3.4], [0.33, 4.1], [0, 4.12]], 3), color);
   add(item, tube(0.4, 0.4, 0.5), cap, [0, 4.25, 0]);
   label(item, 0.99, 1.25, 1.3, text, paper, ink);
 }
@@ -205,9 +218,9 @@ function vinegar(item: THREE.Group): void {
 
 function shaker(item: THREE.Group, body: string, text: string, ink: string): void {
   add(item, lathe([[0, 0], [1, 0], [1, 0.15], [0.74, 2.3], [0, 2.3]]), body);
-  add(item, softLathe([[0.8, 2.25], [0.84, 2.5], [0.72, 2.95], [0.4, 3.2], [0, 3.27]]), "#b9c4dc");
+  add(item, softLathe([[0.8, 2.25], [0.84, 2.5], [0.72, 2.95], [0.4, 3.2], [0, 3.27]], 3), "#b9c4dc");
   for (const [x, y, z] of [[0, 3.04, 0.62], [-0.27, 2.9, 0.71], [0.27, 2.9, 0.71], [0, 2.78, 0.8]] as const) {
-    add(item, ball(0.055), "#1e1138", [x, y, z]);
+    item.add(mesh(dot(0.075), toon(INK), [x, y, z], { inked: false, shadow: false }));
   }
   label(item, 0.93, 1.05, 1, text, body, ink);
 }
@@ -275,14 +288,16 @@ function label(item: THREE.Group, radius: number, y: number, tall: number, text:
   item.add(mesh(new THREE.CylinderGeometry(radius, radius, tall, 24, 1, true, -reach / 2, reach), material, [0, y, 0], { inked: false, shadow: false }));
 }
 
-function addLights(scene: THREE.Scene): (time: number) => void {
+/** Strings of bulbs between star lanterns, without the two strings and the lantern above the camera. */
+function addLights(scenery: THREE.Group): (time: number) => void {
   const colors = ["#ffd15c", "#ff5c8a", "#d4ec4a", "#8fe3ff"];
   const strings = 8;
+  const hung = strings - 2;
   const perString = 13;
-  const bulbs = new THREE.InstancedMesh(ball(0.085), new THREE.MeshBasicMaterial(), strings * perString);
+  const bulbs = new THREE.InstancedMesh(dot(0.085), new THREE.MeshBasicMaterial(), hung * perString);
   const spot = new THREE.Object3D();
-  for (let s = 0; s < strings; s++) {
-    const a = (s / strings) * Math.PI * 2;
+  for (let s = 0; s < hung; s++) {
+    const a = ((s + 1) / strings) * Math.PI * 2;
     const b = a + (Math.PI * 2) / strings;
     for (let i = 0; i < perString; i++) {
       const t = i / perString;
@@ -295,15 +310,15 @@ function addLights(scene: THREE.Scene): (time: number) => void {
       bulbs.setColorAt(s * perString + i, new THREE.Color(colors[i % colors.length]));
     }
   }
-  scene.add(bulbs);
+  scenery.add(bulbs);
 
   const lanterns: THREE.Group[] = [];
-  for (let i = 0; i < strings; i++) {
+  for (let i = 1; i < strings; i++) {
     const a = (i / strings) * Math.PI * 2;
     const lantern = starLantern(colors[i % colors.length]!);
     lantern.position.set(Math.sin(a) * 10.6, 4.55, Math.cos(a) * 10.6);
     lantern.rotation.y = a + Math.PI;
-    scene.add(lantern);
+    scenery.add(lantern);
     lanterns.push(lantern);
   }
   return (time) => {

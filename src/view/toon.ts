@@ -63,12 +63,15 @@ export function repaint<T extends THREE.Object3D>(object: T, paint: Record<strin
   return object;
 }
 
+/** How thick the ink outline is. */
+const INK_WIDTH = 0.022;
+
 /** Ink outline: the same shape, turned inside out and pushed along its normals. */
 const outline = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
 outline.onBeforeCompile = (shader) => {
   shader.vertexShader = shader.vertexShader.replace(
     "#include <begin_vertex>",
-    "vec3 transformed = position + normal * 0.022;",
+    `vec3 transformed = position + normal * ${INK_WIDTH};`,
   );
 };
 
@@ -103,28 +106,52 @@ export function discard(object: THREE.Object3D): void {
   });
 }
 
-/** Like lathe, but curves through the points instead of joining them with straight lines. */
-export function softLathe(points: [number, number][]): THREE.LatheGeometry {
+/** Like lathe, but curves through the points instead of joining them with straight lines, in `detail` steps for each. */
+export function softLathe(points: [number, number][], detail = 5): THREE.LatheGeometry {
   const curve = new THREE.SplineCurve(points.map(([x, y]) => new THREE.Vector2(x, y)));
-  const smooth = curve.getPoints(points.length * 5).map((p) => new THREE.Vector2(Math.max(0, p.x), p.y));
+  const smooth = curve.getPoints(points.length * detail).map((p) => new THREE.Vector2(Math.max(0, p.x), p.y));
   return new THREE.LatheGeometry(smooth, 48);
 }
 
-/** Joins still scenery into one mesh per material, which draws far faster. */
-export function bake(source: THREE.Object3D): THREE.Group {
+/**
+ * Joins still scenery into one mesh per material, which draws far faster.
+ * `eyes` are the corners of the space the camera stays inside. Triangles that face away from all of them are left out.
+ */
+export function bake(source: THREE.Object3D, eyes: THREE.Vector3[]): THREE.Group {
   source.updateMatrixWorld(true);
   const parts = new Map<THREE.Material, THREE.BufferGeometry[]>();
   source.traverse((node) => {
     if (!(node instanceof THREE.Mesh)) return;
-    const flat = node.geometry.index ? node.geometry.toNonIndexed() : node.geometry.clone();
-    flat.applyMatrix4(node.matrixWorld);
+    const part = node.geometry.clone().applyMatrix4(node.matrixWorld);
+    part.setIndex(facing(part, node.material, eyes));
     const list = parts.get(node.material) ?? [];
-    list.push(flat);
+    list.push(part);
     parts.set(node.material, list);
   });
   const baked = new THREE.Group();
   for (const [material, list] of parts) baked.add(new THREE.Mesh(mergeGeometries(list), material));
   return baked;
+}
+
+/** The corners of every triangle that can be seen from somewhere between the eyes. */
+function facing(shape: THREE.BufferGeometry, material: THREE.Material, eyes: THREE.Vector3[]): number[] {
+  const { position, normal } = shape.attributes as Record<string, THREE.BufferAttribute>;
+  const corners = shape.index ? Array.from(shape.index.array) : Array.from({ length: position!.count }, (_, i) => i);
+  if (material.side === THREE.DoubleSide) return corners;
+  const inside = material.side === THREE.BackSide;
+  const points = Array.from({ length: position!.count }, (_, i) => {
+    const point = new THREE.Vector3().fromBufferAttribute(position!, i);
+    // The outline is drawn a little outside its shape.
+    return material === outline ? point.addScaledVector(new THREE.Vector3().fromBufferAttribute(normal!, i), INK_WIDTH) : point;
+  });
+  const plane = new THREE.Plane();
+  const kept: number[] = [];
+  for (let i = 0; i < corners.length; i += 3) {
+    const [a, b, c] = [corners[i]!, corners[i + 1]!, corners[i + 2]!];
+    plane.setFromCoplanarPoints(points[a]!, points[b]!, points[c]!);
+    if (eyes.some((eye) => (inside ? -1 : 1) * plane.distanceToPoint(eye) > 0)) kept.push(a, b, c);
+  }
+  return kept;
 }
 
 export function ribbon(points: [number, number, number][], r: number): THREE.TubeGeometry {
