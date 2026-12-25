@@ -163,7 +163,7 @@ export class UI {
     });
 
     this.menu.append(
-      el("header", "", el("h1", "", "Combo Meal"),
+      el("header", "", el("h1", "", "Kombo Meal"),
         el("ul", "menu-keys", control("Fighter", "A", "D"), control("Buttons", "W", "S"), control("Press", "Space")),
         el("ul", "menu-keys typing", control("Leave the box", "Esc")),
         this.muteButton),
@@ -443,7 +443,7 @@ export class UI {
         this.rematchButton,
         button("back", "Back to menu", () => this.handlers.cancel())),
       el("div", "printer", el("div", "receipt",
-        el("p", "receipt-top", "Combo Meal"),
+        el("p", "receipt-top", "Kombo Meal"),
         el("h2", "", winner === null ? "It's a draw" : winner === viewer ? "You win!" : `${names[winner]} wins`),
         table)));
     this.show("results");

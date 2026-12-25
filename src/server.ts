@@ -80,4 +80,4 @@ function run(): void {
   }, 8);
 }
 
-console.log(`Combo Meal is running at http://localhost:${server.port}`);
+console.log(`Kombo Meal is running at http://localhost:${server.port}`);
