@@ -1,6 +1,6 @@
 # Kombo Meal
 
-A short online 3D fighting game. Rounds last 30 seconds and first to two wins. All 10 fighters are
+A short 3D fighting game, online or for two at one computer. Rounds last 30 seconds and first to two wins. All 10 fighters are
 food mascots.
 
 Built with Bun, Three.js and TypeScript (types only: no enums, namespaces or other TS-only runtime code).
@@ -17,7 +17,7 @@ Then open http://localhost:3000.
 | --- | --- |
 | `bun run dev` | Local server that reloads as you edit |
 | `bun run start` | Production server |
-| `bun test` | Fight engine, balance, online play, controller, sound and fighter personality tests |
+| `bun test` | Fight engine, balance, online play, controller, two player, sound and fighter personality tests |
 | `bun run typecheck` | Type check |
 
 ## Controls
@@ -51,7 +51,23 @@ practice bot is, less motion and flashing, whether matches end in a Foodality, w
 second and, online, your ping in milliseconds, and whether controllers shake. It is all saved in your browser. Menus
 always use the keys above or the arrow keys.
 
-You are always on the left of your own screen, so D is always toward your opponent.
+You are always on the left of your own screen, so D is always toward your opponent. Only when two people share a screen is one of them on
+the right.
+
+**Two people on one keyboard** each have their own keys. Player two starts with these, and **Settings** changes them. No key can belong to both, so
+taking the other player's key trades the two.
+
+| Player two | In a fight |
+| --- | --- |
+| Left and right arrows | Move the way they point. Toward player one is left |
+| Up and down arrows | Jump, duck |
+| . | Punch |
+| / | Kick, or finisher |
+| , | Block |
+| , + . | Throw |
+
+If the arrows or any of the others are already player one's in your saved settings, player two gets a different set. Some keyboards miss keys when many are
+held at once. Other keys may help, and a controller for one of you always does.
 
 - Tap forward twice to dash in. You can punch, kick or throw out of the dash, but not block or jump until it ends.
 - Tap back twice to dash back, out of reach of most close attacks. You can be hit on the way and can do nothing until you
@@ -73,6 +89,10 @@ You are always on the left of your own screen, so D is always toward your oppone
   The menu and the wait for an opponent both say how many people are online.
 - **Get a code** gives you four letters and a link to send to a friend. The link asks them for a name and
   fighter before they join.
+- **Two players** is for two people at this computer, with two controllers, a controller and the keyboard, or one keyboard. Each presses a
+  button to join: the first is player one, on the left, but on one keyboard each set of keys has its own side. Then each chooses a fighter and
+  presses punch when ready. A rematch keeps both fighters, and **Change fighters** goes back to choose again. If a controller disconnects, the match
+  waits until it is back, another one takes over, or somebody leaves. Nothing goes over the network.
 - **Practice** starts a fight against a bot straight away. It learns what you repeat, so mix up your attacks.
 
 - **Training** has no clock and no K.O. It lists your fighter's moves, shows the keys for one at a time and ticks each
@@ -81,7 +101,7 @@ You are always on the left of your own screen, so D is always toward your oppone
   On a controller these are B and Y, LT, View and the right stick pressed in, or Circle and Triangle, L2, Share and R3.
 
 Each fighter makes a short entrance before round one, and has a win line for the receipt. Every fighter has their own music
-too. You hear yours and your opponent hears theirs.
+too. You hear yours and your opponent hears theirs. Two people at one computer hear player one's in the first round, player two's in the second, and so on.
 
 A K.O. that wins the match ends in a Foodality: one enormous blow, frozen in black and white like a comic, then
 something only that food would do, and then their dish on the loser's head. Burger flips them on a grill, Ice Cream freezes
@@ -149,6 +169,7 @@ Matches live in memory on one server, so a restart or new deploy ends them.
 | How long a match waits for a lost player | top of `src/net/rooms.ts` |
 | Controller buttons, how far the stick has to move, and training buttons | top of `src/pads.ts` |
 | What buttons are called on screen | `src/prompts.ts` |
+| Joining and choosing for two players | `src/game/lobby.ts` |
 | Round length, rounds to win, dash speed and length | top of `src/game/sim.ts` |
 | Practice bot difficulty, and the keys and options to begin with | top of `src/settings.ts` |
 

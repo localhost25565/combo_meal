@@ -74,13 +74,14 @@ export class Alerts {
     this.second = Infinity;
   }
 
-  check(match: Match, viewer: Side): { sound: SoundName; gain: number }[] {
+  /** `viewer` is null when both players share this screen. */
+  check(match: Match, viewer: Side | null): { sound: SoundName; gain: number }[] {
     const due: { sound: SoundName; gain: number }[] = [];
     for (const { side, meter } of match.fighters) {
       if (meter >= MAX_METER && !this.full[side]) {
         this.full[side] = true;
         // Your rival's is a warning, and yours is good news.
-        due.push({ sound: "ready", gain: side === viewer ? 1 : 0.5 });
+        due.push({ sound: "ready", gain: viewer === null || side === viewer ? 1 : 0.5 });
       }
       // Online, a guess can be taken back, so a bar has to be really used before it can sound again.
       else if (meter < MAX_METER * 0.6) this.full[side] = false;

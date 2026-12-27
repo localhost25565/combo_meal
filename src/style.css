@@ -27,8 +27,8 @@ h2, h3, .prompt-top strong, .rematch-note, .receipt-line, .receipt-top { letter-
    needing to see the focus. */
 :is(button, input):focus-visible, [data-pad="true"] :is(button, input):focus { outline: 0.1875rem solid #fff; outline-offset: 0.125rem; box-shadow: 0 0 0 0.4375rem var(--ink); position: relative; z-index: 1; }
 
-.menu, .waiting, .settings, .hud, .results, .demo-note, .film, .coach, .prompt { display: none; }
-[data-screen="menu"] .menu, [data-screen="results"] .results { display: flex; }
+.menu, .waiting, .settings, .lobby, .hud, .results, .demo-note, .film, .coach, .prompt { display: none; }
+[data-screen="menu"] .menu, [data-screen="lobby"] .lobby, [data-screen="results"] .results { display: flex; }
 [data-screen="waiting"] .waiting, [data-screen="settings"] .settings, [data-screen="fight"] .hud { display: grid; }
 [data-screen="fight"][data-demo="true"] .demo-note { display: block; }
 [data-screen="fight"][data-training="true"] :is(.coach, .prompt) { display: grid; }
@@ -47,8 +47,8 @@ kbd { font: 700 semi-condensed 1rem/1 var(--body); min-width: 1.8125rem; padding
 .caps { display: flex; gap: 0.25rem; }
 
 /* Menu: your fighter stands on the plate, with moves to the left and ways to play to the right. */
-.menu { position: absolute; inset: 0; flex-direction: column; padding: clamp(0.75rem, 2.4vh, 1.75rem) clamp(1rem, 2.6vw, 2.5rem); }
-.menu header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; }
+:is(.menu, .lobby) { position: absolute; inset: 0; flex-direction: column; padding: clamp(0.75rem, 2.4vh, 1.75rem) clamp(1rem, 2.6vw, 2.5rem); }
+:is(.menu, .lobby) header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; }
 .menu h1 { display: flex; align-items: center; gap: 0.5rem; margin-right: auto; }
 .menu h1 svg { display: block; height: clamp(2.25rem, 4.2vw, 3.75rem); }
 .menu h1 svg:first-child { height: clamp(3.75rem, 7vw, 6rem); margin-block: -0.5rem; }
@@ -83,7 +83,7 @@ kbd { font: 700 semi-condensed 1rem/1 var(--body); min-width: 1.8125rem; padding
 
 .tiles { --shot: clamp(2.75rem, 8vh, 4.75rem); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.375rem; padding: 0.5rem; border-radius: 0.875rem; background: var(--ink); max-width: 77.5rem; width: 100%; margin: 0 auto; }
 .tile { display: flex; align-items: center; gap: 0.5625rem; padding: 0 0.5rem 0 0; border-radius: 0.5rem; background: var(--ube-mid); overflow: hidden; text-align: left; }
-.tile:not(.on):hover { background: #6239ad; }
+button.tile:not(.on):hover { background: #6239ad; }
 .tile img { height: var(--shot); width: var(--shot); flex: none; background: var(--tint); }
 .tile-name { font-weight: 700; font-size: 1.1rem; line-height: 1.05; }
 .tile.on { position: relative; box-shadow: 0 0 0 0.3125rem var(--calamansi); z-index: 1; }
@@ -93,6 +93,37 @@ kbd { font: 700 semi-condensed 1rem/1 var(--body); min-width: 1.8125rem; padding
 .ticket h2 { font: 400 1.7rem/1.1 var(--display); }
 .big-code { font: 400 4.4rem/1 var(--display); color: var(--calamansi); letter-spacing: 0.06em; -webkit-user-select: text; user-select: text; pointer-events: auto; }
 
+/* Two players at one computer: each has a side of the screen, and fighters are chosen along the bottom. */
+.lobby header h2 { font: 400 2.2rem/1.1 var(--display); color: var(--calamansi); padding: 0.4375rem 0.875rem 0.5rem; border-radius: 0.5625rem; background: rgb(30 17 56 / 0.9); }
+.lobby header .notice { max-width: 34rem; padding: 0.375rem 0.75rem; border-radius: 0.5625rem; background: rgb(30 17 56 / 0.9); }
+.lobby header .notice:empty { display: none; }
+.lobby header .mute { margin-left: auto; display: flex; align-items: center; gap: 0.625rem; }
+.lobby header kbd { font-size: 0.85rem; }
+.lobby .middle { gap: 1rem; }
+.seat { --mine: var(--calamansi); width: min(17.75rem, 28vw); padding: 0.875rem 1rem 1rem; border-radius: 0.75rem; background: rgb(30 17 56 / 0.9); border: 0.25rem solid var(--mine); }
+.seat:last-child { --mine: var(--gulaman); }
+.seat.empty { border-style: dashed; display: grid; gap: 0.625rem; }
+.seat h2 { font: 400 1.7rem/1.1 var(--display); color: var(--mine); }
+.seat h3 { font: 400 1.45rem/1.1 var(--display); margin-top: 0.5rem; }
+.seat .caps { flex-wrap: wrap; row-gap: 0.5rem; }
+.seat .controls { margin-top: 0.625rem; gap: 0.375rem; font-size: 1rem; }
+.seat .controls li { grid-template-columns: 6.25rem 1fr; gap: 0.5rem; }
+.seat .controls .caps { flex-wrap: nowrap; }
+.seat .controls kbd { font-size: 0.9rem; padding-block: 0.3125rem; }
+.holding { color: var(--lilac); font-weight: 700; }
+.ask { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; font-size: 1.25rem; }
+.seat:not(.empty) .ask { margin-top: 0.75rem; min-height: 2rem; }
+.ready .ask { color: var(--mine); font: 400 1.6rem/1.2 var(--display); }
+.ghosting { align-self: flex-end; max-width: 24rem; margin-bottom: 0.75rem; padding: 0.5rem 0.875rem; border-radius: 0.5625rem; background: rgb(30 17 56 / 0.9); text-align: center; text-wrap: balance; }
+.ghosting:empty { visibility: hidden; }
+.lobby .tile { position: relative; }
+.p1, .p2 { box-shadow: 0 0 0 0.3125rem var(--calamansi); z-index: 1; }
+.p2 { box-shadow: 0 0 0 0.3125rem var(--gulaman); }
+.p1.p2 { box-shadow: 0 0 0 0.3125rem var(--calamansi), inset 0 0 0 0.25rem var(--gulaman); }
+.tags { display: flex; gap: 0.25rem; margin-left: auto; }
+.tags b { min-width: 1.75rem; padding: 0.25rem 0; text-align: center; line-height: 1.1; border-radius: 0.375rem; background: var(--calamansi); color: var(--ink); }
+.tags .tag2 { background: var(--gulaman); }
+
 /* Settings: keys on the left, everything else on the right. */
 .settings { position: absolute; inset: 0; place-items: center; padding: 1rem; background: rgb(30 17 56 / 0.45); overflow: auto; pointer-events: auto; }
 .settings-panel { width: min(57rem, 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem 2.25rem; padding: 1.25rem 1.625rem 1.5rem; border-radius: 0.875rem; background: rgb(30 17 56 / 0.96); }
@@ -100,6 +131,11 @@ kbd { font: 700 semi-condensed 1rem/1 var(--body); min-width: 1.8125rem; padding
 .settings h3 { font: 400 1.2rem/1.1 var(--display); margin-bottom: 0.25rem; }
 .settings section { display: grid; gap: 0.4375rem; align-content: start; }
 .settings .row { display: grid; grid-template-columns: 1fr 9.5rem; align-items: center; gap: 0.75rem; min-height: 2.375rem; }
+.settings .row:has(.key), .settings .who { grid-template-columns: 1fr 6.5rem 6.5rem; }
+.settings .who { gap: 0.75rem; min-height: 0; }
+.settings .who span { text-align: center; color: var(--lilac); font-weight: 700; }
+.settings .who h3 { margin: 0; }
+.settings .aside { color: var(--lilac); font-size: 1rem; line-height: 1.2; }
 .settings .row button { padding: 0.4375rem 0.625rem; border-radius: 0.5rem; background: var(--ube-mid); font-weight: 700; }
 .settings .row button:hover { filter: brightness(1.14); }
 .settings .row .key { background: #fff; color: var(--ink); box-shadow: 0 0.1875rem 0 #a995d6; }
@@ -161,8 +197,13 @@ kbd { font: 700 semi-condensed 1rem/1 var(--body); min-width: 1.8125rem; padding
 .call.on { opacity: 1; animation: pop 0.2s ease-out; }
 .tip { position: absolute; width: max-content; max-width: calc(100vw - 1.5rem); flex-wrap: wrap; justify-content: center; row-gap: 0.625rem; bottom: 3vh; left: 50%; translate: -50% 0; display: flex; column-gap: clamp(0.75rem, 1.8vw, 1.625rem); list-style: none; padding: 0.75rem 1.375rem; border-radius: 0.75rem; background: rgb(30 17 56 / 0.9); white-space: nowrap; opacity: 0; transition: opacity 0.3s; }
 .tip.on { opacity: 1; }
+/* One each, for two players at one computer. */
+[data-versus="true"] .tip { left: clamp(0.625rem, 2vw, 2.125rem); translate: none; width: auto; max-width: min(47vw, 38rem); justify-content: flex-start; font-size: 1rem; column-gap: 0.875rem; row-gap: 0.4375rem; padding: 0.625rem 0.875rem 0.75rem; border-left: 0.25rem solid var(--calamansi); }
+[data-versus="true"] .tip.second { left: auto; right: clamp(0.625rem, 2vw, 2.125rem); border-left: 0; border-right: 0.25rem solid var(--gulaman); }
+[data-versus="true"] .tip kbd { font-size: 0.85rem; min-width: 1.5rem; padding: 0.3125rem 0.375rem; }
+.tip strong { font: 400 1.15rem/1.1 var(--display); }
 .tip li { display: flex; align-items: center; gap: 0.5625rem; }
-/* An online match waiting for a connection to come back. */
+/* A match waiting for a connection or a controller to come back. */
 .pause { display: none; position: absolute; top: 42vh; left: 50%; translate: -50% -50%; text-align: center; padding: 1.125rem 2rem 1.375rem; border-radius: 0.875rem; background: rgb(30 17 56 / 0.94); max-width: 90vw; overflow-wrap: anywhere; }
 [data-screen="fight"]:not([data-film="true"]) .pause.on { display: grid; gap: 0.375rem; }
 .pause strong { font: 400 2.2rem/1.1 var(--display); color: var(--calamansi); }

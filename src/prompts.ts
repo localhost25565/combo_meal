@@ -1,10 +1,12 @@
 /** What to call each button on whatever the player is holding. */
 
+import type { Side } from "./game/types.ts";
 import { type PadCode, LEAVE, PRESS, trainingButtons } from "./pads.ts";
 import { type Action, isBound, keyLabel } from "./settings.ts";
 
 export type Brand = "xbox" | "playstation" | "nintendo";
-export type Device = { kind: "keys" } | { kind: "pad"; brand: Brand };
+/** `set` is for the second player on one keyboard, who has their own keys. */
+export type Device = { kind: "keys"; set?: Side } | { kind: "pad"; brand: Brand };
 export type Shortcut = keyof typeof trainingButtons;
 
 type Names = Partial<Record<PadCode, string>>;
@@ -26,7 +28,7 @@ const padName = (brand: Brand, code: PadCode | string): string => brands[brand][
 
 /** The labels of the buttons to press together for these actions. */
 export function capsFor(device: Device, actions: readonly Action[]): string[] {
-  if (device.kind === "keys") return actions.map(keyLabel);
+  if (device.kind === "keys") return actions.map((a) => keyLabel(a, device.set));
   if (actions.length === 2 && actions.includes("block") && actions.includes("punch")) return [padName(device.brand, "l1")];
   return actions.map((a) => padName(device.brand, padAction[a]));
 }

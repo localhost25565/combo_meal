@@ -1,12 +1,16 @@
-import type { Input } from "./game/types.ts";
+import type { Seat } from "./game/lobby.ts";
+import type { Input, Side } from "./game/types.ts";
 import { Latch, type Press, type Reading, Throws, together } from "./latch.ts";
 import { type PadNews, Pads } from "./pads.ts";
 import { type Device, brandOf } from "./prompts.ts";
-import { codeOf, isBound, settings } from "./settings.ts";
+import { codeOf, isBound, keysOf, settings } from "./settings.ts";
 
-const keyboard = new Latch();
+/** Two people can share one keyboard, each with their own keys. Alone, only the first of these is read. */
+const keyboards = [new Latch(), new Latch()] as const;
 const pads = new Pads();
-const throws = new Throws();
+const throws = [new Throws(), new Throws()] as const;
+/** Keys pressed since the last frame. */
+let typed: string[] = [];
 
 /** Menus always work the same way, whatever the fight's keys are. */
 const menuKeys: Record<Press, string[]> = {
@@ -19,15 +23,19 @@ const pressing = new Set(["Space", "Enter", "Tab"]);
 
 /** During a fight every key belongs to the game. On menus the browser uses some of them to move and press. */
 let fighting = false;
+/** Whether player two's keys belong to the game as well. */
+let sharing = false;
 /** The controller used last, or null for the keyboard. */
 let holding: number | null = null;
 
-const codesFor = (action: Press): string[] => (!fighting ? menuKeys[action] : action === "throw" ? [] : [settings.keys[action]]);
+const codesFor = (side: Side) => (action: Press): string[] => (!fighting ? menuKeys[action] : action === "throw" ? [] : [keysOf(side)[action]]);
 
 /** Call on every new screen. The press that led there, if it is still held, does nothing more. */
-export function setFighting(on: boolean): void {
+export function setFighting(on: boolean, shared = false): void {
   fighting = on;
-  keyboard.settle([...codesFor("punch"), ...codesFor("kick")]);
+  sharing = shared;
+  typed = [];
+  for (const side of [0, 1] as const) keyboards[side].settle([...codesFor(side)("punch"), ...codesFor(side)("kick")]);
   pads.settle();
 }
 
@@ -39,21 +47,22 @@ window.addEventListener("keydown", (e) => {
   holding = null;
   if (isTyping(e)) return;
   const code = codeOf(e.code);
-  const ours = fighting ? isBound(code) : onMenus.has(code);
+  const ours = fighting ? isBound(code) || (sharing && isBound(code, 1)) : onMenus.has(code);
   // A held key must not press a menu button over and over, and up and down must not also move a slider.
   if (fighting ? ours || pressing.has(code) : ours && ((e.repeat && !(e.target instanceof HTMLInputElement)) || code === "ArrowUp" || code === "ArrowDown")) e.preventDefault();
   if (!ours) return;
-  if (e.repeat) keyboard.hold(code);
-  else keyboard.press(code);
+  if (!e.repeat) typed.push(code);
+  for (const keyboard of keyboards) e.repeat ? keyboard.hold(code) : keyboard.press(code);
 });
+const releaseAll = () => keyboards.forEach((keyboard) => keyboard.releaseAll());
 window.addEventListener("keyup", (e) => {
-  keyboard.release(codeOf(e.code));
+  for (const keyboard of keyboards) keyboard.release(codeOf(e.code));
   // Macs do not report keys let go while Command is down.
-  if (e.key === "Meta") keyboard.releaseAll();
+  if (e.key === "Meta") releaseAll();
 });
 // Keys let go in another window or tab are never reported here.
-window.addEventListener("blur", () => keyboard.releaseAll());
-document.addEventListener("visibilitychange", () => keyboard.releaseAll());
+window.addEventListener("blur", releaseAll);
+document.addEventListener("visibilitychange", releaseAll);
 
 function listPads(): readonly (Gamepad | null)[] {
   try {
@@ -79,23 +88,51 @@ window.addEventListener("gamepadconnected", () => {
   }, 5);
 });
 
+/** What has been pressed since the last frame. */
 export type Heard = {
-  /** The player's input for this frame, from every device together. 1 is screen right. */
-  now: Input;
-  /** What the controllers alone say, for things on menus that the browser already lets keys do. */
-  pad: Reading;
   news: PadNews[];
+  keys: string[];
   /** A controller that the game cannot use has been plugged in. */
   odd: boolean;
 };
 
-export function readInput(): Heard {
+/** Call at the start of every frame. */
+export function listen(): Heard {
   poll();
   const news = pads.takeNews();
   if (news.length) holding = news.at(-1)!.pad;
-  const pad = pads.read();
-  return { now: throws.apply(together([keyboard.read(codesFor), pad])), pad, news, odd: pads.takeOdd() };
+  const keys = typed;
+  typed = [];
+  return { news, keys, odd: pads.takeOdd() };
 }
+
+/** Reads a lone player's input for this frame, from every device together. 1 is screen right. `pad` is what the controllers alone
+ *  say, for things on menus that the browser already lets keys do. */
+export function readInput(): { now: Input; pad: Reading } {
+  const pad = pads.read();
+  return { now: throws[0].apply(together([keyboards[0].read(codesFor(0)), pad])), pad };
+}
+
+/** Reads one of two players sharing this screen. */
+export function readSeat(side: Side, seat: Seat): Input {
+  return throws[side].apply(seat.kind === "keys" ? keyboards[seat.set].read(codesFor(seat.set)) : pads.read(seat.index));
+}
+
+/** Whatever this is holding down now does nothing until it is pressed again. */
+export function settleSeat(seat: Seat): void {
+  if (seat.kind === "keys") keyboards[seat.set].settle();
+  else pads.settleOne(seat.index);
+}
+
+export const padSeat = (index: number): Seat | null => {
+  const id = pads.idOf(index);
+  return id === null ? null : { kind: "pad", index, id };
+};
+
+/** Whether a player still has what they sat down with. */
+export const isHere = (seat: Seat): boolean => seat.kind === "keys" || pads.idOf(seat.index) === seat.id;
+
+export const deviceOf = (seat: Seat): Device => (seat.kind === "keys" ? { kind: "keys", set: seat.set } : { kind: "pad", brand: brandOf(seat.id) });
 
 /** What the player used last. */
 export function deviceNow(): Device {
@@ -103,10 +140,11 @@ export function deviceNow(): Device {
   return id === null ? { kind: "keys" } : { kind: "pad", brand: brandOf(id) };
 }
 
-/** Shakes the controller in use, if it can and the player wants it to. `strength` is from 0 to 1. */
-export function rumble(strength: number): void {
-  if (!settings.rumble || holding === null) return;
-  const motor = listPads()[holding]?.vibrationActuator;
+/** Shakes a player's controller, if it can and they want it to. Without a seat, that is the one in use. `strength` is from 0 to 1. */
+export function rumble(strength: number, seat?: Seat): void {
+  const index = !seat ? holding : seat.kind === "pad" ? seat.index : null;
+  if (!settings.rumble || index === null) return;
+  const motor = listPads()[index]?.vibrationActuator;
   // Browsers differ in whether they have this at all, and controllers in whether they can do it.
   motor?.playEffect?.("dual-rumble", { duration: 90 + strength * 90, strongMagnitude: strength * 0.6, weakMagnitude: strength })?.catch(() => {});
 }

@@ -5,10 +5,11 @@ import { skinFor } from "./data/skins.ts";
 import { themes } from "./data/themes.ts";
 import { type Brain, createBrain, think } from "./game/ai.ts";
 import { kits } from "./game/moves.ts";
+import { Lobby, type Seat } from "./game/lobby.ts";
 import { FPS, createMatch, matchWinner, noInput, step } from "./game/sim.ts";
 import { type Training, chooseDrill, createTraining, createTrainingMatch, nextDummy, resetTraining, stepTraining, swapFlavors } from "./game/training.ts";
 import type { GameEvent, Input, Match, Side } from "./game/types.ts";
-import { deviceNow, isTyping, readInput, rumble, setFighting } from "./input.ts";
+import { deviceNow, deviceOf, isHere, isTyping, listen, padSeat, readInput, readSeat, rumble, setFighting, settleSeat } from "./input.ts";
 import { emblemSvg } from "./logo.ts";
 import { Meter, describeSpeed } from "./meter.ts";
 import { type News, Online } from "./net/client.ts";
@@ -17,8 +18,8 @@ import { describeCrowd } from "./net/presence.ts";
 import { Predictor } from "./net/predict.ts";
 import { cleanName } from "./net/protocol.ts";
 import { Crowd } from "./net/visitor.ts";
-import { LEAVE, PRESS, type PadCode, trainingButtons } from "./pads.ts";
-import { type Shortcut, shortcutKeys } from "./prompts.ts";
+import { LEAVE, PRESS, type PadNews, trainingButtons } from "./pads.ts";
+import { type Device, type Shortcut, menuCaps, shortcutKeys } from "./prompts.ts";
 import { botLevels, isBound, isCalm, saveSettings, settings } from "./settings.ts";
 import { Alerts, soundsFor } from "./sounds.ts";
 import { type Screen, UI } from "./ui.ts";
@@ -37,7 +38,8 @@ const MASHING = 1.4;
 
 document.querySelector<HTMLLinkElement>("link[rel=icon]")!.href = `data:image/svg+xml,${encodeURIComponent(emblemSvg)}`;
 
-type Mode = "bot" | "online" | "demo" | "training";
+/** `versus` is two people at this computer. */
+type Mode = "bot" | "online" | "demo" | "training" | "versus";
 
 const saved = { name: localStorage.getItem("name") ?? "", cursor: Number(localStorage.getItem("fighter")) || 0 };
 let playerName = saved.name;
@@ -57,6 +59,8 @@ const ui = new UI(document.querySelector<HTMLElement>("#ui")!, portraits(), play
     startLocal("bot");
   },
   train: () => startTraining(),
+  versus: () => openLobby(new Lobby(fighters.length, cursor)),
+  reseat: () => openLobby(lobby),
   drill: (index) => coach((t) => chooseDrill(t, index)),
   dummy: () => shortcuts.dummy(),
   recentre: () => shortcuts.middle(),
@@ -98,7 +102,12 @@ let names: [string, string] = ["", ""];
 let brains: [Brain, Brain] = [createBrain(), createBrain()];
 let last: Input = noInput;
 /** Your input on its way to a fight in this browser, so that no press falls between two of its steps. */
-let hands: Keys = noKeys();
+let hands: [Keys, Keys] = [noKeys(), noKeys()];
+/** The two people at this computer, when there are two. */
+let lobby = new Lobby(fighters.length, cursor);
+/** What each of them last did, and seconds until their match starts or goes on. */
+let lastBoth: [Input, Input] = [noInput, noInput];
+let startsIn = 0;
 /** Online, works out what to show between the server's updates. */
 let predictor: Predictor | null = null;
 let carry = 0;
@@ -111,7 +120,7 @@ const meter = new Meter();
 const crowd = new Crowd((online) => ui.setCrowd(describeCrowd(online)));
 let resultsIn = 0;
 let resultsAge = 0;
-/** An online match that is waiting for somebody's connection, and what to say about it. `left` counts down the seconds. */
+/** A match that is waiting for somebody's connection or controller, and what to say about it. `left` counts down the seconds. */
 let pause: { title: string; note?: string; left?: number } | null = null;
 /** How things stand with a rematch. News can arrive before the receipt has printed. */
 type Standing = { /** Why there cannot be one any more. */ off: string; lost: boolean; away: boolean; asked: boolean; wanted: boolean };
@@ -132,7 +141,7 @@ function go(next: Screen): void {
   screen = next;
   idle = 0;
   connecting = false;
-  setFighting(next === "fight" && mode !== "demo");
+  setFighting(next === "lobby" || (next === "fight" && mode !== "demo"), next === "lobby" || mode === "versus");
 }
 
 function openMenu(notice = ""): void {
@@ -278,14 +287,15 @@ function begin(next: Mode, fresh: Match, who: [string, string], side: Side): voi
   standing = noNews();
   setPause(null);
   predictor = next === "online" ? new Predictor(fresh, side) : null;
-  hands = noKeys();
+  hands = [noKeys(), noKeys()];
+  startsIn = 0;
   carry = slow = resultsIn = 0;
   entered = -1;
   alerts.clear();
   clearFilm();
   view.setViewer(side);
   dress(fresh);
-  ui.startMatch(fresh, who, side, next === "demo", next === "training");
+  ui.startMatch(fresh, who, side, next === "demo", next === "training", next === "versus" ? devices() : null);
   go("fight");
   view.setCovered(0);
 }
@@ -305,6 +315,125 @@ function startLocal(next: "bot" | "demo"): void {
   begin(next, fresh, next === "demo" ? ["Bot", "Bot"] : [cleanName(playerName), "Bot"], 0);
   fresh.events.forEach(react);
   fresh.events = [];
+}
+
+const bothSides = [0, 1] as const;
+
+/** What the two at this computer are holding, for the hints. */
+function devices(): [Device | null, Device | null] {
+  const [a, b] = lobby.players;
+  return [a && deviceOf(a.seat), b && deviceOf(b.seat)];
+}
+
+/** Where two people at this computer pick up something to play with, and choose their fighters. */
+function openLobby(next: Lobby): void {
+  // The same as for settings: a match being looked for must not be lost track of.
+  if (connecting) return;
+  online.close();
+  setPause(null);
+  clearFilm();
+  lobby = next;
+  lobby.unready();
+  lastBoth = [noInput, noInput];
+  startsIn = 0;
+  view.setViewer(0);
+  ui.setNotice("");
+  ui.show("lobby");
+  go("lobby");
+  drawLobby();
+}
+
+function drawLobby(): void {
+  const [a, b] = lobby.players;
+  // Nobody fights in this one. It is only for them to stand in.
+  match = createTrainingMatch(fighters[a?.cursor ?? 0]!, fighters[b?.cursor ?? 0]!);
+  for (const side of bothSides) {
+    const player = lobby.players[side];
+    const f = match.fighters[side];
+    // Close together, to stand clear of what is written on both sides.
+    f.x *= 0.72;
+    view.setFighter(side, player ? f.spec.id : null, skinFor(match, side));
+    if (player?.ready) f.state = "win";
+  }
+  ui.drawLobby(lobby, devices());
+}
+
+function sitDown(seat: Seat | null): void {
+  const side = seat && lobby.join(seat);
+  if (seat === null || side === null) return;
+  // The press that joins must not also choose.
+  settleSeat(seat);
+  lastBoth[side] = noInput;
+  playNamed("pick");
+  drawLobby();
+}
+
+function updateLobby(dt: number, both: [Input, Input], keys: string[]): void {
+  for (const side of bothSides) {
+    const player = lobby.players[side];
+    if (!player) continue;
+    if (!isHere(player.seat)) {
+      lobby.leave(side);
+      drawLobby();
+      continue;
+    }
+    const [now, before] = [both[side], lastBoth[side]];
+    if (lobby.move(side, now.x !== before.x ? now.x : 0, now.y !== before.y ? now.y : 0)) {
+      playNamed("move");
+      drawLobby();
+    }
+    if ((now.punch && !before.punch) || (now.kick && !before.kick)) {
+      lobby.toggle(side);
+      playNamed(player.ready ? "pick" : "move");
+      drawLobby();
+    }
+  }
+  lastBoth = both;
+  for (const code of keys) for (const set of bothSides) if (isBound(code, set)) sitDown({ kind: "keys", set });
+  // A moment for both to see that it is about to start, or to change their minds.
+  startsIn = lobby.ready ? startsIn + dt : 0;
+  if (startsIn > 0.8) startVersus();
+}
+
+function startVersus(): void {
+  const [a, b] = lobby.players;
+  if (!a || !b) return openLobby(lobby);
+  const fresh = createMatch(fighters[a.cursor]!, fighters[b.cursor]!);
+  begin("versus", fresh, ["Player one", "Player two"], 0);
+  fresh.events.forEach(react);
+  fresh.events = [];
+}
+
+/** Whether a match between two people here has to wait, because a controller is gone or has only just come back. */
+function heldUp(m: Match, dt: number): boolean {
+  if (film || filmIn > 0 || m.phase === "matchEnd") return false;
+  const missing = bothSides.filter((side) => !isHere(lobby.players[side]!.seat));
+  if (missing.length) {
+    const title = missing.length === 2 ? "Both controllers are disconnected" : `${names[missing[0]!]}'s controller is disconnected`;
+    // The other player may have nothing but a controller.
+    const other = lobby.players[missing[0] === 0 ? 1 : 0]!.seat;
+    const { leave } = menuCaps(missing.length === 2 ? { kind: "keys" } : deviceOf(other));
+    if (pause?.title !== title) setPause({ title, note: `Reconnect it and press a button, or leave with ${leave}` });
+    startsIn = 1;
+    return true;
+  }
+  if (startsIn <= 0) return false;
+  if (pause?.title !== "Get ready") setPause({ title: "Get ready" });
+  if ((startsIn -= dt) > 0) return true;
+  setPause(null);
+  // Everybody starts again with nothing held, as after a dropped connection.
+  hands = [noKeys(), noKeys()];
+  return false;
+}
+
+/** Any controller nobody is using can stand in for one that is gone. A browser may also see the same one as a new one. */
+function standIn(index: number): void {
+  const seat = padSeat(index);
+  const side = bothSides.find((s) => !isHere(lobby.players[s]!.seat));
+  if (!seat || side === undefined || lobby.whose(seat) !== null) return;
+  lobby.players[side]!.seat = seat;
+  settleSeat(seat);
+  ui.setDevices(devices());
 }
 
 function startTraining(): void {
@@ -341,6 +470,7 @@ function switchFlavor(_: Training, m: Match): void {
 }
 
 function rematch(): void {
+  if (mode === "versus") return startVersus();
   if (mode !== "online") return startLocal("bot");
   online.rematch();
   tell({ asked: true });
@@ -414,7 +544,8 @@ function react(e: GameEvent): void {
       ui.combo(attacker.side, e.combo, whole ? kit.comboName : null);
       ui.hurt(e.side, e.heavy);
       // Harder for whoever takes it than for whoever lands it.
-      if (e.heavy && mode !== "demo") rumble(e.side === viewer ? 0.7 : 0.35);
+      if (e.heavy && mode === "versus") for (const side of bothSides) rumble(e.side === side ? 0.7 : 0.35, lobby.players[side]?.seat);
+      else if (e.heavy && mode !== "demo") rumble(e.side === viewer ? 0.7 : 0.35);
       if (whole) playNamed("combo");
       break;
     }
@@ -471,8 +602,10 @@ function tellServer(input: Input): void {
   if (seq !== null) predictor?.press(input, seq);
 }
 
-function updateFight(dt: number, now: Input): void {
+/** `both` is for two people at this computer, who each have their own input. */
+function updateFight(dt: number, now: Input, both: [Input, Input]): void {
   if (!match) return;
+  if (mode === "versus" && heldUp(match, dt)) return;
   if (film) return updateFilm(dt, now);
   if (filmIn > 0 && (filmIn -= dt) <= 0 && matchWinner(match) != null) {
     film = new Fatality(match, matchWinner(match)!, view.calm);
@@ -492,10 +625,11 @@ function updateFight(dt: number, now: Input): void {
   } else {
     slow = Math.max(0, slow - dt);
     carry = Math.min(carry + dt * (slow > 0 ? 0.35 : 1), 5 / FPS);
-    press(hands, now, 0);
+    press(hands[0], mode === "versus" ? both[0] : now, 0);
+    press(hands[1], both[1], 0);
     while (carry >= 1 / FPS) {
       carry -= 1 / FPS;
-      const mine = takeInput(hands);
+      const mine = takeInput(hands[0]);
       if (training) {
         const landed = stepTraining(training, match, mine, Math.random);
         match.events.forEach(react);
@@ -506,7 +640,7 @@ function updateFight(dt: number, now: Input): void {
         continue;
       }
       const one = mode === "demo" ? think(match, 0, brains[0], Math.random) : mine;
-      step(match, [one, think(match, 1, brains[1], Math.random)]);
+      step(match, [one, mode === "versus" ? takeInput(hands[1]) : think(match, 1, brains[1], Math.random)]);
       match.events.forEach(react);
     }
   }
@@ -516,7 +650,7 @@ function updateFight(dt: number, now: Input): void {
   }
   // The server's updates can step back a little, and nothing should sound twice.
   entered = Math.max(entered, match.t);
-  for (const { sound, gain } of alerts.check(match, viewer)) playNamed(sound, gain);
+  for (const { sound, gain } of alerts.check(match, mode === "versus" ? null : viewer)) playNamed(sound, gain);
   ui.drawHud(match, dt);
   if (training) {
     ui.drawTraining(training);
@@ -526,7 +660,7 @@ function updateFight(dt: number, now: Input): void {
     if (mode === "demo") return openMenu();
     resultsAge = 0;
     playNamed("print");
-    ui.showResults(match, names, viewer);
+    ui.showResults(match, names, viewer, mode === "versus");
     go("results");
     if (mode === "online") drawStanding();
   }
@@ -540,7 +674,7 @@ function updateResults(dt: number, now: Input): void {
 }
 
 /** Controllers have no clicks or Escape of their own, so what those would do happens here. Returns true if that used up this frame's input. */
-function hearPad(code: PadCode | null): boolean {
+function hearPad({ pad, code }: PadNews): boolean {
   idle = 0;
   unlockAudioIfAllowed();
   if (mode === "demo" && screen === "fight") {
@@ -548,14 +682,24 @@ function hearPad(code: PadCode | null): boolean {
     return true;
   }
   const from = screen;
-  if (code === LEAVE) {
+  const stick = code?.startsWith("stick");
+  const seated = lobby.whose({ kind: "pad", index: pad, id: "" }) !== null;
+  if (screen === "lobby" && !seated) {
+    if (!stick) sitDown(padSeat(pad));
+  } else if (screen === "fight" && mode === "versus" && !seated) {
+    // Only the two players can leave, but anybody can lend them a controller.
+    if (!stick) standIn(pad);
+  } else if (code === LEAVE) {
     if (ui.stopKey()) return true;
     if (screen === "menu") ui.focusMain();
     else openMenu();
-  } else if (code === PRESS && screen !== "fight" && (screen !== "results" || resultsAge >= MASHING)) ui.press();
+  } else if (code === PRESS && screen !== "fight" && screen !== "lobby" && (screen !== "results" || resultsAge >= MASHING)) ui.press();
   else for (const which of isShortcut) if (code === trainingButtons[which]) shortcuts[which]();
   return screen !== from;
 }
+
+/** Each side's music in turn, round by round, when both players hear the same speakers. */
+const musicSide = (m: Match): Side => (mode !== "versus" ? viewer : m.round % 2 ? 0 : 1);
 
 let before = performance.now();
 
@@ -568,26 +712,39 @@ function frame(time: number): void {
     ui.drawSpeed(describeSpeed(fps, online.ping));
   }
   crowd.update(screen === "menu" || screen === "waiting");
-  const heard = readInput();
-  let { now } = heard;
-  for (const { code } of heard.news) {
-    if (!hearPad(code)) continue;
+  const heard = listen();
+  // Two people at this computer are read one by one, and everyone else as one.
+  const both: [Input, Input] = [noInput, noInput];
+  let now = noInput;
+  let padX = 0;
+  if (screen === "lobby" || (screen === "fight" && mode === "versus")) {
+    for (const side of bothSides) if (lobby.players[side]) both[side] = readSeat(side, lobby.players[side].seat);
+    // Either of them can skip the scene that ends the match.
+    now = { ...noInput, punch: both[0].punch || both[1].punch, kick: both[0].kick || both[1].kick };
+  } else {
+    const mine = readInput();
+    now = mine.now;
+    padX = mine.pad.x;
+  }
+  for (const news of heard.news) {
+    if (!hearPad(news)) continue;
     // Whatever moved on to this screen must not also do something on it.
     last = now;
     now = { ...now, punch: false, kick: false };
     break;
   }
   ui.setDevice(deviceNow(), isSilenced());
-  if (heard.odd && screen === "menu") ui.setNotice("This browser can't read your controller's buttons. Try Chrome or Edge, or use the keyboard.");
+  if (heard.odd) ui.setNotice("This browser can't read your controller's buttons. Try Chrome or Edge, or use the keyboard.");
   if (now.x || now.y || now.punch || now.kick || now.block) {
     idle = 0;
     if (mode === "demo" && screen === "fight") openMenu();
   }
 
   if (screen === "menu") updateMenu(dt, now);
-  else if (screen === "fight") updateFight(dt, now);
+  else if (screen === "fight") updateFight(dt, now, both);
+  else if (screen === "lobby") updateLobby(dt, both, heard.keys);
   else if (screen === "results") updateResults(dt, now);
-  else if (screen === "settings") updateSettings(dt, now, heard.pad.x);
+  else if (screen === "settings") updateSettings(dt, now, padX);
   else walkMenu(now);
   last = now;
 
@@ -595,7 +752,7 @@ function frame(time: number): void {
   else if (match && screen !== "waiting") view.drawMatch(match, time / 1000, dt);
   else view.drawMenu(time / 1000, dt, screen === "waiting");
   // Each player hears their own fighter's theme, so two screens side by side can differ.
-  playMusic(screen === "fight" && mode !== "demo" && match ? themes[match.fighters[viewer].spec.id] : null);
+  playMusic(screen === "fight" && mode !== "demo" && match ? themes[match.fighters[musicSide(match)].spec.id] : null);
   requestAnimationFrame(frame);
 }
 

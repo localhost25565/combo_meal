@@ -129,4 +129,9 @@ export class Pads {
   settle(): void {
     for (const { latch } of this.seen.values()) latch.settle([...layout.punch, ...layout.kick]);
   }
+
+  /** Everything held on this one has to be pressed again. */
+  settleOne(index: number): void {
+    this.seen.get(index)?.latch.settle();
+  }
 }
