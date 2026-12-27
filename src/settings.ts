@@ -30,11 +30,16 @@ export type Settings = {
 
 const layout = (left: string, right: string, up: string, down: string, block: string, punch: string, kick: string): Bindings => ({ left, right, up, down, block, punch, kick });
 
+/** Player one's keys: one hand moves and the other fights, on the far side of the keyboard from player two's. */
+const first = layout("KeyA", "KeyD", "KeyW", "KeyS", "KeyF", "KeyG", "KeyH");
+/** What they were before two people could share a keyboard. Enter and the right Shift are among player two's keys. */
+const before = layout("KeyA", "KeyD", "KeyW", "KeyS", "Shift", "Space", "Enter");
+
 /** Keys for player two. The first of these that player one is not using is where they start. */
 const seconds = [
   layout("ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Comma", "Period", "Slash"),
   layout("KeyJ", "KeyL", "KeyI", "KeyK", "KeyU", "KeyO", "KeyP"),
-  layout("KeyA", "KeyD", "KeyW", "KeyS", "KeyF", "KeyG", "KeyH"),
+  first,
   layout("Numpad4", "Numpad6", "Numpad8", "Numpad5", "Numpad7", "Numpad9", "Numpad0"),
 ];
 
@@ -48,7 +53,7 @@ export function secondKeys(first: Bindings): Bindings {
 }
 
 export const defaults = (): Settings => ({
-  keys: { left: "KeyA", right: "KeyD", up: "KeyW", down: "KeyS", block: "Shift", punch: "Space", kick: "Enter" },
+  keys: { ...first },
   keys2: { ...seconds[0]! },
   sound: 100, music: 100, calm: null, foodality: true, tips: true, speed: false, rumble: true, bot: "Normal",
 });
@@ -59,7 +64,8 @@ export const codeOf = (code: string): string => (code === "ShiftLeft" || code ==
 const named: Record<string, string> = {
   Space: "Space", Enter: "Enter", Shift: "Shift", Tab: "Tab", Backspace: "Backspace",
   ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓",
-  Comma: ",", Period: ".", Slash: "/", Semicolon: ";", Quote: "'", BracketLeft: "[", BracketRight: "]", Backslash: "\\", Minus: "-", Equal: "=", Backquote: "`",
+  // With what else is printed on them, as a comma and a full stop alone look much the same.
+  Comma: "< ,", Period: "> .", Slash: "? /", Semicolon: ";", Quote: "'", BracketLeft: "[", BracketRight: "]", Backslash: "\\", Minus: "-", Equal: "=", Backquote: "`",
   NumpadAdd: "Num +", NumpadSubtract: "Num -", NumpadMultiply: "Num *", NumpadDivide: "Num /", NumpadDecimal: "Num .", NumpadEnter: "Num Enter",
 };
 
@@ -107,7 +113,9 @@ export function parse(saved: string | null): Settings {
     const fine = codes.every((c) => typeof c === "string" && labelOf(c) !== null) && new Set(codes).size === actions.length;
     return fine ? (Object.fromEntries(actions.map((a, i) => [a, codes[i]])) as Bindings) : null;
   };
-  const keys = bindings(found.keys) ?? base.keys;
+  let keys = bindings(found.keys) ?? base.keys;
+  // Saved before there was a player two, by somebody who had not chosen keys of their own. Anybody who picks these since keeps them.
+  if (found.keys2 === undefined && actions.every((a) => keys[a] === before[a])) keys = base.keys;
   const second = bindings(found.keys2);
   return {
     keys,

@@ -113,10 +113,10 @@ describe("two people, one screen", () => {
   });
 
   test("attacks and throws belong to whoever pressed them", () => {
-    expect(share([{ down: ["Space"] }]).moves).toEqual([["p0"], []]);
+    expect(share([{ down: ["KeyG"] }]).moves).toEqual([["p0"], []]);
     expect(share([{ down: ["Slash"] }]).moves).toEqual([[], ["kick"]]);
     expect(share([{ down: ["Comma"] }, ...wait(5), { down: ["Period"] }], 5).moves).toEqual([[], ["throw"]]);
-    expect(share([{ down: ["Space", "Period"] }], 2).moves).toEqual([["p0"], ["p0"]]);
+    expect(share([{ down: ["KeyG", "Period"] }], 2).moves).toEqual([["p0"], ["p0"]]);
   });
 });
 

@@ -26,10 +26,11 @@ Then open http://localhost:3000.
 | --- | --- | --- |
 | A D | Back, forward. Tap either twice to dash that way | Choose a fighter |
 | W S | Jump, duck | Move between buttons |
-| Space | Punch. Keep tapping for the fighter's combo | Press the button |
-| Enter | Kick. With a full bar, the finisher | Press the button |
-| Shift | Hold to block. Tap just before a hit to parry | |
-| Shift + Space | Throw | |
+| F | Hold to block. Tap just before a hit to parry | |
+| G | Punch. Keep tapping for the fighter's combo | |
+| H | Kick. With a full bar, the finisher | |
+| F + G | Throw | |
+| Space or Enter | | Press the button |
 
 | Xbox | PlayStation | In a fight | On menus |
 | --- | --- | --- | --- |
@@ -54,7 +55,8 @@ always use the keys above or the arrow keys.
 You are always on the left of your own screen, so D is always toward your opponent. Only when two people share a screen is one of them on
 the right.
 
-**Two people on one keyboard** each have their own keys. Player two starts with these, and **Settings** changes them. No key can belong to both, so
+**Two people on one keyboard** each have their own keys, at opposite ends of it so that hands stay apart. Player one uses the keys above.
+Player two starts with these, and **Settings** changes them. No key can belong to both, so
 taking the other player's key trades the two.
 
 | Player two | In a fight |
@@ -96,7 +98,7 @@ held at once. Other keys may help, and a controller for one of you always does.
 - **Practice** starts a fight against a bot straight away. It learns what you repeat, so mix up your attacks.
 
 - **Training** has no clock and no K.O. It lists your fighter's moves, shows the keys for one at a time and ticks each
-  off as you land it. Q and E change move, F changes what the dummy does and R puts you both back in the middle.
+  off as you land it. Q and E change move, Z changes what the dummy does and R puts you both back in the middle.
   The dummy is a copy of your fighter in its second flavor. C switches flavors, so you wear the second one instead.
   On a controller these are B and Y, LT, View and the right stick pressed in, or Circle and Triangle, L2, Share and R3.
 

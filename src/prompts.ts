@@ -40,7 +40,7 @@ export function menuCaps(device: Device): { across: string[]; along: string[]; p
     : { across: ["←", "→"], along: ["↑", "↓"], press: padName(device.brand, PRESS), leave: padName(device.brand, LEAVE) };
 }
 
-export const shortcutKeys: Record<Shortcut, string> = { previous: "KeyQ", next: "KeyE", dummy: "KeyF", middle: "KeyR", flavor: "KeyC" };
+export const shortcutKeys: Record<Shortcut, string> = { previous: "KeyQ", next: "KeyE", dummy: "KeyZ", middle: "KeyR", flavor: "KeyC" };
 
 /** A shortcut in training, or null if the player fights with that key. */
 export function shortcutCap(device: Device, shortcut: Shortcut): string | null {

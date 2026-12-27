@@ -246,7 +246,7 @@ describe("button names", () => {
   test("a throw is one button on a controller and two keys on a keyboard", () => {
     expect(capsFor({ kind: "pad", brand: "playstation" }, ["block", "punch"])).toEqual(["L1"]);
     expect(capsFor({ kind: "pad", brand: "xbox" }, ["down", "kick"])).toEqual(["↓", "A"]);
-    expect(capsFor({ kind: "keys" }, ["block", "punch"])).toEqual(["Shift", "Space"]);
+    expect(capsFor({ kind: "keys" }, ["block", "punch"])).toEqual(["F", "G"]);
     expect(shortcutCap({ kind: "pad", brand: "xbox" }, "next")).toBe("Y");
     expect(shortcutCap({ kind: "keys" }, "next")).toBe("E");
   });
