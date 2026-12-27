@@ -2,14 +2,16 @@ import { describe, expect, test } from "bun:test";
 import { INTRO_FRAMES, noInput } from "../src/game/sim.ts";
 import type { Input } from "../src/game/types.ts";
 import { type ServerMessage, cleanName, encode, fromBits, toBits } from "../src/net/protocol.ts";
-import { Rooms, makePlayer } from "../src/net/rooms.ts";
+import { MAX_DROPS, READY_STEPS, Rooms, WAIT_SECONDS, makePlayer } from "../src/net/rooms.ts";
 
 function guest(rooms: Rooms) {
   const inbox: ServerMessage[] = [];
-  const player = makePlayer((m) => inbox.push(JSON.parse(encode(m))));
+  const line = { hungUp: false };
+  const player = makePlayer((m) => inbox.push(JSON.parse(encode(m))), () => { line.hungUp = true; });
   return {
     player,
     inbox,
+    line,
     say: (message: object) => rooms.receive(player, JSON.stringify(message)),
     last: <T extends ServerMessage["t"]>(t: T) => inbox.findLast((m) => m.t === t) as Extract<ServerMessage, { t: T }> | undefined,
   };
@@ -26,7 +28,7 @@ function paired(rooms = new Rooms()) {
 describe("rooms", () => {
   test("a code brings two players into one match", () => {
     const { a, b } = paired();
-    expect(a.last("start")).toEqual({ t: "start", side: 0, names: ["Ana", "Ben"], fighters: ["stack", "boba"] });
+    expect(a.last("start")).toEqual({ t: "start", side: 0, names: ["Ana", "Ben"], fighters: ["stack", "boba"], token: expect.any(String) });
     expect(b.last("start")!.side).toBe(1);
   });
 
@@ -170,9 +172,16 @@ describe("rooms", () => {
         () => who.say({ t: "join", ...hello, code: host.player.room?.code ?? "" }),
         () => who.say({ t: "rematch" }),
         () => rooms.leave(who.player),
-        () => rooms.step(),
+        // The next thing they say comes from a new connection, which finds its way back or does not.
+        () => {
+          const token = who.last("start")?.token;
+          rooms.drop(who.player);
+          Object.assign(who, guest(rooms));
+          if (random(3)) who.say({ t: "resume", token });
+        },
+        () => { for (let n = random(200); n >= 0; n--) rooms.step(); },
         () => { if (host.player.room?.match) host.player.room.over = true; },
-      ][random(7)]!();
+      ][random(8)]!();
       for (const { player } of crowd) {
         if (!player.room) continue;
         expect(player.room.seats.filter((s) => s.player === player).length).toBe(1);
@@ -180,6 +189,8 @@ describe("rooms", () => {
       }
     }
     for (const { player } of crowd) rooms.leave(player);
+    // Whoever dropped and never came back is not waited for forever.
+    for (let i = 0; i <= WAIT_SECONDS * 60; i++) rooms.step();
     expect(rooms.size).toBe(0);
     expect(rooms.playing).toBe(false);
     const late = guest(rooms);
@@ -207,6 +218,228 @@ describe("rooms", () => {
     const c = guest(rooms);
     c.say({ t: "find", name: "C", fighter: "__proto__" });
     expect(c.last("error")).toBeDefined();
+  });
+});
+
+describe("dropped connections", () => {
+  const steps = (rooms: Rooms, n: number) => { for (let i = 0; i < n; i++) rooms.step(); };
+  const comeBack = (rooms: Rooms, who: ReturnType<typeof guest>) => {
+    const again = guest(rooms);
+    again.say({ t: "resume", token: who.last("start")!.token });
+    return again;
+  };
+  const fighting = () => {
+    const all = paired();
+    steps(all.rooms, INTRO_FRAMES + 20);
+    return all;
+  };
+  /** Gives the first player the match. */
+  const finish = (rooms: Rooms, a: ReturnType<typeof guest>) => {
+    const match = a.player.room!.match!;
+    for (let i = 0; i < 1000 && !a.player.room!.over; i++) {
+      if (match.phase === "fight") match.fighters[1].hp = 0;
+      rooms.step();
+    }
+    expect(a.last("over")).toBeDefined();
+  };
+
+  test("the match stands still, and goes on in the same seat with every key let go", () => {
+    const { rooms, a, b } = fighting();
+    for (const who of [a, b]) who.say({ t: "input", bits: toBits({ ...noInput, x: 1 }) });
+    steps(rooms, 10);
+    const { room } = a.player;
+    const { clock } = room!.match!;
+    const { x } = room!.match!.fighters[0];
+    rooms.drop(a.player);
+    expect(b.last("paused")!.seconds).toBe(WAIT_SECONDS);
+    // Whatever is pressed meanwhile does not count.
+    b.say({ t: "input", bits: toBits({ ...noInput, punch: true }) });
+    steps(rooms, 300);
+    expect(room!.match!.clock).toBe(clock);
+    expect(rooms.playing).toBe(true);
+
+    const back = comeBack(rooms, a);
+    expect(back.last("resumed")).toBeDefined();
+    expect(back.last("state")!.match.clock).toBe(clock);
+    expect(back.player).toMatchObject({ name: "Ana", fighter: "stack" });
+    expect(b.last("ready")).toBeDefined();
+    steps(rooms, READY_STEPS - 1);
+    expect(room!.match!.clock).toBe(clock);
+    steps(rooms, 1);
+    for (const who of [back, b]) expect(who.last("go")).toBeDefined();
+    steps(rooms, 20);
+    expect(room!.match!.clock).toBeLessThan(clock);
+    expect(room!.match!.fighters[0].x).toBeCloseTo(x, 5);
+    expect(room!.match!.fighters[0].state).toBe("idle");
+    expect(room!.match!.fighters[1].state).toBe("idle");
+    back.say({ t: "input", bits: toBits({ ...noInput, x: -1 }) });
+    steps(rooms, 5);
+    expect(room!.match!.fighters[0].x).toBeLessThan(x);
+  });
+
+  test("only the token gets a seat back, and each player only ever sees their own", () => {
+    const { rooms, a, b } = fighting();
+    const code = a.last("waiting")!.code;
+    rooms.drop(a.player);
+    for (const token of [undefined, null, 5, "", code, "Ana", {}, "__proto__", crypto.randomUUID()]) {
+      const thief = guest(rooms);
+      thief.say({ t: "resume", token, name: "Ana", code });
+      expect(thief.last("error")).toBeDefined();
+      expect(thief.last("state")).toBeUndefined();
+      expect(thief.player.room).toBeNull();
+    }
+    const thief = guest(rooms);
+    thief.say({ t: "join", name: "Ana", fighter: "stack", code });
+    expect(thief.last("error")).toBeDefined();
+    const mine = a.last("start")!.token;
+    expect(mine).not.toBe(b.last("start")!.token);
+    expect(JSON.stringify(b.inbox)).not.toContain(mine);
+    // None of that used up the real one.
+    expect(comeBack(rooms, a).last("resumed")).toBeDefined();
+  });
+
+  test("when time runs out it is the same as leaving", () => {
+    const { rooms, a, b } = fighting();
+    rooms.drop(a.player);
+    steps(rooms, WAIT_SECONDS * 60);
+    expect(b.last("left")).toBeUndefined();
+    steps(rooms, 1);
+    expect(b.last("left")).toBeDefined();
+    expect(b.player.room).toBeNull();
+    expect(rooms.size).toBe(0);
+    expect(rooms.playing).toBe(false);
+    const late = comeBack(rooms, a);
+    expect(late.last("error")).toBeDefined();
+    expect(late.last("resumed")).toBeUndefined();
+  });
+
+  test("leaving on purpose ends the match at once, also while it waits for the other player", () => {
+    const one = fighting();
+    one.a.say({ t: "leave" });
+    // The connection closes right after.
+    one.rooms.drop(one.a.player);
+    expect(one.b.last("left")).toBeDefined();
+    expect(one.b.last("paused")).toBeUndefined();
+    expect(one.rooms.size).toBe(0);
+    expect(comeBack(one.rooms, one.a).last("error")).toBeDefined();
+
+    const two = fighting();
+    two.rooms.drop(two.a.player);
+    two.b.say({ t: "leave" });
+    expect(two.rooms.size).toBe(0);
+    expect(comeBack(two.rooms, two.a).last("error")).toBeDefined();
+  });
+
+  test("both players can drop, and each has their own time to come back", () => {
+    const { rooms, a, b } = fighting();
+    rooms.drop(a.player);
+    steps(rooms, 300);
+    rooms.drop(b.player);
+    steps(rooms, 60);
+    const ana = comeBack(rooms, a);
+    // Ben still has nine seconds.
+    expect(ana.last("paused")!.seconds).toBeCloseTo(9);
+    expect(ana.last("ready")).toBeUndefined();
+    steps(rooms, 500);
+    const ben = comeBack(rooms, b);
+    expect(ana.last("ready")).toBeDefined();
+    expect(ben.last("ready")).toBeDefined();
+    steps(rooms, READY_STEPS + 2);
+    expect(ben.inbox.at(-1)!.t).toBe("state");
+
+    const gone = fighting();
+    gone.rooms.drop(gone.a.player);
+    gone.rooms.drop(gone.b.player);
+    steps(gone.rooms, WAIT_SECONDS * 60 + 1);
+    expect(gone.rooms.size).toBe(0);
+  });
+
+  test("dropping again before the match has moved on makes it wait again", () => {
+    const { rooms, a, b } = fighting();
+    rooms.drop(a.player);
+    const back = comeBack(rooms, a);
+    steps(rooms, READY_STEPS / 2);
+    rooms.drop(back.player);
+    steps(rooms, READY_STEPS * 2);
+    expect(b.last("go")).toBeUndefined();
+    expect(b.inbox.filter((m) => m.t === "paused").length).toBe(2);
+  });
+
+  test("an old connection closing after its replacement is in changes nothing", () => {
+    const { rooms, a, b } = fighting();
+    // The browser noticed first, so the server still thinks the old one is fine.
+    const back = comeBack(rooms, a);
+    expect(a.line.hungUp).toBe(true);
+    a.say({ t: "input", bits: toBits({ ...noInput, x: 1 }) });
+    a.say({ t: "leave" });
+    rooms.drop(a.player);
+    expect(b.last("left")).toBeUndefined();
+    expect(b.last("paused")).toBeUndefined();
+    steps(rooms, READY_STEPS + 2);
+    expect(back.inbox.at(-1)!.t).toBe("state");
+    expect(back.last("state")!.match.fighters[0].state).toBe("idle");
+  });
+
+  test("a result is not lost with the connection, nor is a rematch that was asked for", () => {
+    const { rooms, a, b } = fighting();
+    finish(rooms, a);
+    rooms.drop(a.player);
+    expect(b.last("paused")).toBeDefined();
+    b.say({ t: "rematch" });
+    b.inbox.length = 0;
+    steps(rooms, 120);
+    const back = comeBack(rooms, a);
+    expect(back.last("state")!.match.winner).toBe(0);
+    expect(back.last("over")).toBeDefined();
+    expect(back.last("rematchWanted")).toBeDefined();
+    expect(b.last("ready")).toBeDefined();
+    back.say({ t: "rematch" });
+    expect(back.last("start")).toMatchObject({ side: 0, names: ["Ana", "Ben"], token: a.last("start")!.token });
+
+    // Agreed on while one of them was away.
+    finish(rooms, back);
+    back.say({ t: "rematch" });
+    rooms.drop(back.player);
+    b.inbox.length = 0;
+    b.say({ t: "rematch" });
+    expect(b.last("start")).toBeUndefined();
+    const again = comeBack(rooms, back);
+    expect(again.last("start")).toBeDefined();
+    expect(b.last("start")).toBeDefined();
+
+    finish(rooms, again);
+    b.inbox.length = 0;
+    rooms.drop(again.player);
+    steps(rooms, WAIT_SECONDS * 60 + 1);
+    expect(b.last("left")).toBeDefined();
+  });
+
+  test("nobody can stall a match by dropping over and over", () => {
+    const { rooms, a, b } = fighting();
+    let who = a;
+    for (let i = 0; i < MAX_DROPS; i++) {
+      rooms.drop(who.player);
+      const { token } = a.last("start")!;
+      who = guest(rooms);
+      who.say({ t: "resume", token });
+      steps(rooms, READY_STEPS + 1);
+      expect(who.last("go")).toBeDefined();
+    }
+    rooms.drop(who.player);
+    expect(b.last("left")).toBeDefined();
+    expect(rooms.size).toBe(0);
+  });
+
+  test("someone who drops while waiting for an opponent just loses their place", () => {
+    const rooms = new Rooms();
+    const [a, b, c] = [guest(rooms), guest(rooms), guest(rooms)];
+    a.say({ t: "find", name: "A", fighter: "pao" });
+    rooms.drop(a.player);
+    b.say({ t: "find", name: "B", fighter: "pao" });
+    expect(b.last("start")).toBeUndefined();
+    c.say({ t: "create", name: "C", fighter: "pao" });
+    rooms.drop(c.player);
+    expect(rooms.size).toBe(0);
   });
 });
 

@@ -88,6 +88,10 @@ export class UI {
   private feast = el("div", "feast");
   private skip = el("span", "skip");
   private film = el("div", "film", this.word, this.feast, this.skip);
+  /** Why an online match is standing still. */
+  private pauseTitle = el("strong");
+  private pauseNote = el("span");
+  private pause = el("div", "pause", this.pauseTitle, this.pauseNote);
   private demoNote = el("p", "demo-note", "Press any key to play");
   private notice = el("p", "notice");
   private speed = el("p", "speed");
@@ -196,7 +200,8 @@ export class UI {
       el("div", "middle", this.card, this.play),
       tiles);
     this.call.setAttribute("role", "status");
-    root.append(this.menu, this.waiting, this.options, this.hud, this.coach, this.prompt, this.call, this.tip, this.film, this.demoNote, this.results, this.speed);
+    this.pauseTitle.setAttribute("role", "status");
+    root.append(this.menu, this.waiting, this.options, this.hud, this.coach, this.prompt, this.call, this.tip, this.film, this.pause, this.demoNote, this.results, this.speed);
   }
 
   private portrait(id: FighterId, className = ""): HTMLImageElement {
@@ -269,6 +274,13 @@ export class UI {
     swap(this.word, word ?? "", word ?? "");
     swap(this.feast, lines?.join() ?? "", ...(lines ? [el("span", "", lines[0]), el("strong", "", lines[1])] : []));
     this.film.classList.toggle("can-skip", canSkip);
+  }
+
+  /** An empty title takes it away. */
+  setPause(title: string, note: string): void {
+    if (this.pauseTitle.textContent !== title) this.pauseTitle.textContent = title;
+    if (this.pauseNote.textContent !== note) this.pauseNote.textContent = note;
+    this.pause.classList.toggle("on", title !== "");
   }
 
   setMuted(muted: boolean): void {

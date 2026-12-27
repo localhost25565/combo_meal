@@ -8,8 +8,10 @@ const production = process.env.NODE_ENV === "production";
 const rooms = new Rooms();
 const presence = new Presence();
 
-/** Seconds without a sign of life before a player counts as gone. */
+/** Seconds without a sign of life before a player counts as gone. Someone in a match is missed sooner, as their rival is left
+ *  fighting a statue, and it costs them little: the match waits, and their browser comes straight back. */
 const SILENCE = 15;
+const SILENCE_IN_MATCH = 5;
 
 type Socket = { player: Player | null; /** When this browser was last heard from. */ heard: number };
 
@@ -40,7 +42,7 @@ const server = Bun.serve({
     idleTimeout: 60,
     open(ws) {
       sockets.add(ws);
-      ws.data.player = makePlayer((message) => ws.send(encode(message)));
+      ws.data.player = makePlayer((message) => ws.send(encode(message)), () => ws.close());
     },
     pong(ws) {
       ws.data.heard = performance.now();
@@ -52,20 +54,20 @@ const server = Bun.serve({
     },
     close(ws) {
       sockets.delete(ws);
-      if (ws.data.player) rooms.leave(ws.data.player);
+      if (ws.data.player) rooms.drop(ws.data.player);
     },
   },
   fetch: () => new Response("Not found", { status: 404 }),
 });
 
 // Updates sent to a player whose network died look fine from here, so ask every browser to answer.
-// Without this, their rival would be left fighting a statue.
 setInterval(() => {
   for (const ws of sockets) {
-    if (performance.now() - ws.data.heard > SILENCE * 1000) ws.terminate();
+    const patience = ws.data.player?.room?.match ? SILENCE_IN_MATCH : SILENCE;
+    if (performance.now() - ws.data.heard > patience * 1000) ws.terminate();
     else ws.ping();
   }
-}, 5000);
+}, 1000);
 
 const STEP = 1000 / 60;
 let timer: ReturnType<typeof setInterval> | null = null;

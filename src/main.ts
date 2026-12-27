@@ -10,9 +10,9 @@ import { type Training, chooseDrill, createTraining, createTrainingMatch, nextDu
 import type { GameEvent, Input, Match, Side } from "./game/types.ts";
 import { isTyping, readInput, setFighting } from "./input.ts";
 import { Meter, describeSpeed } from "./meter.ts";
-import { Online } from "./net/client.ts";
+import { type News, Online } from "./net/client.ts";
 import { describeCrowd } from "./net/presence.ts";
-import { type ServerMessage, cleanName, fromBits, unpack } from "./net/protocol.ts";
+import { cleanName, fromBits, unpack } from "./net/protocol.ts";
 import { Crowd } from "./net/visitor.ts";
 import { botLevels, isBound, isCalm, saveSettings, settings } from "./settings.ts";
 import { Alerts, soundsFor } from "./sounds.ts";
@@ -105,8 +105,12 @@ const meter = new Meter();
 const crowd = new Crowd((online) => ui.setCrowd(describeCrowd(online)));
 let resultsIn = 0;
 let resultsAge = 0;
-/** What the rematch line says. News can arrive before the receipt has printed. */
-let news: { text: string; canAsk: boolean } | null = null;
+/** An online match that is waiting for somebody's connection, and what to say about it. `left` counts down the seconds. */
+let pause: { title: string; note?: string; left?: number } | null = null;
+/** How things stand with a rematch. News can arrive before the receipt has printed. */
+type Standing = { /** Why there cannot be one any more. */ off: string; lost: boolean; away: boolean; asked: boolean; wanted: boolean };
+const noNews = (): Standing => ({ off: "", lost: false, away: false, asked: false, wanted: false });
+let standing = noNews();
 let connecting = false;
 /** The code from a friend's link. The menu asks for a name and fighter before joining with it. */
 let invite = new URLSearchParams(location.search).get("code")?.trim() || null;
@@ -131,6 +135,7 @@ function openMenu(notice = ""): void {
   view.setCovered(0);
   training = null;
   clearFilm();
+  setPause(null);
   resultsIn = 0;
   view.setViewer(0);
   view.setFighter(0, fighters[cursor]!.id);
@@ -168,7 +173,7 @@ function enter(request: Request): void {
   online.enter({ ...request, name: cleanName(playerName), fighter: fighters[cursor]!.id });
 }
 
-function receive(message: ServerMessage): void {
+function receive(message: News): void {
   switch (message.t) {
     case "waiting":
       ui.showWaiting(message.code);
@@ -190,18 +195,37 @@ function receive(message: ServerMessage): void {
       message.events.forEach(react);
       break;
     case "over":
-      resultsIn = 1.6;
+      setPause(null);
+      if (screen !== "results") resultsIn = 1.6;
       break;
     case "rematchWanted":
-      tell(`${rival()} wants a rematch`, true);
+      tell({ wanted: true });
+      break;
+    case "lost":
+      if (matchOver()) tell({ lost: true });
+      else setPause({ title: "Connection lost", note: "Getting you back in" });
+      break;
+    case "resumed":
+      tell({ lost: false, away: false });
+      break;
+    case "paused":
+      if (matchOver()) tell({ away: true });
+      else setPause({ title: `${rival()} lost connection`, left: message.seconds });
+      break;
+    case "ready":
+      tell({ away: false });
+      if (!matchOver()) setPause({ title: "Get ready" });
+      break;
+    case "go":
+      setPause(null);
       break;
     case "left":
-      if (matchOver()) tell(`${rival()} has left`, false);
+      if (matchOver()) tell({ off: `${rival()} has left` });
       else openMenu(`${rival()} left the match.`);
       break;
     case "error":
       if (!message.dropped) closeInvite();
-      if (matchOver()) tell("The connection dropped", false);
+      if (matchOver()) tell({ off: standing.off || "The connection dropped" });
       else openMenu(message.message);
       break;
   }
@@ -212,9 +236,28 @@ function matchOver(): boolean {
   return screen === "results" || resultsIn > 0;
 }
 
-function tell(text: string, canAsk: boolean): void {
-  news = { text, canAsk };
-  if (screen === "results") ui.setRematch(text, canAsk);
+function tell(change: Partial<Standing>): void {
+  Object.assign(standing, change);
+  if (screen === "results") drawStanding();
+}
+
+function drawStanding(): void {
+  const { off, lost, away, asked, wanted } = standing;
+  const text = off || (lost ? "Connection lost. Reconnecting" : away ? `${rival()} lost connection. Waiting for them` : asked ? `Waiting for ${rival()}` : wanted ? `${rival()} wants a rematch` : "");
+  ui.setRematch(text, !off && !lost && !asked);
+}
+
+function setPause(next: typeof pause): void {
+  pause = next;
+  drawPause(0);
+}
+
+function drawPause(dt: number): void {
+  if (!pause) return ui.setPause("", "");
+  if (pause.left === undefined) return ui.setPause(pause.title, pause.note ?? "");
+  pause.left -= dt;
+  const seconds = Math.max(1, Math.ceil(pause.left));
+  ui.setPause(pause.title, `Waiting ${seconds} more ${seconds === 1 ? "second" : "seconds"}`);
 }
 
 function rival(): string {
@@ -226,7 +269,8 @@ function begin(next: Mode, fresh: Match, who: [string, string], side: Side): voi
   match = fresh;
   names = who;
   viewer = side;
-  news = null;
+  standing = noNews();
+  setPause(null);
   remote = [noInput, noInput];
   guessed = carry = slow = resultsIn = 0;
   entered = -1;
@@ -282,7 +326,7 @@ function switchFlavor(_: Training, m: Match): void {
 function rematch(): void {
   if (mode !== "online") return startLocal("bot");
   online.rematch();
-  ui.setRematch(`Waiting for ${rival()}`, false);
+  tell({ asked: true });
 }
 
 function clearFilm(): void {
@@ -394,7 +438,10 @@ function updateFight(dt: number, now: Input): void {
     ui.setFilm(true);
     return updateFilm(0, now);
   }
-  if (mode === "online") {
+  if (mode === "online" && pause) {
+    drawPause(dt);
+    carry = 0;
+  } else if (mode === "online") {
     // Player two sees the ring from the other side, so their left and right are swapped.
     online.input(viewer === 0 ? now : { ...now, x: -now.x });
     carry += dt;
@@ -442,8 +489,8 @@ function updateFight(dt: number, now: Input): void {
     resultsAge = 0;
     playNamed("print");
     ui.showResults(match, names, viewer);
-    if (news) ui.setRematch(news.text, news.canAsk);
     go("results");
+    if (mode === "online") drawStanding();
   }
 }
 
@@ -512,7 +559,13 @@ window.addEventListener("keydown", (e) => {
 });
 // A hidden tab stops drawing, so nothing else would tell the server that the keys were let go.
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) online.input(noInput);
+  if (document.hidden && !pause) online.input(noInput);
+});
+// Closing the tab or reloading is leaving, so the rival need not wait.
+window.addEventListener("pagehide", () => online.close());
+// Some browsers bring back a page just as it was, but the match is over by then.
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted && (mode === "online" || screen === "waiting")) openMenu();
 });
 
 applySettings();

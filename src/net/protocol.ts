@@ -10,16 +10,27 @@ export type ClientMessage =
   | { t: "rematch" }
   /** Asks for a pong straight back, to time the trip. */
   | { t: "ping" }
+  /** Asks for a seat back after a dropped connection. The token came with the start of the match. */
+  | { t: "resume"; token: string; me: string }
   | { t: "leave" };
 
 /** What the server sends back. */
 export type ServerMessage =
   | { t: "waiting"; code: string | null }
-  | { t: "start"; side: Side; names: [string, string]; fighters: [string, string] }
+  /** `token` is the only way back into this seat after a dropped connection, so nobody else is ever shown it. */
+  | { t: "start"; side: Side; names: [string, string]; fighters: [string, string]; token: string }
   | { t: "state"; match: Snapshot; inputs: [number, number]; events: GameEvent[] }
   | { t: "over" }
   | { t: "rematchWanted" }
   | { t: "pong" }
+  /** The other player's connection dropped. The match waits this many seconds for them. */
+  | { t: "paused"; seconds: number }
+  /** You have your seat back. */
+  | { t: "resumed" }
+  /** Everyone is here again, and `go` follows in a moment. */
+  | { t: "ready" }
+  /** The match moves on. Keys held before the pause are forgotten. */
+  | { t: "go" }
   | { t: "left" }
   /** `dropped` means the connection failed, so the same request may well work next time. */
   | { t: "error"; message: string; dropped?: true };

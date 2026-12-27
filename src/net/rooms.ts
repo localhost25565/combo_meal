@@ -9,6 +9,12 @@ const MAX_ROOMS = 250;
 const STEPS_PER_UPDATE = 2;
 /** Seconds a finished match waits for a rematch before the room closes. */
 const RESULTS_SECONDS = 180;
+/** Seconds a match waits for somebody whose connection dropped. */
+export const WAIT_SECONDS = 10;
+/** Steps between everyone being back and the match moving on, to get hands on keys. */
+export const READY_STEPS = 60;
+/** Each player gets this many drops in a match. After that it would only be stalling. */
+export const MAX_DROPS = 3;
 /** More changes of direction than this in one clump are not from a person. */
 const MAX_TURNS = 6;
 // No vowels, so codes never spell anything, and no letters that look like digits.
@@ -16,6 +22,8 @@ const CODE_LETTERS = "BCDFGHJKMNPQRTVWXZ";
 
 export type Player = {
   send(message: ServerMessage): void;
+  /** Ends the connection, once another has taken its place. */
+  hangUp(): void;
   name: string;
   fighter: string;
   room: Room | null;
@@ -33,18 +41,25 @@ type Seat = {
   /** What the last step was given. */
   last: Input;
   rematch: boolean;
+  /** Proves that somebody coming back is who left. */
+  token: string;
+  /** Steps since their connection dropped, or null while they are here. */
+  gone: number | null;
+  drops: number;
 };
 
-type Room = { code: string; seats: Seat[]; match: Match | null; steps: number; events: GameEvent[]; over: boolean; overSteps: number };
+type Room = { code: string; seats: Seat[]; match: Match | null; steps: number; events: GameEvent[]; over: boolean; overSteps: number; /** Steps until the match moves on after a pause. */ ready: number };
 
-export function makePlayer(send: Player["send"]): Player {
-  return { send, name: "Guest", fighter: fighters[0]!.id, room: null, visitor: null };
+export function makePlayer(send: Player["send"], hangUp: Player["hangUp"] = () => {}): Player {
+  return { send, hangUp, name: "Guest", fighter: fighters[0]!.id, room: null, visitor: null };
 }
 
 /** Pairs players up and runs their matches. The server's copy of a match is the real one. */
 export class Rooms {
   private rooms = new Map<string, Room>();
   private queue: Player | null = null;
+  /** Every seat in a match, by its token. */
+  private seats = new Map<string, { room: Room; seat: Seat }>();
 
   get size(): number {
     return this.rooms.size;
@@ -72,8 +87,10 @@ export class Rooms {
         else this.join(player, message.code);
         break;
       case "input": {
-        const seat = player.room?.seats.find((s) => s.player === player);
-        if (!seat || !Number.isInteger(message.bits)) return;
+        const { room } = player;
+        const seat = room?.seats.find((s) => s.player === player);
+        // Keys do nothing in a pause, and their browser sends them again when it ends.
+        if (!room || !seat || paused(room) || !Number.isInteger(message.bits)) return;
         const now = fromBits(message.bits);
         if (now.x !== seat.held.x) seat.turns.push(now.x);
         let pressed = false;
@@ -94,10 +111,65 @@ export class Rooms {
       case "ping":
         player.send({ t: "pong" });
         break;
+      case "resume":
+        if (isVisitor(message.me)) player.visitor = message.me;
+        this.resume(player, message.token);
+        break;
       case "leave":
         this.leave(player);
         break;
     }
+  }
+
+  /** Their connection is gone, and they did not say goodbye. A match waits a while for them to come back. */
+  drop(player: Player): void {
+    const { room } = player;
+    const seat = room?.seats.find((s) => s.player === player);
+    if (!room?.match || !seat || ++seat.drops > MAX_DROPS) return this.leave(player);
+    seat.gone = 0;
+    room.ready = 0;
+    this.others(room, seat, { t: "paused", seconds: WAIT_SECONDS });
+  }
+
+  /** Gives a seat back to whoever holds its token. */
+  private resume(player: Player, token: unknown): void {
+    const found = typeof token === "string" ? this.seats.get(token) : undefined;
+    if (found?.seat.player === player) return;
+    this.leave(player);
+    // Their browser can notice a dead connection first, and be back before the old one is known to have dropped.
+    if (found && found.seat.gone === null && ++found.seat.drops > MAX_DROPS) this.leave(found.seat.player);
+    if (!found || !this.seats.has(found.seat.token)) return player.send({ t: "error", message: "The match ended while you were away." });
+    const { room, seat } = found;
+    const old = seat.player;
+    // From here on, whatever the old connection says or does has nothing to do with this match.
+    old.room = null;
+    old.hangUp();
+    Object.assign(player, { name: old.name, fighter: old.fighter, room });
+    seat.player = player;
+    seat.gone = null;
+    player.send({ t: "resumed" });
+    if (room.over) {
+      this.others(room, seat, { t: "ready" });
+      if (this.restart(room)) return;
+      player.send(this.state(room, []));
+      player.send({ t: "over" });
+      if (room.seats.some((s) => s !== seat && s.rematch)) player.send({ t: "rematchWanted" });
+    } else player.send(this.state(room, []));
+    const missing = room.seats.find((s) => s.gone !== null);
+    if (missing) player.send({ t: "paused", seconds: WAIT_SECONDS - missing.gone! / 60 });
+    else if (!room.over) {
+      room.ready = READY_STEPS;
+      for (const s of room.seats) s.player.send({ t: "ready" });
+    }
+  }
+
+  private others(room: Room, seat: Seat, message: ServerMessage): void {
+    for (const s of room.seats) if (s !== seat && s.gone === null) s.player.send(message);
+  }
+
+  private state(room: Room, events: GameEvent[]): ServerMessage {
+    const [a, b] = room.seats as [Seat, Seat];
+    return { t: "state", match: pack(room.match!), inputs: [toBits(a.last), toBits(b.last)], events };
   }
 
   leave(player: Player): void {
@@ -105,12 +177,7 @@ export class Rooms {
     const { room } = player;
     if (!room) return;
     player.room = null;
-    this.rooms.delete(room.code);
-    for (const seat of room.seats) {
-      if (seat.player === player) continue;
-      seat.player.room = null;
-      seat.player.send({ t: "left" });
-    }
+    this.close(room, player);
   }
 
   private find(player: Player): void {
@@ -146,14 +213,17 @@ export class Rooms {
     let code: string;
     do code = Array.from({ length: 4 }, () => CODE_LETTERS[Math.floor(Math.random() * CODE_LETTERS.length)]).join("");
     while (this.rooms.has(code));
-    const room: Room = { code, seats: [], match: null, steps: 0, events: [], over: false, overSteps: 0 };
+    const room: Room = { code, seats: [], match: null, steps: 0, events: [], over: false, overSteps: 0, ready: 0 };
     this.rooms.set(code, room);
     this.sit(room, host);
     return room;
   }
 
   private sit(room: Room, player: Player): void {
-    room.seats.push({ player, held: noInput, tapped: { ...noInput }, turns: [], last: noInput, rematch: false });
+    // Drawn from a secure source, unlike the code, which is only for friends to share.
+    const seat: Seat = { player, held: noInput, tapped: { ...noInput }, turns: [], last: noInput, rematch: false, token: crypto.randomUUID(), gone: null, drops: 0 };
+    room.seats.push(seat);
+    this.seats.set(seat.token, { room, seat });
     player.room = room;
   }
 
@@ -168,14 +238,13 @@ export class Rooms {
     room.match = createMatch(spec(a), spec(b));
     room.events = [...room.match.events];
     room.match.events = [];
-    room.steps = room.overSteps = 0;
+    room.steps = room.overSteps = room.ready = 0;
     room.over = false;
     room.seats.forEach((seat, side) => {
       seat.rematch = false;
-      seat.held = seat.last = noInput;
-      seat.tapped = { ...noInput };
-      seat.turns = [];
-      seat.player.send({ t: "start", side: side as Side, names: [a.name, b.name], fighters: [a.fighter, b.fighter] });
+      seat.drops = 0;
+      letGo(seat);
+      seat.player.send({ t: "start", side: side as Side, names: [a.name, b.name], fighters: [a.fighter, b.fighter], token: seat.token });
     });
   }
 
@@ -184,27 +253,49 @@ export class Rooms {
     if (!room?.over) return;
     for (const seat of room.seats) {
       if (seat.player === player) seat.rematch = true;
-      else seat.player.send({ t: "rematchWanted" });
+      else if (seat.gone === null) seat.player.send({ t: "rematchWanted" });
     }
-    if (room.seats.every((s) => s.rematch)) this.start(room);
+    this.restart(room);
+  }
+
+  /** Starts the rematch once both players want it and are here for it. */
+  private restart(room: Room): boolean {
+    const agreed = room.seats.every((s) => s.rematch && s.gone === null);
+    if (agreed) this.start(room);
+    return agreed;
+  }
+
+  /** Counts the time somebody has been gone. Returns true if it ran out, and their match with it. */
+  private waitedOut(room: Room): boolean {
+    for (const seat of room.seats) {
+      if (seat.gone === null || ++seat.gone <= WAIT_SECONDS * 60) continue;
+      this.leave(seat.player);
+      return true;
+    }
+    return false;
   }
 
   /** Moves every match on by one 60th of a second. */
   step(): void {
     for (const room of this.rooms.values()) {
       const { match } = room;
-      if (!match) continue;
+      if (!match || this.waitedOut(room)) continue;
       if (room.over) {
         if (++room.overSteps > RESULTS_SECONDS * 60) this.close(room);
         continue;
       }
+      if (room.ready > 0 && --room.ready === 0) {
+        room.seats.forEach(letGo);
+        for (const seat of room.seats) seat.player.send({ t: "go" });
+      }
+      if (paused(room)) continue;
       const inputs = room.seats.map(takeInput) as [Input, Input];
       step(match, inputs);
       room.events.push(...match.events);
       room.steps++;
       const ended = match.events.some((e) => e.type === "matchEnd");
       if (room.steps % STEPS_PER_UPDATE === 0 || ended) {
-        const message: ServerMessage = { t: "state", match: pack(match), inputs: [toBits(inputs[0]), toBits(inputs[1])], events: room.events };
+        const message = this.state(room, room.events);
         for (const seat of room.seats) seat.player.send(message);
         room.events = [];
       }
@@ -215,13 +306,26 @@ export class Rooms {
     }
   }
 
-  private close(room: Room): void {
+  /** Ends a match for good, and says so to everyone still here but `leaver`. */
+  private close(room: Room, leaver: Player | null = null): void {
     this.rooms.delete(room.code);
     for (const seat of room.seats) {
+      this.seats.delete(seat.token);
       seat.player.room = null;
-      seat.player.send({ t: "left" });
+      if (seat.player !== leaver && seat.gone === null) seat.player.send({ t: "left" });
     }
   }
+}
+
+function paused(room: Room): boolean {
+  return room.ready > 0 || room.seats.some((s) => s.gone !== null);
+}
+
+/** Forgets every key a player was holding or had pressed. */
+function letGo(seat: Seat): void {
+  seat.held = seat.last = noInput;
+  seat.tapped = { ...noInput };
+  seat.turns = [];
 }
 
 function takeInput(seat: Seat): Input {
