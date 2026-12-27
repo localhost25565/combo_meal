@@ -7,9 +7,6 @@ const stepsFor: Record<Purpose, Step[]> = {
   find: ["mine"], create: ["mine"], join: ["mine"], again: ["mine"],
 };
 
-/** Up and down skip this many fighters, to cross the row quickly. */
-export const SKIP = 5;
-
 /** Choosing fighters before a match, one thing at a time. */
 export class Choice {
   readonly purpose: Purpose;
@@ -17,17 +14,20 @@ export class Choice {
   /** One past the last fighter is "surprise me", which only the bot offers. */
   theirs: number;
   level: number;
+  /** Whether yours and theirs are to wear their second flavor. */
+  seconds: [boolean, boolean];
   private at = 0;
   private count: number;
   private levels: number;
 
-  constructor(purpose: Purpose, count: number, levels: number, start: { mine: number; theirs: number; level: number }) {
+  constructor(purpose: Purpose, count: number, levels: number, start: { mine: number; theirs: number; level: number; seconds?: [boolean, boolean] }) {
     this.purpose = purpose;
     this.count = count;
     this.levels = levels;
     this.mine = start.mine;
     this.theirs = Math.min(start.theirs, purpose === "bot" ? count : count - 1);
     this.level = start.level;
+    this.seconds = [...(start.seconds ?? [false, true])];
   }
 
   get step(): Step {
@@ -49,7 +49,7 @@ export class Choice {
     return this.step === "theirs" && this.purpose === "bot" ? this.count + 1 : this.count;
   }
 
-  /** `x` is right, and `y` is up. Returns whether anything changed. */
+  /** `x` walks along the row, and `y` changes flavor. Returns whether anything changed. */
   move(x: number, y: number): boolean {
     if (this.step === "level") {
       const next = Math.min(this.levels - 1, Math.max(0, this.level + x));
@@ -57,8 +57,20 @@ export class Choice {
       this.level = next;
       return true;
     }
-    const by = x - y * SKIP;
-    return by !== 0 && this.point((this[this.step] + by + this.places) % this.places);
+    const tasted = y !== 0 && this.taste(!this.seconds[this.side]);
+    return (x !== 0 && this.point((this[this.step] + x + this.places) % this.places)) || tasted;
+  }
+
+  /** Whose fighter is being chosen. */
+  private get side(): 0 | 1 {
+    return this.step === "mine" ? 0 : 1;
+  }
+
+  /** Changes the flavor of whoever is being chosen. Someone who is the same fighter as you wears the flavor you left. */
+  taste(second: boolean): boolean {
+    if (this.step === "level" || (this.step === "theirs" && (this.surprise || this.theirs === this.mine)) || this.seconds[this.side] === second) return false;
+    this.seconds[this.side] = second;
+    return true;
   }
 
   /** Goes straight to one, as the mouse does. */

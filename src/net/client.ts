@@ -122,8 +122,8 @@ export class Online {
     this.say({ t: "ping" });
   }
 
-  rematch(fighter?: string): void {
-    this.say(fighter ? { t: "rematch", fighter } : { t: "rematch" });
+  rematch(fighter: string, second: boolean): void {
+    this.say({ t: "rematch", fighter, second });
   }
 
   /** Lets the rival know why there is no answer yet. */

@@ -43,8 +43,8 @@ describe("sitting down", () => {
     lobby.join(pad(1));
     // Ready means chosen.
     expect([lobby.move(0, 1, 0), lobby.move(1, 1, 0), lobby.move(1, 0, 1)]).toEqual([false, true, true]);
-    expect(lobby.players.map((p) => p!.cursor)).toEqual([0, 7]);
-    expect(lobby.move(1, 1, 0) && lobby.move(1, 1, 0) && lobby.move(1, 1, 0) && lobby.players[1]!.cursor).toBe(0);
+    expect(lobby.players.map((p) => [p!.cursor, p!.second])).toEqual([[0, false], [2, false]]);
+    expect(lobby.move(1, 7, 0) && lobby.move(1, 1, 0) && lobby.players[1]!.cursor).toBe(0);
     lobby.toggle(1);
     expect(lobby.ready).toBe(true);
     lobby.toggle(0);

@@ -1,4 +1,5 @@
 import { fighters } from "../data/fighters.ts";
+import { settleFlavors } from "../data/skins.ts";
 import { createMatch, step } from "../game/sim.ts";
 import type { GameEvent, Input, Match, Side } from "../game/types.ts";
 import { type Keys, noKeys, press, takeInput } from "./held.ts";
@@ -25,6 +26,8 @@ export type Player = {
   hangUp(): void;
   name: string;
   fighter: string;
+  /** Asked for the second flavor of it. */
+  second: boolean;
   room: Room | null;
   /** Their browser's id, only for counting who is online. */
   visitor: string | null;
@@ -44,7 +47,7 @@ type Seat = {
 type Room = { code: string; seats: Seat[]; match: Match | null; steps: number; events: GameEvent[]; over: boolean; overSteps: number; /** Steps until the match moves on after a pause. */ ready: number };
 
 export function makePlayer(send: Player["send"], hangUp: Player["hangUp"] = () => {}): Player {
-  return { send, hangUp, name: "Guest", fighter: fighters[0]!.id, room: null, visitor: null };
+  return { send, hangUp, name: "Guest", fighter: fighters[0]!.id, second: false, room: null, visitor: null };
 }
 
 /** Pairs players up and runs their matches. The server's copy of a match is the real one. */
@@ -75,6 +78,7 @@ export class Rooms {
         if (isVisitor(message.me)) player.visitor = message.me;
         if (!fighters.some((f) => f.id === message.fighter)) return player.send({ t: "error", message: "That fighter is not on the menu. Refresh the page." });
         player.fighter = message.fighter;
+        player.second = message.second === true;
         if (message.t === "find") this.find(player);
         else if (message.t === "create") this.create(player);
         else this.join(player, message.code);
@@ -88,7 +92,7 @@ export class Rooms {
         break;
       }
       case "rematch":
-        this.rematch(player, message.fighter);
+        this.rematch(player, message.fighter, message.second === true);
         break;
       case "choosing": {
         const { room } = player;
@@ -132,7 +136,7 @@ export class Rooms {
     // From here on, whatever the old connection says or does has nothing to do with this match.
     old.room = null;
     old.hangUp();
-    Object.assign(player, { name: old.name, fighter: old.fighter, room });
+    Object.assign(player, { name: old.name, fighter: old.fighter, second: old.second, room });
     seat.player = player;
     seat.gone = null;
     player.send({ t: "resumed" });
@@ -225,7 +229,8 @@ export class Rooms {
   private start(room: Room): void {
     const [a, b] = room.seats.map((s) => s.player) as [Player, Player];
     const spec = (p: Player) => fighters.find((f) => f.id === p.fighter)!;
-    room.match = createMatch(spec(a), spec(b));
+    const seconds = settleFlavors(spec(a).id, spec(b).id, [a.second, b.second]);
+    room.match = createMatch(spec(a), spec(b), seconds);
     room.events = [...room.match.events];
     room.match.events = [];
     room.steps = room.overSteps = room.ready = 0;
@@ -234,17 +239,17 @@ export class Rooms {
       seat.rematch = false;
       seat.drops = 0;
       seat.keys = noKeys();
-      seat.player.send({ t: "start", side: side as Side, names: [a.name, b.name], fighters: [a.fighter, b.fighter], token: seat.token });
+      seat.player.send({ t: "start", side: side as Side, names: [a.name, b.name], fighters: [a.fighter, b.fighter], seconds, token: seat.token });
     });
   }
 
-  private rematch(player: Player, fighter: unknown): void {
+  private rematch(player: Player, fighter: unknown, second: boolean): void {
     const { room } = player;
     if (!room?.over) return;
     // Once they have agreed to a rematch, their rival may be counting on who it is with.
     const agreed = room.seats.some((s) => s.player === player && s.rematch);
     const chosen = fighters.find((f) => f.id === fighter);
-    if (chosen && !agreed) player.fighter = chosen.id;
+    if (chosen && !agreed) Object.assign(player, { fighter: chosen.id, second });
     for (const seat of room.seats) {
       if (seat.player === player) seat.rematch = true;
       else if (seat.gone === null) seat.player.send({ t: "rematchWanted" });

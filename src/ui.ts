@@ -1,5 +1,5 @@
 import { fighters } from "./data/fighters.ts";
-import { dishName, skinFor } from "./data/skins.ts";
+import { dishName, flavorName, settleFlavors, skinFor } from "./data/skins.ts";
 import { winLine } from "./data/lines.ts";
 import { kits } from "./game/moves.ts";
 import { FPS, MAX_GUARD, MAX_METER, WINS_NEEDED } from "./game/sim.ts";
@@ -21,6 +21,8 @@ export type Handlers = {
   join(code: string): void;
   /** Goes straight to one of what is being chosen, or settles on it if it already was. */
   point(index: number): void;
+  /** Changes the flavor of whoever is being chosen. */
+  taste(second: boolean): void;
   confirm(): void;
   friend(): void;
   /** Two people at this computer, from the start or with what they are already holding. */
@@ -312,7 +314,9 @@ export class UI {
     fill("paused", line(walk(), hop, choose()), this.wayBack("Resume", back));
     fill("results", line(walk(), choose()), this.wayBack("Main menu", back));
     fill("lobby", this.wayBack("Main menu", leave));
-    fill("select", line(control("Look around", ...across)), this.wayBack("Back", back), this.confirm);
+    const flavor = control("Flavor", ...along);
+    flavor.classList.add("taste");
+    fill("select", line(control("Fighter", ...across), flavor), this.wayBack("Back", back), this.confirm);
     // Being moved takes the focus off a button.
     focused?.focus();
     this.confirmCap.textContent = press;
@@ -344,10 +348,10 @@ export class UI {
     this.skip.replaceChildren(...devices.flatMap((d) => (d ? capsFor(d, ["punch"]) : [])).map(keycap), "Skip");
   }
 
-  private portrait(id: FighterId, className = ""): HTMLImageElement {
+  private portrait(id: FighterId, className = "", second = false, side: Side = 0): HTMLImageElement {
     const image = el("img", className);
     image.alt = "";
-    image.src = this.portraits[id].usual[0];
+    image.src = this.portraits[id][second ? "second" : "usual"][side];
     return image;
   }
 
@@ -489,7 +493,7 @@ export class UI {
   }
 
   /** A fighter's name in big letters, and what they are like. */
-  private plate(f: FighterSpec, side: Side, extra: HTMLElement[] = []): HTMLElement {
+  private plate(f: FighterSpec, side: Side, second: boolean, choosing: boolean, note = ""): HTMLElement {
     const bar = (label: string, stat: "power" | "speed" | "reach") => {
       const fill = el("i");
       fill.style.transform = `scaleX(${rank(f, stat).toFixed(3)})`;
@@ -497,7 +501,17 @@ export class UI {
     };
     return el("div", `plate plate${side + 1}`,
       el("h3", "", f.name), el("p", "", f.blurb),
-      el("ul", "stats", bar("Power", "power"), bar("Speed", "speed"), bar("Reach", "reach")), ...extra);
+      el("div", "flavors", ...[false, true].map((which) => {
+        const b = button("flavor-name", flavorName(f, which), () => this.handlers.taste(which));
+        b.tabIndex = -1;
+        b.addEventListener("pointerdown", (e) => e.preventDefault());
+        b.classList.toggle("on", which === second);
+        b.setAttribute("aria-pressed", String(which === second));
+        b.disabled = !choosing;
+        return b;
+      })),
+      ...(note ? [el("p", "clash", note)] : []),
+      el("ul", "stats", bar("Power", "power"), bar("Speed", "speed"), bar("Reach", "reach")));
   }
 
   /** Where fighters are chosen, for every way to play but two people at one computer. */
@@ -508,6 +522,10 @@ export class UI {
     const theirs = fighters[choice.theirs];
     const bots = Object.keys(botLevels) as BotLevel[];
     const both = choice.reached("theirs");
+    const [second, theirSecond] = both && theirs ? settleFlavors(mine.id, theirs.id, choice.seconds) : choice.seconds;
+    // Two of the same fighter always wear one flavor each, so there is nothing to choose.
+    const clash = both && theirs === mine;
+    this.select.dataset.taste = String(step === "mine" || (step === "theirs" && !!theirs && !clash));
     const tile = (i: number, label: string, picture: HTMLElement) => {
       const b = button("tile", "", () => point(i));
       // A and D already walk through these.
@@ -530,15 +548,15 @@ export class UI {
         return b;
       }))
       : el("div", "tiles", ...fighters.map((f, i) => {
-        const b = tile(i, f.name, this.portrait(f.id));
+        const b = tile(i, f.name, i === choice.mine ? this.portrait(f.id, "", second) : both && i === choice.theirs ? this.portrait(f.id, "", theirSecond, 1) : this.portrait(f.id));
         b.style.setProperty("--tint", f.color);
         return b;
       }), ...(step === "theirs" && purpose === "bot" ? [tile(fighters.length, "Surprise", el("span", "unknown", "?"))] : []));
     const heading = step === "theirs" && purpose === "training" ? "Choose who to hit" : headings[step];
     this.choosing.replaceChildren(
       el("header", "", el("h2", "", heading), this.notices[2]),
-      el("div", "middle", this.plate(mine, 0),
-        ...(!both ? [] : [theirs ? this.plate(theirs, 1) : el("div", "plate plate2", el("h3", "", "Surprise"), el("p", "", "Anyone on the menu could walk in."))])),
+      el("div", "middle", this.plate(mine, 0, second, step === "mine"),
+        ...(!both ? [] : [theirs ? this.plate(theirs, 1, theirSecond, step === "theirs" && !clash, clash && step === "theirs" ? "Wears the flavor you didn't choose." : "") : el("div", "plate plate2", el("h3", "", "Surprise"), el("p", "", "Anyone on the menu could walk in."))])),
       row);
     const start = purpose === "training" ? "Start training" : "Fight";
     // Without the name of whoever is being looked at, so that the button keeps its size.
@@ -625,6 +643,9 @@ export class UI {
 
   /** Where two people at this computer join in and choose. */
   drawLobby(lobby: Lobby, devices: [Device | null, Device | null]): void {
+    const [one, two] = lobby.players;
+    const seconds: [boolean, boolean] = one && two
+      ? settleFlavors(fighters[one.cursor]!.id, fighters[two.cursor]!.id, [one.second, two.second]) : [!!one?.second, !!two?.second];
     const seat = (side: Side) => {
       const player = lobby.players[side];
       const device = devices[side];
@@ -640,10 +661,10 @@ export class UI {
       const holding = device.kind === "pad" ? "Controller" : "Keyboard";
       return el("div", `seat${player.ready ? " ready" : ""}`, title,
         el("p", "holding", holding),
-        el("h3", "", f.name),
+        el("h3", "", flavorName(f, seconds[side])),
         el("ul", "controls",
-          move(device, "Move, choose", "left", "right"),
-          move(device, "Jump, duck", "up", "down"),
+          move(device, "Move, fighter", "left", "right"),
+          move(device, "Jump, duck, flavor", "up", "down"),
           move(device, "Block", "block"),
           move(device, "Throw", "block", "punch"),
           move(device, "Punch", "punch"),
@@ -653,7 +674,7 @@ export class UI {
     const tiles = el("div", "tiles", ...fighters.map((f, i) => {
       const here = ([0, 1] as const).filter((side) => lobby.players[side]?.cursor === i);
       const tile = el("div", `tile ${here.map((side) => `p${side + 1}`).join(" ")}`,
-        this.portrait(f.id), el("span", "tile-name", f.name), el("span", "tags", ...here.map((side) => el("b", `tag${side + 1}`, String(side + 1)))));
+        here.length ? this.portrait(f.id, "", seconds[here[0]!], here[0]) : this.portrait(f.id), el("span", "tile-name", f.name), el("span", "tags", ...here.map((side) => el("b", `tag${side + 1}`, String(side + 1)))));
       tile.style.setProperty("--tint", f.color);
       return tile;
     }));

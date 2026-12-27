@@ -1,7 +1,7 @@
 import { isSilenced, play, playMusic, playNamed, setVolumes, toggleMute, unlockAudio, unlockAudioIfAllowed } from "./audio.ts";
 import { fighterById, fighters } from "./data/fighters.ts";
 import { finisherCalls, foodHits, sounds } from "./data/sounds.ts";
-import { skinFor } from "./data/skins.ts";
+import { settleFlavors, skinFor, skins } from "./data/skins.ts";
 import { themes } from "./data/themes.ts";
 import { type Brain, createBrain, think } from "./game/ai.ts";
 import { kits } from "./game/moves.ts";
@@ -63,9 +63,14 @@ const ui = new UI(document.querySelector<HTMLElement>("#ui")!, portraits(), play
     playNamed("move");
     drawSelect();
   },
+  taste: (to) => {
+    if (connecting || !choice?.taste(to)) return;
+    playNamed("move");
+    drawSelect();
+  },
   confirm,
   friend: () => openFriend(),
-  versus: () => openLobby(new Lobby(fighters.length, cursor)),
+  versus: () => openLobby(new Lobby(fighters.length, cursor, second)),
   change,
   moves: () => openMoves(),
   settings: () => {
@@ -96,6 +101,10 @@ const ui = new UI(document.querySelector<HTMLElement>("#ui")!, portraits(), play
 let screen: Screen = "menu";
 let mode: Mode = "bot";
 let match: Match | null = null;
+/** Whether you, the practice bot and the dummy wear the second flavor. */
+let second = localStorage.getItem("flavor") === "second";
+let rivalSecond = localStorage.getItem("rivalFlavor") !== "usual";
+let dummySecond = true;
 /** Fighters standing where they are being chosen. Nobody fights in this one. */
 let posing: Match | null = null;
 /** Fighters being chosen, and the screen that led there. */
@@ -110,6 +119,7 @@ let joining = "";
 const savedRival = localStorage.getItem("rival");
 let rivalWanted = savedRival === null ? fighters.length : Math.min(fighters.length, Math.max(0, Number(savedRival) || 0));
 let rivalNow = 0;
+let rivalNowSecond = true;
 /** Who stands in as the dummy. Until somebody is chosen, it is a copy of your own fighter. */
 let dummyIs: number | null = null;
 /** Matches won by each side since they first met. */
@@ -177,7 +187,7 @@ function openMenu(notice = ""): void {
   setPause(null);
   resultsIn = 0;
   view.setViewer(0);
-  view.setFighter(0, fighters[cursor]!.id);
+  showAlone(cursor, second);
   view.setFighter(1, null);
   ui.setNotice(notice);
   ui.show("menu");
@@ -202,7 +212,7 @@ function openSelect(purpose: Purpose): void {
   chosenFrom = screen;
   const mine = purpose === "training" && training && match ? fighters.indexOf(match.fighters[0].spec) : cursor;
   const theirs = purpose === "training" ? (dummyIs ?? mine) : rivalWanted;
-  choice = new Choice(purpose, fighters.length, levels.length, { mine, theirs, level: levels.indexOf(settings.bot) });
+  choice = new Choice(purpose, fighters.length, levels.length, { mine, theirs, level: levels.indexOf(settings.bot), seconds: [second, purpose === "training" ? dummySecond : rivalSecond] });
   if (purpose === "again") online.choosing(true);
   ui.setNotice("");
   drawSelect();
@@ -213,18 +223,25 @@ function openSelect(purpose: Purpose): void {
 function drawSelect(): void {
   if (!choice) return;
   view.setViewer(0);
-  if (choice.reached("theirs")) pose(choice.mine, choice.surprise ? null : choice.theirs, [true, choice.step === "level"]);
+  if (choice.reached("theirs")) pose(choice.mine, choice.surprise ? null : choice.theirs, [true, choice.step === "level"], choice.seconds);
   else {
     posing = null;
-    view.setFighter(0, fighters[choice.mine]!.id);
+    showAlone(choice.mine, choice.seconds[0]);
     view.setFighter(1, null);
   }
   ui.drawSelect(choice);
 }
 
+/** One fighter on the plate, in either flavor. */
+function showAlone(index: number, inSecond: boolean): void {
+  const { id } = fighters[index]!;
+  view.setFighter(0, id, inSecond ? skins[id] : null);
+}
+
 /** Stands two fighters next to each other to be looked at. Whoever is settled on cheers. */
-function pose(one: number | null, two: number | null, settled: [boolean, boolean]): void {
-  posing = createTrainingMatch(fighters[one ?? 0]!, fighters[two ?? 0]!);
+function pose(one: number | null, two: number | null, settled: [boolean, boolean], seconds: [boolean, boolean]): void {
+  const [a, b] = [fighters[one ?? 0]!, fighters[two ?? 0]!];
+  posing = createTrainingMatch(a, b, one === null || two === null ? seconds : settleFlavors(a.id, b.id, seconds));
   for (const side of bothSides) {
     const f = posing.fighters[side];
     // Close together, to stand clear of what is written on both sides.
@@ -238,18 +255,23 @@ function confirm(): void {
   if (!choice || connecting) return;
   playNamed("pick");
   if (!choice.next()) return drawSelect();
-  const { purpose, mine, theirs, level } = choice;
+  const { purpose, mine, theirs, level, seconds } = choice;
   cursor = mine;
+  second = seconds[0];
+  localStorage.setItem("flavor", second ? "second" : "usual");
   localStorage.setItem("fighter", String(cursor));
   switch (purpose) {
     case "bot":
       rivalWanted = theirs;
+      rivalSecond = seconds[1];
+      localStorage.setItem("rivalFlavor", rivalSecond ? "second" : "usual");
       localStorage.setItem("rival", String(rivalWanted));
       settings.bot = levels[level]!;
       saveSettings();
       return startLocal("bot");
     case "training":
       dummyIs = theirs === mine ? null : theirs;
+      dummySecond = seconds[1];
       return startTraining(theirs);
     case "join": return enter({ t: "join", code: joining });
     case "again":
@@ -354,7 +376,7 @@ function enter(request: Request): void {
   connecting = true;
   ui.setNotice("Connecting...");
   playNamed("pick");
-  online.enter({ ...request, name: cleanName(playerName), fighter: fighters[cursor]!.id });
+  online.enter({ ...request, name: cleanName(playerName), fighter: fighters[cursor]!.id, second });
 }
 
 function receive(message: News): void {
@@ -366,7 +388,7 @@ function receive(message: News): void {
     case "start": {
       closeInvite();
       const [a, b] = message.fighters;
-      begin("online", createMatch(fighterById(a), fighterById(b)), message.names, message.side);
+      begin("online", createMatch(fighterById(a), fighterById(b), message.seconds), message.names, message.side);
       break;
     }
     case "state":
@@ -485,10 +507,15 @@ function dress(m: Match): void {
 function startLocal(next: "bot" | "demo", against?: number): void {
   const random = () => Math.floor(Math.random() * fighters.length);
   const mine = next === "demo" ? random() : cursor;
-  if (next === "bot") rivalNow = against ?? (rivalWanted < fighters.length ? rivalWanted : random());
-  // The practice bot may be your own fighter, in its second flavor. The demo always shows two different ones.
+  if (next === "bot" && against === undefined) {
+    const surprise = rivalWanted === fighters.length;
+    rivalNow = surprise ? random() : rivalWanted;
+    rivalNowSecond = surprise ? Math.random() < 0.5 : rivalSecond;
+  }
+  // The practice bot may be your own fighter, in the other flavor. The demo always shows two different ones.
   const theirs = next === "bot" ? rivalNow : (mine + 1 + Math.floor(Math.random() * (fighters.length - 1))) % fighters.length;
-  const fresh = createMatch(fighters[mine]!, fighters[theirs]!);
+  const [a, b] = [fighters[mine]!, fighters[theirs]!];
+  const fresh = createMatch(a, b, next === "bot" ? settleFlavors(a.id, b.id, [second, rivalNowSecond]) : undefined);
   brains = [createBrain(), next === "bot" ? createBrain(botLevels[settings.bot], true) : createBrain()];
   begin(next, fresh, next === "demo" ? ["Bot", "Bot"] : [cleanName(playerName), `${settings.bot} bot`], 0);
   fresh.events.forEach(react);
@@ -524,7 +551,7 @@ function openLobby(next: Lobby): void {
 
 function drawLobby(): void {
   const [a, b] = lobby.players;
-  pose(a && a.cursor, b && b.cursor, [!!a?.ready, !!b?.ready]);
+  pose(a && a.cursor, b && b.cursor, [!!a?.ready, !!b?.ready], [!!a?.second, !!b?.second]);
   ui.drawLobby(lobby, devices());
 }
 
@@ -568,7 +595,8 @@ function updateLobby(dt: number, both: [Input, Input], keys: string[]): void {
 function startVersus(): void {
   const [a, b] = lobby.players;
   if (!a || !b) return openLobby(lobby);
-  const fresh = createMatch(fighters[a.cursor]!, fighters[b.cursor]!);
+  const [one, two] = [fighters[a.cursor]!, fighters[b.cursor]!];
+  const fresh = createMatch(one, two, settleFlavors(one.id, two.id, [a.second, b.second]));
   begin("versus", fresh, ["Player one", "Player two"], 0);
   fresh.events.forEach(react);
   fresh.events = [];
@@ -610,7 +638,7 @@ function startTraining(against: number): void {
   online.close();
   const mine = fighters[cursor]!;
   training = createTraining(mine);
-  begin("training", createTrainingMatch(mine, fighters[against]!), [cleanName(playerName), "Dummy"], 0);
+  begin("training", createTrainingMatch(mine, fighters[against]!, settleFlavors(mine.id, fighters[against]!.id, [second, dummySecond])), [cleanName(playerName), "Dummy"], 0);
   ui.drawTraining(training);
 }
 
@@ -641,7 +669,7 @@ function switchFlavor(_: Training, m: Match): void {
 function rematch(): void {
   if (mode === "versus") return startVersus();
   if (mode !== "online") return startLocal("bot", rivalNow);
-  online.rematch(fighters[cursor]!.id);
+  online.rematch(fighters[cursor]!.id, second);
   tell({ asked: true });
 }
 

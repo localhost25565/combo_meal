@@ -80,11 +80,11 @@ function resetForRound(f: Fighter): void {
   setState(f, "idle");
 }
 
-export function createMatch(a: FighterSpec, b: FighterSpec): Match {
+export function createMatch(a: FighterSpec, b: FighterSpec, seconds: [boolean, boolean] = [false, true]): Match {
   return {
     fighters: [makeFighter(0, a), makeFighter(1, b)],
     projectiles: [], waves: [], phase: "intro", t: 0, clock: ROUND_SECONDS * FPS, round: 1, wins: [0, 0],
-    hitstop: 0, roundWinner: null, winner: null, nextId: 1, events: [{ type: "round", round: 1 }],
+    hitstop: 0, roundWinner: null, winner: null, nextId: 1, seconds: [...seconds], events: [{ type: "round", round: 1 }],
   };
 }
 

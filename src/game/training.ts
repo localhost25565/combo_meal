@@ -72,8 +72,8 @@ export function createTraining(spec: FighterSpec): Training {
 }
 
 /** A match with no intro, ready to go. */
-export function createTrainingMatch(a: FighterSpec, b: FighterSpec): Match {
-  const m = createMatch(a, b);
+export function createTrainingMatch(a: FighterSpec, b: FighterSpec, seconds?: [boolean, boolean]): Match {
+  const m = createMatch(a, b, seconds);
   m.phase = "fight";
   m.events = [];
   return m;
@@ -93,9 +93,9 @@ export function resetTraining(t: Training, m: Match): void {
   t.plan = [];
 }
 
-/** You and the dummy trade flavors. */
+/** You and the dummy each change to your other flavor. */
 export function swapFlavors(m: Match): void {
-  m.swapped = !m.swapped;
+  m.seconds = [!m.seconds[0], !m.seconds[1]];
 }
 
 export function chooseDrill(t: Training, index: number): void {

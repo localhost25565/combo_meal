@@ -25,7 +25,7 @@ Then open http://localhost:3000.
 | Key | In a fight | On menus |
 | --- | --- | --- |
 | A D | Back, forward. Tap either twice to dash that way | Choose a fighter |
-| W S | Jump, duck | Move between buttons |
+| W S | Jump, duck | Move between buttons, choose a flavor |
 | F | Hold to block. Tap just before a hit to parry | |
 | G | Punch. Keep tapping for the fighter's combo | |
 | H | Kick. With a full bar, the finisher | |
@@ -102,7 +102,7 @@ Each step has a screen of its own: the main menu, choosing fighters, the fight, 
 
 - **Training** has no clock and no K.O. It shows the keys for one move at a time and ticks each
   off as you land it. Esc opens the whole list, where you can go straight to any move. Q and E change move, Z changes what the dummy does and R puts you both back in the middle.
-  You choose who the dummy is, and it starts as a copy of your fighter. It wears the second flavor. C switches flavors, so you wear the second one instead.
+  You choose who the dummy is, and it starts as a copy of your fighter. C changes both of you to your other flavor.
   On a controller these are B and Y, LT, View and the right stick pressed in, or Circle and Triangle, L2, Share and R3.
 
   **How to play**, on the same screen, explains every move of every fighter. Pausing any other fight has the same list under **Moves**.
@@ -118,8 +118,8 @@ something only that food would do, and then their dish on the loser's head. Burg
 them solid and taps the block, and Boba Tea slurps them up a straw.
 Punch or kick skips it.
 
-Player one always wears red gloves and the usual flavor. Player two wears blue gloves and the second flavor, so a
-player one Ice Cream is strawberry and a player two Ice Cream is matcha. Only training lets you switch flavors.
+Every fighter comes in two flavors, such as Strawberry and Matcha Ice Cream. W and S change flavor where fighters are chosen, and it changes nothing about how they
+fight. When both sides choose the same fighter, player two wears the flavor that player one did not choose. Player one always has red gloves and player two blue ones.
 
 Every fighter sounds like the food they are when hit, and climbs in pitch as a combo grows. Their crumbs and sauce end up
 on the plate until the next round. Each finisher has its own sound too. A chime and a glowing ring mean a finisher is ready.

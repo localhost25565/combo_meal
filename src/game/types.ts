@@ -176,8 +176,8 @@ export type Match = {
   hitstop: number;
   roundWinner: Side | null;
   winner: Side | null;
-  /** The two sides have traded flavors, so player one wears the second. Only training does this. */
-  swapped?: boolean;
+  /** Whether each side wears the second flavor of their fighter. It changes nothing about how they fight. */
+  seconds: [boolean, boolean];
   /** A browser's guess at what comes next online. Blows do not land and rounds do not end, because only the server decides those. */
   guessing?: boolean;
   nextId: number;

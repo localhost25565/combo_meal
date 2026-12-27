@@ -17,21 +17,23 @@ describe("choosing fighters", () => {
     for (const purpose of ["find", "create", "join", "again"] as const) expect(choose(purpose).next()).toBe(true);
   });
 
-  test("the row wraps, and up and down skip half of it", () => {
+  test("the row wraps, and up and down change flavor", () => {
     const c = choose("find");
     c.move(-1, 0);
     c.move(-1, 0);
     c.move(-1, 0);
     expect(c.mine).toBe(9);
-    c.move(0, 1);
-    expect(c.mine).toBe(4);
+    expect([c.move(0, 1), c.mine, c.seconds]).toEqual([true, 9, [true, true]]);
+    c.move(0, -1);
+    expect([c.seconds[0], c.taste(false), c.taste(true)]).toEqual([false, false, true]);
     expect(c.move(0, 0)).toBe(false);
   });
 
   test("only the bot can be a surprise", () => {
     const c = choose("bot", 9);
     c.next();
-    expect([c.move(1, 0), c.surprise, c.move(1, 0), c.theirs]).toEqual([true, true, true, 0]);
+    expect(choose("bot", 10).surprise).toBe(true);
+    expect([c.move(1, 0), c.surprise, c.move(0, 1), c.move(1, 0), c.theirs]).toEqual([true, true, false, true, 0]);
     expect(choose("training", 10).surprise).toBe(false);
   });
 

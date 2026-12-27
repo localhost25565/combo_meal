@@ -109,6 +109,15 @@ kbd { padding-block: var(--high); }
 .middle:has(.plate2) .plate { width: min(18.5rem, 25vw); }
 .plate2 { --mine: var(--gulaman); margin-left: auto; text-align: right; border-left: 0; border-right: 0.5rem solid var(--mine); }
 .plate h3 { font: 400 clamp(2.4rem, 7.6vh, 4.25rem)/0.98 var(--display); color: var(--mine); text-wrap: balance; }
+/* Both flavors of a fighter, with the one they will wear filled in. */
+.flavors { display: grid; gap: 0.25rem; justify-items: start; }
+.plate2 .flavors { justify-items: end; }
+.flavor-name { padding: 0.3125rem 0.75rem; border-radius: 0.25rem; font-weight: 700; color: var(--lilac); line-height: 1.2; }
+.flavor-name:disabled { cursor: default; }
+.flavor-name:not(:disabled, .on):hover { background: var(--ube-mid); }
+.flavor-name.on { background: var(--mine); color: var(--ink); }
+.clash { font-size: 1.05rem; color: var(--lilac); }
+.select[data-taste="false"] .taste { display: none; }
 .stats { list-style: none; padding: 0; margin-top: 0.25rem; display: grid; gap: 0.5rem; }
 .stats li { display: grid; grid-template-columns: 4rem 1fr; align-items: center; gap: 0.75rem; font-weight: 700; }
 .plate2 .stats li { grid-template-columns: 1fr 4rem; }

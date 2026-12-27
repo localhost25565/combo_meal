@@ -46,8 +46,8 @@ export class Predictor {
   constructor(match: Match, side: Side) {
     const [a, b] = match.fighters;
     this.side = side;
-    this.truth = createMatch(a.spec, b.spec);
-    this.ahead = createMatch(a.spec, b.spec);
+    this.truth = createMatch(a.spec, b.spec, match.seconds);
+    this.ahead = createMatch(a.spec, b.spec, match.seconds);
     this.ahead.guessing = this.truth.guessing = true;
     this.inputs = [this.keys.held, this.keys.held];
   }

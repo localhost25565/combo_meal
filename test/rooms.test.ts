@@ -28,7 +28,7 @@ function paired(rooms = new Rooms()) {
 describe("rooms", () => {
   test("a code brings two players into one match", () => {
     const { a, b } = paired();
-    expect(a.last("start")).toEqual({ t: "start", side: 0, names: ["Ana", "Ben"], fighters: ["stack", "boba"], token: expect.any(String) });
+    expect(a.last("start")).toEqual({ t: "start", side: 0, names: ["Ana", "Ben"], fighters: ["stack", "boba"], seconds: [false, false], token: expect.any(String) });
     expect(b.last("start")!.side).toBe(1);
   });
 
@@ -157,6 +157,22 @@ describe("rooms", () => {
     expect(f.vx).toBeGreaterThan(0);
   });
 
+  test("everyone gets the flavor they ask for, except player two against the same one", () => {
+    const seconds = (one: object, two: object) => {
+      const rooms = new Rooms();
+      const [a, b] = [guest(rooms), guest(rooms)];
+      a.say({ t: "find", name: "A", ...one });
+      b.say({ t: "find", name: "B", ...two });
+      expect(a.last("start")!.seconds).toEqual(b.last("start")!.seconds);
+      return b.last("start")!.seconds;
+    };
+    expect(seconds({ fighter: "stack", second: true }, { fighter: "boba", second: true })).toEqual([true, true]);
+    expect(seconds({ fighter: "stack" }, { fighter: "stack" })).toEqual([false, true]);
+    expect(seconds({ fighter: "stack", second: true }, { fighter: "stack", second: true })).toEqual([true, false]);
+    // Anything but true is the usual one.
+    expect(seconds({ fighter: "stack", second: "yes" }, { fighter: "pao", second: 1 })).toEqual([false, false]);
+  });
+
   test("a rematch can be with another fighter, and the rival hears that one is being chosen", () => {
     const { rooms, a, b } = paired();
     a.say({ t: "rematch", fighter: "pizza" });
@@ -165,11 +181,11 @@ describe("rooms", () => {
     for (let i = 0; i < 60 * 200 && !a.last("over"); i++) rooms.step();
     a.say({ t: "choosing", on: true });
     expect([b.last("choosing"), a.last("choosing")]).toEqual([{ t: "choosing", on: true }, undefined]);
-    a.say({ t: "rematch", fighter: "pizza" });
+    a.say({ t: "rematch", fighter: "pizza", second: true });
     // Too late to change it, and nobody can bring somebody who is not on the menu.
     a.say({ t: "rematch", fighter: "donut" });
-    b.say({ t: "rematch", fighter: "lobster" });
-    expect(b.last("start")!.fighters).toEqual(["pizza", "boba"]);
+    b.say({ t: "rematch", fighter: "lobster", second: true });
+    expect(b.last("start")).toMatchObject({ fighters: ["pizza", "boba"], seconds: [true, false] });
   });
 
   test("people coming, going and asking for rematches in any order never leave a room or a queue place behind", () => {

@@ -1,7 +1,7 @@
 import type { Fighter, GameEvent, Input, Match, Side } from "../game/types.ts";
 
 /** Asks for a match: with anyone, with whoever is given the code, or with the friend who gave it. */
-export type Hello = { name: string; fighter: string } & ({ t: "find" } | { t: "create" } | { t: "join"; code: string });
+export type Hello = { name: string; fighter: string; /** Wears the second flavor. */ second?: boolean } & ({ t: "find" } | { t: "create" } | { t: "join"; code: string });
 
 /** What a player's browser sends. `me` is its id, which is only used to count people. */
 export type ClientMessage =
@@ -9,7 +9,7 @@ export type ClientMessage =
   /** Which keys are down. `seq` goes up with every message, and comes back as `ack`. */
   | { t: "input"; bits: number; seq: number }
   /** Asks to go again, with another fighter if one is named. */
-  | { t: "rematch"; fighter?: string }
+  | { t: "rematch"; fighter?: string; second?: boolean }
   /** Whether they are busy choosing another fighter for a rematch. */
   | { t: "choosing"; on: boolean }
   /** Asks for a pong straight back, to time the trip. */
@@ -22,7 +22,7 @@ export type ClientMessage =
 export type ServerMessage =
   | { t: "waiting"; code: string | null }
   /** `token` is the only way back into this seat after a dropped connection, so nobody else is ever shown it. */
-  | { t: "start"; side: Side; names: [string, string]; fighters: [string, string]; token: string }
+  | { t: "start"; side: Side; names: [string, string]; fighters: [string, string]; seconds: [boolean, boolean]; token: string }
   /**
    * The match now, and what has happened since the last update. `mine` is what only the player it is sent to may know.
    * This is the match `age` steps after their message number `ack` came.
@@ -47,7 +47,7 @@ export type ServerMessage =
 /** What a fighter is about to do. Showing it to their rival would give it away. */
 export type Memory = Pick<Fighter, "buffer" | "bufferAge" | "tap" | "tapAge" | "dash" | "dashAge">;
 type PackedFighter = Omit<Fighter, "spec" | "prev" | keyof Memory>;
-export type Snapshot = Omit<Match, "fighters" | "events"> & { fighters: [PackedFighter, PackedFighter] };
+export type Snapshot = Omit<Match, "fighters" | "events" | "seconds"> & { fighters: [PackedFighter, PackedFighter] };
 
 export const NAME_LENGTH = 14;
 
@@ -58,7 +58,8 @@ export function cleanName(name: unknown): string {
 
 /** Everything a browser needs to draw this moment of the match, the same for both players. */
 export function pack(match: Match): Snapshot {
-  const { events: _events, fighters, ...rest } = match;
+  // Flavors never change during a match, and came with its start.
+  const { events: _events, seconds: _seconds, fighters, ...rest } = match;
   const slim = ({ spec: _s, prev: _p, buffer: _b, bufferAge: _a, tap: _t, tapAge: _ta, dash: _d, dashAge: _da, ...f }: Fighter): PackedFighter => f;
   return { ...rest, fighters: [slim(fighters[0]), slim(fighters[1])] };
 }

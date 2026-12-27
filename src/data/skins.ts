@@ -1,4 +1,4 @@
-import type { FighterId, Match, Side } from "../game/types.ts";
+import type { FighterId, FighterSpec, Match, Side } from "../game/types.ts";
 
 export type Paint = Record<string, string>;
 
@@ -11,7 +11,7 @@ export type Skin = {
   paint: Paint;
 };
 
-/** A second flavor of every fighter, worn by player two unless training has swapped them. */
+/** A second flavor of every fighter. */
 export const skins: Record<FighterId, Skin> = {
   stack: {
     // Its bacon is modelled with the burger and only shows in this flavor.
@@ -67,13 +67,22 @@ export const skins: Record<FighterId, Skin> = {
   },
 };
 
-/** Player two wears the second flavor, unless training has swapped them. Both players' screens agree on who that is. */
+/** What a flavor of this fighter is called. */
+export function flavorName({ id, name }: FighterSpec, second: boolean): string {
+  return second ? skins[id].name : (skins[id].usual ?? name);
+}
+
+/** Who wears a second flavor, given what each side asked for. The same fighter never meets itself in the same flavor: player two wears the other one. */
+export function settleFlavors(a: FighterId, b: FighterId, [one, two]: [boolean, boolean]): [boolean, boolean] {
+  return [one, a === b ? !one : two];
+}
+
+/** What this side wears over the usual look, or null for the usual flavor. */
 export function skinFor(match: Match, side: Side): Skin | null {
-  return side === (match.swapped ? 0 : 1) ? skins[match.fighters[side].spec.id] : null;
+  return match.seconds[side] ? skins[match.fighters[side].spec.id] : null;
 }
 
 /** The dish to name over a health bar. */
 export function dishName(match: Match, side: Side): string {
-  const { spec } = match.fighters[side];
-  return skinFor(match, side)?.name ?? skins[spec.id].usual ?? spec.name;
+  return flavorName(match.fighters[side].spec, match.seconds[side]);
 }
