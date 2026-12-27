@@ -209,7 +209,10 @@ To add:
 | Sounds: hits for each food, finishers, menus | `src/data/sounds.ts` |
 | Which sound an event plays, and the clock and full bar alerts | `src/audio/sounds.ts` |
 | Crumbs and sauce of each fighter | `src/data/mess.ts` |
-| Hit flashes, dust, steam and confetti | `react` in `src/view/view.ts`, and `src/view/fx.ts` |
+| What flies, flashes and shakes when something happens | `src/view/reactions.ts`, and `src/view/fx.ts` for the bits themselves |
+| Where the camera goes | `src/view/camera.ts` |
+| How a fighter moves, turns and is served | `src/view/actor.ts`, and `src/view/cast.ts` for the two of them together |
+| Props, ink and shadows of a Foodality | `src/view/film-set.ts` |
 | Streaks behind punches and kicks | top of `src/view/swoosh.ts` |
 | Rays behind finishers and K.O.s | `src/view/backdrop.ts` |
 | Fighter music | `src/data/themes.ts` |
