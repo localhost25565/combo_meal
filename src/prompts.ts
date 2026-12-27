@@ -1,7 +1,7 @@
 /** What to call each button on whatever the player is holding. */
 
 import type { Side } from "./game/types.ts";
-import { type PadCode, LEAVE, PRESS, trainingButtons } from "./pads.ts";
+import { type PadCode, BACK, LEAVE, PRESS, trainingButtons } from "./pads.ts";
 import { type Action, isBound, keyLabel } from "./settings.ts";
 
 export type Brand = "xbox" | "playstation" | "nintendo";
@@ -34,10 +34,10 @@ export function capsFor(device: Device, actions: readonly Action[]): string[] {
 }
 
 /** Menus always use the same keys, whatever the fight's keys are. */
-export function menuCaps(device: Device): { across: string[]; along: string[]; press: string; leave: string } {
+export function menuCaps(device: Device): { across: string[]; along: string[]; press: string; leave: string; back: string } {
   return device.kind === "keys"
-    ? { across: ["A", "D"], along: ["W", "S"], press: "Space", leave: "Esc" }
-    : { across: ["←", "→"], along: ["↑", "↓"], press: padName(device.brand, PRESS), leave: padName(device.brand, LEAVE) };
+    ? { across: ["A", "D"], along: ["W", "S"], press: "Space", leave: "Esc", back: "Esc" }
+    : { across: ["←", "→"], along: ["↑", "↓"], press: padName(device.brand, PRESS), leave: padName(device.brand, LEAVE), back: padName(device.brand, BACK) };
 }
 
 export const shortcutKeys: Record<Shortcut, string> = { previous: "KeyQ", next: "KeyE", dummy: "KeyZ", middle: "KeyR", flavor: "KeyC" };

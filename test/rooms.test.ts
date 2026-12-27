@@ -157,6 +157,21 @@ describe("rooms", () => {
     expect(f.vx).toBeGreaterThan(0);
   });
 
+  test("a rematch can be with another fighter, and the rival hears that one is being chosen", () => {
+    const { rooms, a, b } = paired();
+    a.say({ t: "rematch", fighter: "pizza" });
+    a.say({ t: "choosing", on: true });
+    expect([b.last("rematchWanted"), b.last("choosing")]).toEqual([undefined, undefined]);
+    for (let i = 0; i < 60 * 200 && !a.last("over"); i++) rooms.step();
+    a.say({ t: "choosing", on: true });
+    expect([b.last("choosing"), a.last("choosing")]).toEqual([{ t: "choosing", on: true }, undefined]);
+    a.say({ t: "rematch", fighter: "pizza" });
+    // Too late to change it, and nobody can bring somebody who is not on the menu.
+    a.say({ t: "rematch", fighter: "donut" });
+    b.say({ t: "rematch", fighter: "lobster" });
+    expect(b.last("start")!.fighters).toEqual(["pizza", "boba"]);
+  });
+
   test("people coming, going and asking for rematches in any order never leave a room or a queue place behind", () => {
     const rooms = new Rooms();
     const crowd = Array.from({ length: 9 }, () => guest(rooms));

@@ -3,35 +3,39 @@ import { dishName, skinFor } from "./data/skins.ts";
 import { winLine } from "./data/lines.ts";
 import { kits } from "./game/moves.ts";
 import { FPS, MAX_GUARD, MAX_METER, WINS_NEEDED } from "./game/sim.ts";
-import { type DrillStep, type Training, dummyDoing, progress } from "./game/training.ts";
+import type { Choice, Purpose, Step } from "./game/choice.ts";
+import { type DrillStep, type Training, drillsFor, dummyDoing, progress } from "./game/training.ts";
 import type { Lobby } from "./game/lobby.ts";
-import type { FighterId, Match, Side } from "./game/types.ts";
+import type { FighterId, FighterSpec, Match, Side } from "./game/types.ts";
 import { emblemSvg, wordmarkSvg } from "./logo.ts";
 import { NAME_LENGTH } from "./net/protocol.ts";
 import { type Device, type Shortcut, capsFor, menuCaps, shortcutCap } from "./prompts.ts";
 import { type Action, actions, botLevels, type BotLevel, codeOf, defaults, isCalm, keyLabel, keysOf, labelOf, rebind, settings, userOf } from "./settings.ts";
 import type { Portraits } from "./view/portraits.ts";
 
-export type Screen = "menu" | "waiting" | "settings" | "lobby" | "fight" | "results";
+export type Screen = "menu" | "friend" | "select" | "waiting" | "settings" | "moves" | "paused" | "lobby" | "fight" | "results";
 
 export type Handlers = {
-  pick(index: number): void;
-  find(): void;
-  create(): void;
+  /** Opens the screen where fighters are chosen. */
+  choose(purpose: Exclude<Purpose, "join">): void;
   join(code: string): void;
-  bot(): void;
-  train(): void;
+  /** Goes straight to one of what is being chosen, or settles on it if it already was. */
+  point(index: number): void;
+  confirm(): void;
+  friend(): void;
   /** Two people at this computer, from the start or with what they are already holding. */
   versus(): void;
-  reseat(): void;
+  change(): void;
+  moves(): void;
+  settings(): void;
+  back(): void;
+  menu(): void;
+  resume(): void;
   drill(index: number): void;
   dummy(): void;
   recentre(): void;
   flavor(): void;
-  cancel(): void;
-  skipInvite(): void;
   mute(): void;
-  settings(): void;
   /** A setting has changed, and has to be saved and put to use. */
   changed(): void;
   rematch(): void;
@@ -76,6 +80,15 @@ const actionNames: Record<Action, string> = {
   left: "Back. Twice to dash", right: "Forward. Twice to dash", up: "Jump", down: "Duck", block: "Block and parry", punch: "Punch", kick: "Kick and finisher",
 };
 
+/** Where a fighter stands among all of them, for the bars where they are chosen. */
+const rank = (f: FighterSpec, stat: "power" | "speed" | "reach") => {
+  const all = fighters.map((other) => other[stat]);
+  const [least, most] = [Math.min(...all), Math.max(...all)];
+  return 0.2 + (0.8 * (f[stat] - least)) / (most - least);
+};
+const headings: Record<Step, string> = { mine: "Choose your fighter", theirs: "Choose your opponent", level: "How tough should they be?" };
+const levelNotes: Record<BotLevel, string> = { Easy: "Slow to react. Good for a first fight.", Normal: "Blocks some, and learns what you repeat.", Hard: "Punishes what it sees coming." };
+
 type Bars = { hp: HTMLElement; ghost: HTMLElement; meter: HTMLElement; guard: HTMLElement; wins: HTMLElement; combo: HTMLElement; side: HTMLElement; portrait: HTMLImageElement; dish: HTMLElement; /** What the meter says once it is full. */ full: HTMLElement };
 
 export class UI {
@@ -83,26 +96,40 @@ export class UI {
   private handlers: Handlers;
   private portraits: Portraits;
   private menu = el("section", "menu");
+  private friend = el("section", "friend");
+  private select = el("section", "select");
   private waiting = el("section", "waiting");
   private options = el("section", "settings");
+  private moves = el("section", "moves");
+  private paused = el("section", "paused");
   /** Stops waiting for a key to be pressed, if that is what the settings are doing. */
   private stopAsking: (() => void) | null = null;
   /** What the hints on every screen are written for. */
   private device: Device = { kind: "keys" };
   /** Sound cannot start until a key or the mouse is used. */
   private silenced = false;
-  private menuKeys = el("ul", "menu-keys");
-  private typingKeys = el("ul", "menu-keys typing");
-  private cursor = 0;
+  /** What works on each screen, along its bottom edge. */
+  private legends = new Map<Screen, HTMLElement>();
+  /** What the focused item on the main menu is for. */
+  private about = el("p", "about");
+  /** Where the focus was on the main menu, to come back to. */
+  private lastItem: HTMLElement | null = null;
+  private choosing = el("div", "choosing");
+  private confirm = button("go", "", () => this.handlers.confirm());
+  private confirmCap = el("kbd");
+  private confirmText = el("span");
+  private online = false;
   private lobby = el("section", "lobby");
-  private lobbyNotice = el("p", "notice");
-  private lobbyBack = button("mute", "", () => this.handlers.cancel());
+  private notices = [el("p", "notice"), el("p", "notice"), el("p", "notice"), el("p", "notice")] as const;
   private hud = el("section", "hud");
   private results = el("section", "results");
   private call = el("div", "call");
   /** The second is for player two, when they are at this computer too. */
   private tips = [el("ul", "tip"), el("ul", "tip second")] as const;
+  /** In training: how the last combo did on the left, and what the dummy does on the right. */
   private coach = el("aside", "coach");
+  /** Under the clock, how to stop. */
+  private stopHint = el("p", "stop-hint");
   private prompt = el("div", "prompt");
   /** What the training panel was last drawn from, so it is only rebuilt when something changes. */
   private coached = "";
@@ -116,21 +143,20 @@ export class UI {
   private pauseNote = el("span");
   private pause = el("div", "pause", this.pauseTitle, this.pauseNote);
   private demoNote = el("p", "demo-note", "");
-  private notice = el("p", "notice");
   private speed = el("p", "speed");
   /** How many people are online, on the menu and while finding an opponent. */
   private crowds = [el("p", "crowd"), el("p", "crowd")] as const;
   /** Tells people who have only used a controller how to get sound. */
   private quiet = el("p", "crowd");
-  private tiles: HTMLButtonElement[] = [];
-  private card = el("div", "card");
   private name = el("input");
-  private play = el("div", "play");
+  private me = el("div", "me");
+  private friendBody = el("div", "stack");
   private usual: HTMLElement[];
   private invited: HTMLElement[];
   private invite: string | null = null;
   private rematchNote = el("p", "rematch-note");
-  private rematchButton: HTMLButtonElement | null = null;
+  /** What can only be pressed while a rematch can still be asked for. */
+  private askers: HTMLButtonElement[] = [];
   private muteButton: HTMLButtonElement;
   private bars: Bars[] = [];
   /** The side played from this screen, or null in the demo. */
@@ -160,8 +186,10 @@ export class UI {
       e.preventDefault();
       this.focusMain();
     });
+    this.confirm.append(this.confirmCap, this.confirmText);
     const nameLabel = el("label", "", "Your name");
     nameLabel.htmlFor = "name";
+    this.me.append(nameLabel, this.name);
 
     const code = el("input", "code");
     code.maxLength = 4;
@@ -183,89 +211,118 @@ export class UI {
       if (typed) handlers.join(typed);
       else code.focus();
     });
-
-    this.notice.setAttribute("role", "alert");
-    const find = button("go", "Mix & Match", () => handlers.find());
-    find.append(el("small", "", "Fight someone online"));
     this.usual = [
-      nameLabel, this.name,
-      find,
-      this.crowds[0], this.quiet,
-      el("div", "solo",
-        button("bot", "Practice", () => handlers.bot()),
-        button("create", "Training", () => handlers.train())),
-      el("p", "friend", "Play a friend"),
-      el("div", "solo",
-        button("create", "Get a code", () => handlers.create()),
-        button("create", "Two players", () => handlers.versus())),
-      joinForm,
-      this.notice];
+      el("h2", "", "Play a friend online"),
+      el("p", "", "Get a code, send it to your friend, and wait for them in the ring."),
+      button("go", "Get a code", () => handlers.choose("create")),
+      el("h3", "", "Did they send you one?"),
+      joinForm];
     this.invited = [
       el("h2", "", "A friend invited you"),
-      nameLabel, this.name,
-      el("p", "", "Choose your fighter below."), this.quiet,
+      el("p", "", "Say who you are, then choose your fighter."),
       button("go", "Join your friend", () => { if (this.invite) handlers.join(this.invite); }),
-      button("create", "Other ways to play", () => handlers.skipInvite()),
-      this.notice];
-
-    const tiles = el("div", "tiles");
-    fighters.forEach((f, i) => {
-      const tile = button("tile", "", () => {
-        handlers.pick(i);
-        this.focusMain();
-      });
-      // A and D already walk through these, so W and S skip them.
-      tile.tabIndex = -1;
-      tile.style.setProperty("--tint", f.color);
-      tile.append(this.portrait(f.id), el("span", "tile-name", f.name));
-      this.tiles.push(tile);
-      tiles.append(tile);
-    });
+      button("back", "Other ways to play", () => handlers.back())];
 
     const logo = el("h1");
     logo.setAttribute("aria-label", "Kombo Meal");
     logo.innerHTML = emblemSvg + wordmarkSvg;
     this.menu.append(
-      el("header", "", logo,
-        this.menuKeys, this.typingKeys,
-        button("mute", "Settings", () => handlers.settings()),
-        this.muteButton),
-      el("div", "middle", this.card, this.play),
-      tiles);
-    // Space and Enter belong to the players there, so nothing can take the focus.
-    this.lobbyBack.tabIndex = -1;
-    this.lobbyBack.addEventListener("pointerdown", (e) => e.preventDefault());
+      el("div", "board", logo,
+        el("nav", "items",
+          this.item("Fight online", "Get matched with the next person looking for a fight.", () => handlers.choose("find")),
+          this.item("Play a friend", "Send them a code, and fight from two computers.", () => handlers.friend()),
+          this.item("Two players", "Two people at this computer, on one keyboard or with controllers.", () => handlers.versus()),
+          this.item("Practice", "Fight a bot. You choose who it is and how tough.", () => handlers.choose("bot")),
+          this.item("Training", "Learn every move, with no clock and no K.O.", () => handlers.choose("training")),
+          this.item("How to play", "Every fighter's moves, and the keys for them.", () => handlers.moves()),
+          this.item("Settings", "Keys, sound and motion.", () => handlers.settings())),
+        el("div", "under", this.about, this.crowds[0], this.quiet, this.notices[0])),
+      this.muteButton, this.legend("menu"));
+    this.friend.append(el("div", "board", this.friendBody, this.notices[1]), this.legend("friend"));
+    this.select.append(this.choosing, this.legend("select"));
+    for (const notice of this.notices) notice.setAttribute("role", "alert");
     this.call.setAttribute("role", "status");
     this.pauseTitle.setAttribute("role", "status");
-    root.append(this.menu, this.waiting, this.options, this.lobby, this.hud, this.coach, this.prompt, this.call, ...this.tips, this.film, this.pause, this.demoNote, this.results, this.speed);
+    root.append(this.menu, this.friend, this.select, this.waiting, this.hud, this.coach, this.prompt, this.call, ...this.tips, this.film, this.pause, this.demoNote, this.results, this.lobby, this.paused, this.options, this.moves, this.speed);
     this.drawHints();
   }
 
-  /** Writes every hint for what the player is using now. */
-  setDevice(device: Device, silenced: boolean): void {
+  private item(label: string, about: string, onClick: () => void): HTMLButtonElement {
+    const b = button("item", label, onClick);
+    // Shown from the start, even while another window has the focus.
+    this.about.textContent ||= about;
+    b.addEventListener("focus", () => {
+      this.lastItem = b;
+      this.about.textContent = about;
+    });
+    b.addEventListener("pointermove", () => {
+      if (document.activeElement !== b) b.focus();
+    });
+    return b;
+  }
+
+  private legend(screen: Screen): HTMLElement {
+    const known = this.legends.get(screen);
+    if (known) return known;
+    const made = el("footer", "legend");
+    this.legends.set(screen, made);
+    return made;
+  }
+
+  /** The way back, for the mouse too. It never takes the focus, as a key already does this. */
+  private wayBack(label: string, cap: string): HTMLButtonElement {
+    const b = button("way-back", "", () => this.handlers.back());
+    b.append(keycap(cap), label);
+    b.tabIndex = -1;
+    b.addEventListener("pointerdown", (e) => e.preventDefault());
+    return b;
+  }
+
+  /** Writes every hint for what the player is using now. Returns whether that has changed. */
+  setDevice(device: Device, silenced: boolean): boolean {
     const same = device.kind === this.device.kind && (device.kind === "keys" || (this.device.kind === "pad" && device.brand === this.device.brand));
-    if (same && silenced === this.silenced) return;
+    if (same && silenced === this.silenced) return false;
     this.device = device;
     this.silenced = silenced;
     this.drawHints();
-    this.drawMenu(this.cursor);
     this.drawTips();
     this.drawSkip();
     this.drawFull();
     // Drawn again on the next frame.
     this.coached = "";
+    return true;
   }
 
   private drawHints(): void {
-    const { across, along, press, leave } = menuCaps(this.device);
+    const { across, along, press, leave, back } = menuCaps(this.device);
     const pad = this.device.kind === "pad";
     this.root.dataset.pad = String(pad);
-    this.menuKeys.replaceChildren(
-      control("Fighter", ...across), control("Buttons", ...along), control("Press", press));
+    const line = (...hints: HTMLElement[]) => el("ul", "", ...hints);
+    const walk = () => control("Move", ...along);
+    const choose = () => control("Choose", press);
+    const fill = (screen: Screen, ...parts: HTMLElement[]) => this.legend(screen).replaceChildren(...parts);
+    fill("menu", line(walk(), choose()));
+    for (const screen of ["friend", "waiting"] as const) fill(screen, line(walk(), choose()), this.wayBack("Back", back));
+    fill("settings", line(walk(), choose()), this.wayBack("Back", back));
+    fill("moves", line(control("Other fighters", ...across)), this.wayBack("Back", back));
+    const hop = control("Between lists", ...across);
+    hop.classList.add("hop");
+    fill("paused", line(walk(), hop, choose()), this.wayBack("Resume", back));
+    fill("results", line(walk(), choose()), this.wayBack("Main menu", back));
+    fill("lobby", this.wayBack("Main menu", leave));
+    // Being moved takes the focus off it.
+    const focused = document.activeElement === this.confirm;
+    fill("select", line(control("Look around", ...across)), this.wayBack("Back", back), this.confirm);
+    if (focused) this.confirm.focus();
+    this.confirmCap.textContent = press;
     this.quiet.textContent = pad && this.silenced ? "Click once for sound" : "";
-    this.lobbyBack.replaceChildren(keycap(leave), "Back to menu");
-    this.typingKeys.replaceChildren(control("Leave the box", pad ? press : leave));
     this.demoNote.textContent = pad ? "Press any button to play" : "Press any key to play";
+    this.drawStop();
+  }
+
+  /** Online there is nobody to stop the clock, so the same key leaves. */
+  private drawStop(): void {
+    this.stopHint.replaceChildren(keycap(menuCaps(this.device).leave), this.online ? "Leave" : "Pause");
   }
 
   /** Two people at this computer keep their own hints, whoever pressed something last. */
@@ -301,9 +358,11 @@ export class UI {
       this.call.classList.remove("on");
       this.hideTips();
     }
+    if (screen === "menu") this.menu.append(this.me);
+    if (screen === "friend") this.friendBody.children[1]!.after(this.me);
     // A first-time guest types their name first. Everyone else can press the main button straight away.
-    if (screen === "menu" && this.invite && !this.name.value) this.name.focus();
-    else if (screen !== "fight" && screen !== "results" && screen !== "lobby") this.focusMain();
+    if (screen === "friend" && this.invite && !this.name.value) this.name.focus();
+    else if (screen !== "fight" && screen !== "results" && screen !== "lobby" && screen !== "moves") this.focusMain();
     else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   }
 
@@ -316,12 +375,17 @@ export class UI {
   }
 
   private section(): HTMLElement {
-    return { menu: this.menu, waiting: this.waiting, settings: this.options, lobby: this.lobby, fight: this.hud, results: this.results }[this.root.dataset.screen as Screen];
+    return {
+      menu: this.menu, friend: this.friend, select: this.select, waiting: this.waiting, settings: this.options, moves: this.moves,
+      paused: this.paused, lobby: this.lobby, fight: this.hud, results: this.results,
+    }[this.root.dataset.screen as Screen];
   }
 
   /** Puts Space and Enter on the screen's main button. */
   focusMain(): void {
-    this.section().querySelector<HTMLElement>(".go:not([hidden]), .back")?.focus();
+    const section = this.section();
+    if (section === this.menu) return (this.lastItem ?? section.querySelector<HTMLElement>(".item")!).focus();
+    section.querySelector<HTMLElement>(".go:not([hidden]), .back:not([hidden])")?.focus();
   }
 
   /** What a controller does in place of Space and Enter. */
@@ -356,6 +420,17 @@ export class UI {
     const stops = [...this.section().querySelectorAll<HTMLElement>("button:not([hidden]):not([tabindex='-1']), input")];
     const at = stops.indexOf(document.activeElement as HTMLElement);
     stops[(at + by + stops.length) % stops.length]?.focus();
+  }
+
+  /** A and D hop between two lists that stand side by side, to whatever is level with where they were. */
+  moveAcross(by: number): void {
+    const columns = [...this.section().querySelectorAll<HTMLElement>(".column")];
+    const at = document.activeElement as HTMLElement;
+    const next = columns[columns.findIndex((column) => column.contains(at)) + by];
+    if (!next || !columns.some((column) => column.contains(at))) return;
+    const middle = (node: HTMLElement) => node.getBoundingClientRect().top + node.offsetHeight / 2;
+    const near = [...next.querySelectorAll<HTMLElement>("button")].sort((a, b) => Math.abs(middle(a) - middle(at)) - Math.abs(middle(b) - middle(at)));
+    near[0]?.focus();
   }
 
   /** During the scene that ends a match, the bars make way for the action. */
@@ -396,15 +471,15 @@ export class UI {
     this.muteButton.textContent = muted ? "Sound off" : "Sound on";
   }
 
-  /** With a friend's code, the menu only asks who you are and which fighter you want. */
+  /** With a friend's code, there is only who you are left to ask. */
   setInvite(code: string | null): void {
     this.invite = code;
-    this.play.replaceChildren(...(code ? this.invited : this.usual));
+    this.friendBody.replaceChildren(...(code ? this.invited : this.usual));
   }
 
   /** Shows why something did not work, next to the buttons that can fix it. */
   setNotice(text: string): void {
-    this.notice.textContent = this.lobbyNotice.textContent = text;
+    for (const notice of this.notices) notice.textContent = text;
   }
 
   /** An empty text hides it. */
@@ -412,26 +487,117 @@ export class UI {
     for (const line of this.crowds) line.textContent = text;
   }
 
-  drawMenu(cursor: number): void {
-    this.cursor = cursor;
+  /** A fighter's name in big letters, and what they are like. */
+  private plate(f: FighterSpec, side: Side, extra: HTMLElement[] = []): HTMLElement {
+    const bar = (label: string, stat: "power" | "speed" | "reach") => {
+      const fill = el("i");
+      fill.style.transform = `scaleX(${rank(f, stat).toFixed(3)})`;
+      return el("li", "", label, el("span", "", fill));
+    };
+    return el("div", `plate plate${side + 1}`,
+      el("h3", "", f.name), el("p", "", f.blurb),
+      el("ul", "stats", bar("Power", "power"), bar("Speed", "speed"), bar("Reach", "reach")), ...extra);
+  }
+
+  /** Where fighters are chosen, for every way to play but two people at one computer. */
+  drawSelect(choice: Choice): void {
+    const { step, purpose } = choice;
+    const { point } = this.handlers;
+    const mine = fighters[choice.mine]!;
+    const theirs = fighters[choice.theirs];
+    const bots = Object.keys(botLevels) as BotLevel[];
+    const both = choice.reached("theirs");
+    const tile = (i: number, label: string, picture: HTMLElement) => {
+      const b = button("tile", "", () => point(i));
+      // A and D already walk through these.
+      b.tabIndex = -1;
+      b.addEventListener("pointerdown", (e) => e.preventDefault());
+      b.classList.toggle("p1", i === choice.mine);
+      b.classList.toggle("p2", both && i === choice.theirs);
+      b.setAttribute("aria-pressed", String(i === choice[step]));
+      b.append(picture, el("span", "tile-name", label));
+      return b;
+    };
+    const row = step === "level"
+      ? el("div", "levels", ...bots.map((level, i) => {
+        const b = button("level", "", () => point(i));
+        b.tabIndex = -1;
+        b.addEventListener("pointerdown", (e) => e.preventDefault());
+        b.classList.toggle("on", i === choice.level);
+        b.setAttribute("aria-pressed", String(i === choice.level));
+        b.append(el("strong", "", level), el("span", "", levelNotes[level]));
+        return b;
+      }))
+      : el("div", "tiles", ...fighters.map((f, i) => {
+        const b = tile(i, f.name, this.portrait(f.id));
+        b.style.setProperty("--tint", f.color);
+        return b;
+      }), ...(step === "theirs" && purpose === "bot" ? [tile(fighters.length, "Surprise", el("span", "unknown", "?"))] : []));
+    const heading = step === "theirs" && purpose === "training" ? "Choose who to hit" : headings[step];
+    this.choosing.replaceChildren(
+      el("header", "", el("h2", "", heading), this.notices[2]),
+      el("div", "middle", this.plate(mine, 0),
+        ...(!both ? [] : [theirs ? this.plate(theirs, 1) : el("div", "plate plate2", el("h3", "", "Surprise"), el("p", "", "Anyone on the menu could walk in."))])),
+      row);
+    const start = purpose === "training" ? "Start training" : "Fight";
+    this.confirmText.textContent = step === "level" ? start : step === "theirs" ? (purpose === "training" ? start : `Fight ${theirs?.name ?? "anyone"}`) : `Choose ${mine.name}`;
+  }
+
+  /** Every move of one fighter, with its keys and what it is good for. */
+  drawMoves(f: FighterSpec): void {
     const { device } = this;
-    this.tiles.forEach((tile, i) => {
-      tile.classList.toggle("on", i === cursor);
-      tile.setAttribute("aria-pressed", String(i === cursor));
+    this.moves.replaceChildren(
+      el("header", "", el("h2", "", `${f.name}'s moves`),
+        el("ul", "basics",
+          move(device, "Walk", "left", "right"), move(device, "Jump and duck", "up", "down"),
+          move(device, "Hold to block", "block"), move(device, "Punch", "punch"), move(device, "Kick", "kick"))),
+      el("ul", "book", ...drillsFor(f).map((drill) => el("li", "",
+        el("div", "", el("strong", "", drill.name), el("p", "", drill.hint)),
+        el("span", "caps", ...drill.steps.map((s) => stepKeys(device, s)))))),
+      this.legend("moves"));
+  }
+
+  /** A fight that is standing still because somebody stopped it. In training, the moves are here too. */
+  showPaused(t: Training | null): void {
+    const { device, handlers } = this;
+    const choices = el("div", "column items",
+      this.plain("item go-on", "Resume", () => handlers.resume()),
+      ...(t ? [
+        this.plain("item", `Dummy: ${dummyDoing(t).toLowerCase()}`, () => { handlers.dummy(); this.redrawPaused(t); }, shortcut(device, "dummy")),
+        this.plain("item", "Back to the middle", () => { handlers.recentre(); handlers.resume(); }, shortcut(device, "middle")),
+        this.plain("item", "Switch flavor", () => { handlers.flavor(); handlers.resume(); }, shortcut(device, "flavor"))] : []),
+      this.plain("item", "Change fighters", () => handlers.change()),
+      this.plain("item", "How to play", () => handlers.moves()),
+      this.plain("item", "Settings", () => handlers.settings()),
+      this.plain("item", "Main menu", () => handlers.menu()));
+    const list = !t ? [] : [el("div", "column drills",
+      el("header", "", el("h2", "", "Moves"), el("span", "", `${t.done.size} of ${t.drills.length} landed`)),
+      ...t.drills.map((drill, i) => {
+        const b = this.plain("drill", "", () => { handlers.drill(i); handlers.resume(); });
+        b.classList.toggle("on", i === t.current);
+        b.append(el("span", "tick", t.done.has(i) ? "✓" : ""), el("span", "", drill.name), el("span", "caps", ...drill.steps.map((s) => stepKeys(device, s))));
+        return b;
+      }))];
+    this.paused.replaceChildren(el("div", "board", el("h2", "", t ? "Training" : "Paused"), choices), ...list, this.legend("paused"));
+    this.show("paused");
+    this.paused.querySelector<HTMLElement>(".go-on")!.focus();
+  }
+
+  private plain(className: string, label: string, onClick: () => void, cap: Child = ""): HTMLButtonElement {
+    const b = button(className, label, onClick);
+    if (cap) b.append(cap);
+    b.addEventListener("pointermove", () => {
+      if (document.activeElement !== b) b.focus();
     });
-    const f = fighters[cursor]!;
-    const kit = kits[f.id];
-    this.card.replaceChildren(
-      el("h2", "", f.name),
-      el("p", "", f.blurb),
-      el("ul", "controls",
-        move(device, "Back and forward. Tap twice to dash", "left", "right"),
-        move(device, "Jump and duck", "up", "down"),
-        move(device, "Hold to block. Tap just before a hit to parry", "block"),
-        move(device, "Throw. Beats blocking", "block", "punch"),
-        move(device, `Punch. Keep tapping for ${kit.comboName}`, "punch"),
-        move(device, "Kick. Launches after a punch", "kick"),
-        move(device, `Full bar: ${f.finisherName}`, "kick")));
+    return b;
+  }
+
+  /** Drawn again with the focus where it was. */
+  redrawPaused(t: Training | null): void {
+    const stops = () => [...this.paused.querySelectorAll<HTMLElement>(".column button")];
+    const at = stops().indexOf(document.activeElement as HTMLElement);
+    this.showPaused(t);
+    stops()[at]?.focus();
   }
 
   showWaiting(code: string | null): void {
@@ -445,12 +611,12 @@ export class UI {
         copy.textContent = "Copy failed, share the code";
       }
     });
-    this.waiting.replaceChildren(el("div", "ticket",
+    this.waiting.replaceChildren(el("div", "board", el("div", "stack",
       ...(code
-        ? [el("p", "", "Give your friend this code"), el("strong", "big-code", code), copy]
+        ? [el("h2", "", "Give your friend this code"), el("strong", "big-code", code), el("p", "", "The fight starts as soon as they join."), copy]
         : [el("h2", "", "Finding an opponent"), el("p", "", "You will start as soon as someone else joins."), this.crowds[1]]),
-      button("bot", "Practice instead", () => this.handlers.bot()),
-      button("back", "Cancel", () => this.handlers.cancel())));
+      button("back", "Practice instead", () => this.handlers.choose("bot")),
+      button("back", "Cancel", () => this.handlers.back()))), this.legend("waiting"));
     this.show("waiting");
   }
 
@@ -472,7 +638,6 @@ export class UI {
       return el("div", `seat${player.ready ? " ready" : ""}`, title,
         el("p", "holding", holding),
         el("h3", "", f.name),
-        el("p", "", f.blurb),
         el("ul", "controls",
           move(device, "Move, choose", "left", "right"),
           move(device, "Jump, duck", "up", "down"),
@@ -491,11 +656,11 @@ export class UI {
     }));
     const shared = devices.every((d) => d?.kind === "keys");
     this.lobby.replaceChildren(
-      el("header", "", el("h2", "", "Two players"), this.lobbyNotice, this.lobbyBack),
+      el("header", "", el("h2", "", "Choose your fighters"), this.notices[3]),
       el("div", "middle", seat(0),
         el("p", "ghosting", shared ? "Some keyboards miss keys when many are held at once. If yours does, try other keys in Settings, or a controller." : ""),
         seat(1)),
-      tiles);
+      tiles, this.legend("lobby"));
   }
 
   /** Every setting takes effect, and is saved, as soon as it is changed. */
@@ -539,7 +704,6 @@ export class UI {
       return row(label, b, id);
     };
     const onOff = (on: boolean) => (on ? "On" : "Off");
-    const bots = Object.keys(botLevels) as BotLevel[];
     const message = el("p", "note", note);
     message.setAttribute("role", "status");
     this.options.replaceChildren(el("div", "settings-panel",
@@ -551,7 +715,6 @@ export class UI {
       el("section", "", el("h3", "", "Options"),
         slider("Sound volume", "sound"),
         slider("Music volume", "music"),
-        choice("Practice bot", "bot", () => settings.bot, () => { settings.bot = bots[(bots.indexOf(settings.bot) + 1) % bots.length]!; }),
         choice("Foodality after the last K.O.", "foodality", () => onOff(settings.foodality), () => { settings.foodality = !settings.foodality; }),
         choice("Less motion and flashing", "calm", () => onOff(isCalm()), () => { settings.calm = !isCalm(); }),
         choice("Show keys as a fight starts", "tips", () => onOff(settings.tips), () => { settings.tips = !settings.tips; }),
@@ -564,7 +727,7 @@ export class UI {
           changed();
           this.showSettings("Everything is back to how it came.");
         }),
-        button("go", "Done", () => this.handlers.cancel()))));
+        button("go", "Done", () => this.handlers.back()))), this.legend("settings"));
     this.show("settings");
     if (focus) document.getElementById(`set-${focus}`)?.focus();
   }
@@ -620,41 +783,17 @@ export class UI {
     window.addEventListener("blur", stop);
   }
 
-  /** The training panel: every move with a tick once landed, and the keys for the current one along the bottom. */
+  /** Training while it runs: only the move at hand, how the last combo did and what the dummy does. The rest waits on the pause screen. */
   drawTraining(t: Training): void {
     const at = progress(t);
     const now = [t.current, at, t.nextIn > 0, t.done.size, dummyDoing(t), t.last.hits, t.last.damage.toFixed(0)].join();
     if (now === this.coached) return;
     this.coached = now;
     const { device } = this;
-    // A button that kept the focus would be pressed again by Space, so none of them can take it.
-    const press = (className: string, label: string, onClick: () => void) => {
-      const b = button(className, label, onClick);
-      b.tabIndex = -1;
-      b.addEventListener("pointerdown", (e) => e.preventDefault());
-      return b;
-    };
-    const keys = (index: number) => el("span", "caps", ...t.drills[index]!.steps.map((s) => stepKeys(device, s)));
+    const { hits, damage } = t.last;
     this.coach.replaceChildren(
-      el("header", "", el("h2", "", "Moves"), el("span", "", `${t.done.size} of ${t.drills.length} landed`)),
-      el("ol", "", ...t.drills.map((drill, i) => {
-        const row = press("drill", "", () => this.handlers.drill(i));
-        row.classList.toggle("on", i === t.current);
-        row.classList.toggle("done", t.done.has(i));
-        row.setAttribute("aria-pressed", String(i === t.current));
-        row.append(el("span", "tick", t.done.has(i) ? "✓" : ""), el("span", "", drill.name), keys(i));
-        return el("li", "", row);
-      })),
-      el("p", "last", t.last.hits ? `Last combo: ${t.last.hits} ${t.last.hits === 1 ? "hit" : "hits"}, ${t.last.damage.toFixed(0)} damage` : "Land a hit to see its damage"),
-      el("div", "coach-keys",
-        press("dummy", "", () => this.handlers.dummy()),
-        press("flavor", "", () => this.handlers.flavor()),
-        press("recentre", "", () => this.handlers.recentre()),
-        press("leave", "", () => this.handlers.cancel())));
-    this.coach.querySelector(".dummy")!.append(shortcut(device, "dummy"), `Dummy: ${dummyDoing(t)}`);
-    this.coach.querySelector(".flavor")!.append(shortcut(device, "flavor"), "Switch flavor");
-    this.coach.querySelector(".recentre")!.append(shortcut(device, "middle"), "Back to the middle");
-    this.coach.querySelector(".leave")!.append(keycap(menuCaps(device).leave), "Back to menu");
+      el("p", "last", ...(hits ? [el("strong", "", damage.toFixed(0)), ` damage in ${hits} ${hits === 1 ? "hit" : "hits"}. Best ${t.best.toFixed(0)}`] : ["Land a hit to see its damage"])),
+      el("p", "doing", shortcut(device, "dummy"), `Dummy: ${dummyDoing(t).toLowerCase()}`));
 
     const drill = t.drills[t.current]!;
     const steps = drill.steps.map((s, i) => {
@@ -670,15 +809,20 @@ export class UI {
     this.prompt.classList.toggle("landed", t.nextIn > 0);
   }
 
-  /** How much of the right of the screen the training panel hides, in pixels. */
-  covered(): number {
-    return this.root.dataset.training === "true" ? innerWidth - this.coach.offsetLeft : 0;
+  /** How much of the screen is taken: along the right, or the left when it is negative, and along the bottom. In pixels. */
+  covered(): [number, number] {
+    const section = this.section();
+    if ([this.menu, this.friend, this.waiting].includes(section)) return [-section.querySelector<HTMLElement>(".board")!.offsetWidth, 0];
+    if (section === this.select || section === this.lobby) return [0, innerHeight - (section.querySelector<HTMLElement>(".tiles, .levels")?.getBoundingClientRect().top ?? innerHeight)];
+    return [0, 0];
   }
 
   /** `viewer` is this screen's player, whose bars go on the left. */
-  startMatch(match: Match, names: [string, string], viewer: Side, demo: boolean, training = false, devices: [Device | null, Device | null] | null = null): void {
+  startMatch(match: Match, names: [string, string], viewer: Side, demo: boolean, training = false, online = false, devices: [Device | null, Device | null] | null = null): void {
     this.coached = "";
     this.root.dataset.training = String(training);
+    this.online = online;
+    this.drawStop();
     this.bars = [];
     match.fighters.forEach((f) => {
       const hp = el("i", "hp-fill");
@@ -702,7 +846,7 @@ export class UI {
     this.mine = demo ? null : viewer;
     this.setDevices(devices);
     this.drawFlavors(match);
-    this.hud.replaceChildren(this.bars[viewer]!.side, this.clock, this.bars[viewer === 0 ? 1 : 0]!.side);
+    this.hud.replaceChildren(this.bars[viewer]!.side, el("div", "center", this.clock, this.stopHint), this.bars[viewer === 0 ? 1 : 0]!.side);
     this.comboTimers = [0, 0];
     this.show("fight", demo);
     this.hideTips();
@@ -809,7 +953,7 @@ export class UI {
     this.callTimer = seconds;
   }
 
-  showResults(match: Match, names: [string, string], viewer: Side, versus = false): void {
+  showResults(match: Match, names: [string, string], viewer: Side, score: [number, number], versus = false): void {
     const { winner } = match;
     const order: [Side, Side] = viewer === 0 ? [0, 1] : [1, 0];
     const line = (label: string, value: (side: Side) => string | number) =>
@@ -823,30 +967,42 @@ export class UI {
       line("Damage served", (s) => stats(s).damage.toFixed(0)),
       line("Blocks", (s) => stats(s).blocks));
 
-    this.rematchNote.textContent = versus ? `${names[0]} and ${names[1]}, go again?` : "";
-    this.rematchButton = button("go", "Rematch", () => this.handlers.rematch());
+    this.rematchNote.textContent = "";
+    this.askers = [
+      button("go", "Rematch", () => this.handlers.rematch()),
+      button("back", this.online ? "Change fighter" : "Change fighters", () => this.handlers.change())];
+    // How the two of them stand since they first met.
+    const tally = el("p", "tally", el("span", "", names[order[0]]), el("strong", "", `${score[order[0]]} – ${score[order[1]]}`), el("span", "", names[order[1]]));
+    tally.setAttribute("aria-label", `Matches won: ${names[order[0]]} ${score[order[0]]}, ${names[order[1]]} ${score[order[1]]}`);
+    this.results.classList.remove("printed");
     this.results.replaceChildren(
+      tally,
       el("div", "actions",
         this.rematchNote,
-        this.rematchButton,
-        ...(versus ? [button("back", "Change fighters", () => this.handlers.reseat())] : []),
-        button("back", "Back to menu", () => this.handlers.cancel())),
+        ...this.askers,
+        button("back", "Main menu", () => this.handlers.menu())),
       el("div", "printer", el("div", "receipt",
         el("p", "receipt-top", "Kombo Meal"),
         el("h2", "", winner === null ? "It's a draw" : winner === viewer && !versus ? "You win!" : `${names[winner]} wins`),
         table,
         el("p", "receipt-line", winner === null ? winLine(match) : `“${winLine(match)}”`),
-        ...(winner === null ? [] : [el("p", "receipt-from", dishName(match, winner))]))));
+        ...(winner === null ? [] : [el("p", "receipt-from", dishName(match, winner))]))), this.legend("results"));
     this.show("results");
+  }
+
+  /** The same receipt again, without printing it a second time. */
+  backToResults(): void {
+    this.results.classList.add("printed");
+    this.show("results");
+    this.focusMain();
   }
 
   setRematch(note: string, canAsk: boolean): void {
     this.rematchNote.textContent = note;
-    if (!this.rematchButton) return;
     // Nothing has the focus while people are still mashing keys from the fight, and it has to stay that way.
-    const focused = document.activeElement === this.rematchButton;
-    this.rematchButton.hidden = !canAsk;
-    if (focused) this.focusMain();
+    const focused = this.askers.some((b) => b === document.activeElement);
+    for (const b of this.askers) b.hidden = !canAsk;
+    if (focused && !canAsk) this.focusMain();
   }
 }
 

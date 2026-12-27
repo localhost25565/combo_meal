@@ -77,6 +77,8 @@ export class View {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private covered = 0;
+  private below = 0;
+  private snapped = false;
   /** How many times more the lens takes in than usual. */
   private wide = 1;
   private camera = new THREE.PerspectiveCamera(LENS, 1, 0.1, 80);
@@ -186,21 +188,33 @@ export class View {
       actor.stars.visible = actor.glow.visible = false;
       this.clearServing(actor);
     }
-    this.widen(1);
+    this.widen(this.roomier());
     const tall = this.camera.aspect < 0.9;
-    this.eye.lerp(new THREE.Vector3(0, 1.7, tall ? 8.6 : 6.6), damp(4, dt));
-    this.target.lerp(new THREE.Vector3(0, tall ? 0.35 : 0.6, 0), damp(4, dt));
+    this.eye.lerp(new THREE.Vector3(0, 1.5, tall ? 8.6 : 5.4), damp(4, dt));
+    this.target.lerp(new THREE.Vector3(0, tall ? 0.35 : 0.95, 0), damp(4, dt));
     this.zoom = 0;
     this.spotlight = null;
     this.effects.wipe();
     this.render(null, time, dt);
   }
 
-  /** Keeps the fight in the middle of what a panel on the right leaves free. `width` is in pixels. */
-  setCovered(width: number): void {
-    if (width === this.covered) return;
+  /** Keeps the action in the middle of what is left free by things on the right, or on the left when `width` is negative,
+   *  and along the bottom. Both are in pixels. */
+  setCovered(width: number, below = 0): void {
+    if (width === this.covered && below === this.below) return;
     this.covered = width;
+    this.below = below;
     this.frame();
+  }
+
+  /** Puts everyone straight on their marks, after they were used for something else. */
+  snap(): void {
+    this.snapped = true;
+  }
+
+  /** With things along the bottom, everyone has to fit in what is left above them. */
+  private roomier(): number {
+    return 1 + 0.6 * (this.below / innerHeight);
   }
 
   /** Takes in more from the same spot. Backing away instead would put the camera behind the lights and condiments. */
@@ -213,11 +227,12 @@ export class View {
   private frame(): void {
     this.camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(LENS / 2)) * this.wide));
     // This also updates the projection.
-    this.camera.setViewOffset(innerWidth, innerHeight, this.covered / 2, 0, innerWidth, innerHeight);
+    this.camera.setViewOffset(innerWidth, innerHeight, this.covered / 2, this.below / 2, innerWidth, innerHeight);
   }
 
   drawMatch(match: Match, time: number, dt: number): void {
-    const cut = this.filming;
+    const cut = this.filming || this.snapped;
+    this.snapped = false;
     this.endFilm();
     this.cut = cut;
     this.drawFighters(match, time, dt);
@@ -225,8 +240,8 @@ export class View {
     const [a, b] = match.fighters;
     const side = this.lens();
     const gap = Math.hypot(b.x - a.x, b.z - a.z);
-    const shape = this.camera.aspect * (1 - this.covered / innerWidth);
-    this.widen(Math.max(1, 1.5 / shape));
+    const shape = this.camera.aspect * (1 - Math.abs(this.covered) / innerWidth);
+    this.widen(Math.max(this.roomier(), 1.5 / shape));
     const closing = match.phase === "roundEnd" || match.phase === "matchEnd";
     this.zoom += ((closing ? 1 : 0) - this.zoom) * damp(3, dt);
     const distance = 4.5 + backing(gap, shape) * 0.78 - this.zoom * 0.9;

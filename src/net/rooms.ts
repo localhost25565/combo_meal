@@ -88,8 +88,14 @@ export class Rooms {
         break;
       }
       case "rematch":
-        this.rematch(player);
+        this.rematch(player, message.fighter);
         break;
+      case "choosing": {
+        const { room } = player;
+        const seat = room?.seats.find((s) => s.player === player);
+        if (room?.over && seat && !seat.rematch) this.others(room, seat, { t: "choosing", on: message.on === true });
+        break;
+      }
       case "ping":
         player.send({ t: "pong" });
         break;
@@ -232,9 +238,13 @@ export class Rooms {
     });
   }
 
-  private rematch(player: Player): void {
+  private rematch(player: Player, fighter: unknown): void {
     const { room } = player;
     if (!room?.over) return;
+    // Once they have agreed to a rematch, their rival may be counting on who it is with.
+    const agreed = room.seats.some((s) => s.player === player && s.rematch);
+    const chosen = fighters.find((f) => f.id === fighter);
+    if (chosen && !agreed) player.fighter = chosen.id;
     for (const seat of room.seats) {
       if (seat.player === player) seat.rematch = true;
       else if (seat.gone === null) seat.player.send({ t: "rematchWanted" });

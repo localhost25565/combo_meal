@@ -26,6 +26,8 @@ export type Training = {
   /** The moves that have landed in this combo, in order. */
   landed: DrillStep["move"][];
   last: { hits: number; damage: number };
+  /** The most damage one combo has done. */
+  best: number;
   /** Frames left to hit with something for it to count as coming out of a dash. */
   dashing: number;
   /** Frames until the next drill comes up. 0 when nothing was just finished. */
@@ -57,7 +59,7 @@ export function drillsFor(spec: FighterSpec): Drill[] {
     { name: "Air combo", hint: "Launch them, then punch before they land.", steps: [punch(0), punch(1), launch, punch(0)] },
     { name: "Throw", hint: "Goes through a block. Get close first.", steps: [{ move: "throw", keys: ["block", "punch"] }], dummy: "Blocks" },
     { name: "Parry", hint: "Tap block just before a hit, then punch.", steps: [{ move: "parry", keys: ["block"] }, punch(0)], dummy: "Attacks" },
-    { name: spec.finisherName, hint: "Your bar is full, so kick is your finisher.", steps: [finish] },
+    { name: spec.finisherName, hint: "With a full bar, kick is your finisher.", steps: [finish] },
     { name: "Launcher to finisher", hint: "Kick the moment your launcher hits.", steps: [{ move: "launcher", keys: ["down", "punch"] }, finish] },
   ];
 }
@@ -65,7 +67,7 @@ export function drillsFor(spec: FighterSpec): Drill[] {
 export function createTraining(spec: FighterSpec): Training {
   return {
     drills: drillsFor(spec), current: 0, done: new Set(), dummy: "Stands still", landed: [],
-    last: { hits: 0, damage: 0 }, dashing: 0, nextIn: 0, plan: [], wait: 0,
+    last: { hits: 0, damage: 0 }, best: 0, dashing: 0, nextIn: 0, plan: [], wait: 0,
   };
 }
 
@@ -166,6 +168,7 @@ export function stepTraining(t: Training, m: Match, input: Input, random: () => 
     }
     t.last.hits = e.combo;
     t.last.damage += e.damage;
+    t.best = Math.max(t.best, t.last.damage);
     // Thrown food can land after the throw is over.
     const move = me.move ?? "finisher";
     // Every hit of a finisher counts as the one move.

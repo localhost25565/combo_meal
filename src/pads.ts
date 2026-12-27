@@ -13,6 +13,8 @@ const layout: Record<Press, readonly PadCode[]> = {
 };
 export const PRESS: PadCode = "south";
 export const LEAVE: PadCode = "start";
+/** Goes back a screen on menus. In training the same button does something else. */
+export const BACK: PadCode = "east";
 /** Training shortcuts, on buttons that do nothing in a fight. */
 export const trainingButtons = { previous: "east", next: "north", dummy: "l2", middle: "select", flavor: "r3" } as const satisfies Record<string, PadCode>;
 

@@ -8,7 +8,10 @@ export type ClientMessage =
   | (Hello & { me: string })
   /** Which keys are down. `seq` goes up with every message, and comes back as `ack`. */
   | { t: "input"; bits: number; seq: number }
-  | { t: "rematch" }
+  /** Asks to go again, with another fighter if one is named. */
+  | { t: "rematch"; fighter?: string }
+  /** Whether they are busy choosing another fighter for a rematch. */
+  | { t: "choosing"; on: boolean }
   /** Asks for a pong straight back, to time the trip. */
   | { t: "ping" }
   /** Asks for a seat back after a dropped connection. The token came with the start of the match. */
@@ -27,6 +30,7 @@ export type ServerMessage =
   | { t: "state"; match: Snapshot; inputs: [number, number]; events: GameEvent[]; mine: Memory; ack: number; age: number }
   | { t: "over" }
   | { t: "rematchWanted" }
+  | { t: "choosing"; on: boolean }
   | { t: "pong" }
   /** The other player's connection dropped. The match waits this many seconds for them. */
   | { t: "paused"; seconds: number }

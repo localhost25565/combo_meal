@@ -39,7 +39,8 @@ Then open http://localhost:3000.
 | A | Cross | Kick. With a full bar, the finisher | Press the button |
 | RB or RT | R1 or R2 | Hold to block. Tap just before a hit to parry | |
 | LB | L1 | Throw | |
-| Start | Options | Leave the match | Back |
+| Start | Options | Pause, or leave when online | Back |
+| B | Circle | Next move, in training | Back |
 
 Plug a controller in and press any button. The hints on screen follow whatever you used last, and name the buttons for Xbox, PlayStation or
 Nintendo controllers. Its buttons cannot be changed yet. Only typing a name or a code, and choosing new keys, need a keyboard.
@@ -47,8 +48,7 @@ Controllers shake a little on heavy hits, where the browser and the controller c
 once or press any key, because browsers may not count a controller as permission to play it. A controller whose buttons the browser cannot
 tell apart is not used, and the menu says so.
 
-These are the keys the game comes with. **Settings** on the menu changes any of them, along with the volumes, how hard the
-practice bot is, less motion and flashing, whether matches end in a Foodality, whether a corner of the screen shows the frames per
+These are the keys the game comes with. **Settings** on the menu changes any of them, along with the volumes, less motion and flashing, whether matches end in a Foodality, whether a corner of the screen shows the frames per
 second and, online, your ping in milliseconds, and whether controllers shake. It is all saved in your browser. Menus
 always use the keys above or the arrow keys.
 
@@ -83,24 +83,32 @@ held at once. Other keys may help, and a controller for one of you always does.
 - Throw people who keep blocking. Jumping beats a throw, and so does throwing back at the same moment.
 - A parry costs nothing and leaves them open. Hammering block never parries.
 - Blocking too long breaks your guard.
-- Esc leaves a match at once, online too. On the menu it leaves the name or code box, so W and S move between buttons again.
+- Esc pauses a fight against the bot, in training or between two people here. From there you can change fighters, look up moves or change settings.
+  Online nothing can be paused, so Esc leaves at once. In a box for typing, Esc leaves the box, so W and S move between buttons again.
 
 ## Ways to play
 
-- **Mix & Match** pairs you with the next person who presses it.
+Each step has a screen of its own: the main menu, choosing fighters, the fight, and the receipt. Esc, or B or Circle on a controller, goes back one.
+
+- **Fight online** pairs you with the next person who chooses it.
   The menu and the wait for an opponent both say how many people are online.
-- **Get a code** gives you four letters and a link to send to a friend. The link asks them for a name and
+- **Play a friend** gives you a code of four letters and a link to send to them, or takes the code they sent you. The link asks them for a name and
   fighter before they join.
 - **Two players** is for two people at this computer, with two controllers, a controller and the keyboard, or one keyboard. Each presses a
   button to join: the first is player one, on the left, but on one keyboard each set of keys has its own side. Then each chooses a fighter and
   presses punch when ready. A rematch keeps both fighters, and **Change fighters** goes back to choose again. If a controller disconnects, the match
   waits until it is back, another one takes over, or somebody leaves. Nothing goes over the network.
-- **Practice** starts a fight against a bot straight away. It learns what you repeat, so mix up your attacks.
+- **Practice** is a fight against a bot. Choose who it is, or let it be a surprise, and then how tough. It learns what you repeat, so mix up your attacks.
 
-- **Training** has no clock and no K.O. It lists your fighter's moves, shows the keys for one at a time and ticks each
-  off as you land it. Q and E change move, Z changes what the dummy does and R puts you both back in the middle.
-  The dummy is a copy of your fighter in its second flavor. C switches flavors, so you wear the second one instead.
+- **Training** has no clock and no K.O. It shows the keys for one move at a time and ticks each
+  off as you land it. Esc opens the whole list, where you can go straight to any move. Q and E change move, Z changes what the dummy does and R puts you both back in the middle.
+  You choose who the dummy is, and it starts as a copy of your fighter. It wears the second flavor. C switches flavors, so you wear the second one instead.
   On a controller these are B and Y, LT, View and the right stick pressed in, or Circle and Triangle, L2, Share and R3.
+
+- **How to play** lists every move of every fighter, with its keys.
+
+The receipt keeps count of who has won how many matches since you met. **Rematch** in practice brings back the same bot. Online, **Change fighter** lets you
+come back as somebody else without leaving, and your rival sees that you are choosing. The count starts again once you go back to the main menu.
 
 Each fighter makes a short entrance before round one, and has a win line for the receipt. Every fighter has their own music
 too. You hear yours and your opponent hears theirs. Two people at one computer hear player one's in the first round, player two's in the second, and so on.
@@ -171,9 +179,12 @@ Matches live in memory on one server, so a restart or new deploy ends them.
 | How long a match waits for a lost player | top of `src/net/rooms.ts` |
 | Controller buttons, how far the stick has to move, and training buttons | top of `src/pads.ts` |
 | What buttons are called on screen | `src/prompts.ts` |
+| Which choices each way to play asks for | `src/game/choice.ts` |
+| What is on each screen, and how it looks | `src/ui.ts` and `src/style.css` |
+| How screens lead to each other | `goBack` and `confirm` in `src/main.ts` |
 | Joining and choosing for two players | `src/game/lobby.ts` |
 | Round length, rounds to win, dash speed and length | top of `src/game/sim.ts` |
-| Practice bot difficulty, and the keys and options to begin with | top of `src/settings.ts` |
+| How hard each practice bot is, and the keys and options to begin with | top of `src/settings.ts` |
 
 ## Deploy to Render
 

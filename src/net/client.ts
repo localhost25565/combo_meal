@@ -122,8 +122,13 @@ export class Online {
     this.say({ t: "ping" });
   }
 
-  rematch(): void {
-    this.say({ t: "rematch" });
+  rematch(fighter?: string): void {
+    this.say(fighter ? { t: "rematch", fighter } : { t: "rematch" });
+  }
+
+  /** Lets the rival know why there is no answer yet. */
+  choosing(on: boolean): void {
+    this.say({ t: "choosing", on });
   }
 
   /** Leaves on purpose. Saying so ends the match at once, where a connection that just closed would be waited for. */

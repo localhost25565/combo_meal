@@ -4,7 +4,7 @@ import type { Side } from "./types.ts";
 export type Seat = { kind: "keys"; set: Side } | { kind: "pad"; index: number; id: string };
 export type Player = { seat: Seat; /** Which fighter, by place in the list. */ cursor: number; ready: boolean };
 
-/** Fighters stand in two rows on the screen where they are chosen. */
+/** Up and down skip this many fighters, to cross the row quickly. */
 export const ROW = 5;
 
 const same = (a: Seat, b: Seat) => (a.kind === "keys" ? b.kind === "keys" && a.set === b.set : b.kind === "pad" && a.index === b.index);
@@ -40,7 +40,7 @@ export class Lobby {
     this.players[side] = null;
   }
 
-  /** Walks through the fighters. `x` is right, and `y` is up a row. Returns whether anything changed. */
+  /** Walks through the fighters. `x` is right, and `y` is up. Returns whether anything changed. */
   move(side: Side, x: number, y: number): boolean {
     const player = this.players[side];
     // Whoever is ready has chosen.

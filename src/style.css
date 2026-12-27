@@ -27,78 +27,127 @@ h2, h3, .prompt-top strong, .rematch-note, .receipt-line, .receipt-top { letter-
    needing to see the focus. */
 :is(button, input):focus-visible, [data-pad="true"] :is(button, input):focus { outline: 0.1875rem solid #fff; outline-offset: 0.125rem; box-shadow: 0 0 0 0.4375rem var(--ink); position: relative; z-index: 1; }
 
-.menu, .waiting, .settings, .lobby, .hud, .results, .demo-note, .film, .coach, .prompt { display: none; }
-[data-screen="menu"] .menu, [data-screen="lobby"] .lobby, [data-screen="results"] .results { display: flex; }
-[data-screen="waiting"] .waiting, [data-screen="settings"] .settings, [data-screen="fight"] .hud { display: grid; }
+.menu, .friend, .select, .waiting, .settings, .moves, .paused, .lobby, .hud, .results, .demo-note, .film, .coach, .prompt { display: none; }
+[data-screen="menu"] .menu, [data-screen="friend"] .friend, [data-screen="waiting"] .waiting, [data-screen="paused"] .paused { display: block; }
+[data-screen="select"] .select, [data-screen="lobby"] .lobby, [data-screen="moves"] .moves, [data-screen="results"] .results { display: flex; }
+[data-screen="settings"] .settings, [data-screen="fight"] .hud { display: grid; }
 [data-screen="fight"][data-demo="true"] .demo-note { display: block; }
-[data-screen="fight"][data-training="true"] :is(.coach, .prompt) { display: grid; }
+[data-screen="fight"][data-training="true"] :is(.coach, .prompt) { display: flex; }
 [data-training="true"] :is(.clock, .wins) { visibility: hidden; }
 
-.go, .bot, .create, .back, .join button { padding: 0.625rem 1.125rem; border-radius: 0.5625rem; font-weight: 700; font-size: 1.2rem; }
-.go, .bot, .create, .back, .join button, .mute { transition: filter 0.12s, translate 0.12s; }
-:is(.go, .bot, .create, .back, .join button, .mute):hover { filter: brightness(1.14); }
-:is(.go, .bot, .create, .back, .join button, .mute):active { translate: 0 0.125rem; }
-.go small { display: block; font-size: 0.95rem; font-weight: 500; line-height: 1.1; }
+.go, .create, .back, .join button { padding: 0.625rem 1.125rem; border-radius: 0.5625rem; font-weight: 700; font-size: 1.2rem; }
+.go, .create, .back, .join button, .mute { transition: filter 0.12s, translate 0.12s; }
+:is(.go, .create, .back, .join button, .mute):hover { filter: brightness(1.14); }
+:is(.go, .create, .back, .join button, .mute):active { translate: 0 0.125rem; }
 .go { background: var(--calamansi); color: var(--ink); }
-.bot { background: var(--gulaman); color: var(--ink); }
 .create, .back, .join button { background: var(--ube-mid); }
 kbd { font: 700 semi-condensed 1rem/1 var(--body); min-width: 1.8125rem; padding: 0.375rem 0.5rem; text-align: center; border-radius: 0.375rem; background: #fff; color: var(--ink); box-shadow: 0 0.1875rem 0 #a995d6; }
 .shape { display: block; scale: 1.6; }
 .caps { display: flex; gap: 0.25rem; }
 
-/* Menu: your fighter stands on the plate, with moves to the left and ways to play to the right. */
-:is(.menu, .lobby) { position: absolute; inset: 0; flex-direction: column; padding: clamp(0.75rem, 2.4vh, 1.75rem) clamp(1rem, 2.6vw, 2.5rem); }
-:is(.menu, .lobby) header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; }
-.menu h1 { display: flex; align-items: center; gap: 0.5rem; margin-right: auto; }
-.menu h1 svg { display: block; height: clamp(2.25rem, 4.2vw, 3.75rem); }
-.menu h1 svg:first-child { height: clamp(3.75rem, 7vw, 6rem); margin-block: -0.5rem; }
-.menu-keys, .mute { border-radius: 0.5625rem; background: rgb(30 17 56 / 0.9); }
-.menu-keys { display: flex; gap: 1rem; list-style: none; padding: 0.4375rem 0.75rem 0.5625rem; white-space: nowrap; }
-/* Letters go into a box while it is being typed in, so the hint says how to get out. */
-.menu:not(:has(input:focus)) .typing, .menu:has(input:focus) .menu-keys:not(.typing) { display: none; }
-.menu-keys li { display: flex; align-items: center; gap: 0.5rem; }
-.menu-keys kbd { font-size: 0.85rem; min-width: 1.5rem; padding: 0.3125rem 0.375rem; }
-.mute { padding: 0.5rem 0.875rem; font-weight: 700; min-width: 6.2rem; }
-.middle { flex: 1; min-height: 0; display: flex; justify-content: space-between; align-items: center; }
-.card, .play { padding: 1rem 1.125rem 1.25rem; border-radius: 0.75rem; background: rgb(30 17 56 / 0.9); }
-.card { width: min(21.25rem, 30vw); }
-.card h2 { font: 400 clamp(1.5rem, 2.4vw, 2.2rem)/1.05 var(--display); margin-bottom: 0.375rem; }
-.controls { list-style: none; padding: 0; margin-top: 0.875rem; display: grid; gap: 0.5rem; font-size: 1.05rem; line-height: 1.15; }
-.controls li { display: grid; grid-template-columns: 5.75rem 1fr; align-items: center; gap: 0.75rem; }
-.play { width: min(16.875rem, 26vw); display: grid; gap: 0.5625rem; }
-.play h2 { font: 400 1.45rem/1.1 var(--display); text-wrap: balance; margin-bottom: 0.25rem; }
-.play label, .friend { font-weight: 700; }
-.friend { margin-top: 0.375rem; }
-.play input { width: 100%; padding: 0.5625rem 0.75rem; border-radius: 0.5625rem; background: #fff; color: var(--ink); font-weight: 700; font-size: 1.15rem; -webkit-user-select: text; user-select: text; }
-.play input::placeholder { color: #6a5b8f; font-weight: 500; }
-.solo { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
-.solo button { padding-inline: 0.375rem; }
+/* The board: a slanted panel on the left that holds a list of things to do, with the fighters in view beside it. */
+:is(.menu, .friend, .select, .waiting, .paused, .moves, .lobby) { position: absolute; inset: 0; }
+.board { --edge: clamp(1.5rem, 4.4vw, 4.5rem); --slant: 11vh; position: absolute; inset: 0 auto 0 0; width: clamp(21rem, 42vw, 40rem); display: flex; flex-direction: column; padding: 4vh calc(var(--slant) + 1rem) 3.5vh var(--edge); background: rgb(30 17 56 / 0.95); clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%); }
+.board h1 { display: flex; align-items: center; gap: 0.5rem; margin-left: -0.5rem; }
+.board h1 svg { display: block; height: clamp(2.5rem, 8vh, 4.5rem); }
+.board h1 svg:first-child { height: clamp(3.5rem, 11vh, 6rem); }
+.board h2 { font: 400 clamp(2.4rem, 7.4vh, 4rem)/1 var(--display); text-wrap: balance; }
+.board h3 { font: 400 1.6rem/1.1 var(--display); margin-top: 1.25rem; }
+.items { display: grid; margin-block: auto; }
+/* The one you are on is a slab that runs in from the edge of the screen. */
+.item { display: flex; align-items: center; gap: 0.875rem; margin: 0 calc(-1rem - var(--slant)) 0 calc(-1 * var(--edge)); padding: 0.9vh 1rem 0.9vh var(--edge); text-align: left; font: 400 clamp(1.8rem, 5.2vh, 3rem)/1.12 var(--display); letter-spacing: 0.015em; }
+#ui .item:focus { background: var(--calamansi); color: var(--ink); outline: none; box-shadow: none; }
+.paused .item { font-size: clamp(1.5rem, 4.4vh, 2.5rem); }
+.paused .items { margin-block: 4vh auto; }
+.item kbd { font-size: 0.95rem; }
+.under { min-height: 5.75rem; display: grid; align-content: start; gap: 0.375rem; font-size: 1.2rem; line-height: 1.25; }
+.stack { display: grid; gap: 0.875rem; margin-block: auto; font-size: 1.25rem; }
+.stack > :is(.go, .back) { font-size: 1.35rem; padding-block: 0.875rem; }
+.crowd { color: var(--lilac); }
+.crowd:empty, .notice:empty { display: none; }
+.notice { color: var(--mango); font-weight: 700; line-height: 1.2; }
+.me { display: flex; align-items: center; gap: 0.75rem; }
+.menu > .me { position: absolute; top: 4vh; right: 11rem; padding: 0.375rem 0.375rem 0.375rem 0.875rem; border-radius: 0.5625rem; background: rgb(30 17 56 / 0.9); }
+.me label { font-weight: 700; white-space: nowrap; }
+.me input { width: 11rem; }
+.friend .me { display: grid; gap: 0.375rem; }
+.friend .me input { width: 100%; }
+:is(.me, .join) input { min-width: 0; padding: 0.5rem 0.75rem; border-radius: 0.5rem; background: #fff; color: var(--ink); font-weight: 700; font-size: 1.15rem; -webkit-user-select: text; user-select: text; }
+:is(.me, .join) input::placeholder { color: #6a5b8f; font-weight: 500; }
+.mute { position: absolute; top: 4vh; right: clamp(1rem, 2.6vw, 2.5rem); min-width: 7rem; padding: 0.8125rem 0.875rem; border-radius: 0.5625rem; background: rgb(30 17 56 / 0.9); font-weight: 700; }
 .join { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; }
 .code { text-transform: uppercase; }
 .code::placeholder { text-transform: none; }
-.crowd { color: var(--lilac); font-size: 1.05rem; line-height: 1.2; text-align: center; }
-.crowd:empty { display: none; }
-.notice { color: var(--mango); font-weight: 700; line-height: 1.2; }
-.notice:empty { display: none; }
 
-.tiles { --shot: clamp(2.75rem, 8vh, 4.75rem); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.375rem; padding: 0.5rem; border-radius: 0.875rem; background: var(--ink); max-width: 77.5rem; width: 100%; margin: 0 auto; }
-.tile { display: flex; align-items: center; gap: 0.5625rem; padding: 0 0.5rem 0 0; border-radius: 0.5rem; background: var(--ube-mid); overflow: hidden; text-align: left; }
-button.tile:not(.on):hover { background: #6239ad; }
-.tile img { height: var(--shot); width: var(--shot); flex: none; background: var(--tint); }
-.tile-name { font-weight: 700; font-size: 1.1rem; line-height: 1.05; }
-.tile.on { position: relative; box-shadow: 0 0 0 0.3125rem var(--calamansi); z-index: 1; }
+/* What works on this screen, in the bottom right corner. */
+.legend { position: absolute; right: clamp(1rem, 2.6vw, 2.5rem); bottom: 3vh; z-index: 2; display: flex; align-items: center; gap: 0.875rem; white-space: nowrap; }
+.legend ul, .way-back { display: flex; align-items: center; gap: 1.125rem; min-height: 2.875rem; padding: 0 0.875rem; list-style: none; border-radius: 0.5625rem; background: rgb(30 17 56 / 0.92); font-weight: 700; }
+.legend li, .way-back { display: flex; align-items: center; gap: 0.5rem; }
+.legend kbd { font-size: 0.9rem; min-width: 1.5rem; padding: 0.3125rem 0.4375rem; }
+:not([data-training="true"]) > .paused .hop { display: none; }
+.way-back:hover { background: var(--ube-mid); }
+.legend .go { display: flex; align-items: center; gap: 0.75rem; min-height: 2.875rem; padding-block: 0; }
 
-.waiting { position: absolute; inset: 0; place-items: end center; padding-bottom: 6vh; }
-.ticket { display: grid; gap: 0.75rem; justify-items: stretch; text-align: center; width: min(23.75rem, 90vw); padding: 1.375rem 1.625rem 1.625rem; border-radius: 0.875rem; background: rgb(30 17 56 / 0.94); }
-.ticket h2 { font: 400 1.7rem/1.1 var(--display); }
-.big-code { font: 400 4.4rem/1 var(--display); color: var(--calamansi); letter-spacing: 0.06em; -webkit-user-select: text; user-select: text; pointer-events: auto; }
+/* Choosing fighters: names in big letters on both sides, everyone on the menu along the bottom. */
+:is(.select, .lobby, .moves) { flex-direction: column; padding: 4vh clamp(1rem, 2.6vw, 2.5rem) calc(3vh + 3.75rem); }
+.choosing { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+:is(.select, .lobby, .moves) header { display: flex; align-items: center; gap: 1.25rem; }
+:is(.select, .lobby, .moves) header h2 { font: 400 clamp(1.8rem, 5vh, 2.8rem)/1.1 var(--display); }
+:is(.select, .lobby) header :is(h2, .notice) { padding: 0.375rem 1rem 0.5rem; border-radius: 0.5625rem; background: rgb(30 17 56 / 0.92); }
+.middle { flex: 1; min-height: 0; display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.plate { --mine: var(--calamansi); width: min(24rem, 31vw); display: grid; gap: 0.75rem; font-size: 1.2rem; line-height: 1.25; padding: 1.125rem 1.375rem 1.375rem; border-radius: 0.375rem; background: rgb(30 17 56 / 0.92); border-left: 0.5rem solid var(--mine); }
+/* With two of them, narrower, so that the fighters stand between them. */
+.middle:has(.plate2) .plate { width: min(18.5rem, 25vw); }
+.plate2 { --mine: var(--gulaman); margin-left: auto; text-align: right; border-left: 0; border-right: 0.5rem solid var(--mine); }
+.plate h3 { font: 400 clamp(2.4rem, 7.6vh, 4.25rem)/0.98 var(--display); color: var(--mine); text-wrap: balance; }
+.stats { list-style: none; padding: 0; margin-top: 0.25rem; display: grid; gap: 0.5rem; }
+.stats li { display: grid; grid-template-columns: 4rem 1fr; align-items: center; gap: 0.75rem; font-weight: 700; }
+.plate2 .stats li { grid-template-columns: 1fr 4rem; }
+.plate2 .stats li span { order: -1; }
+.stats span { height: 0.75rem; background: var(--ube); overflow: hidden; }
+.stats i { display: block; height: 100%; background: var(--mine); transform-origin: left; transition: transform 0.18s ease-out; }
+.plate2 .stats i { transform-origin: right; }
+
+.tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.5rem; width: 100%; max-width: 84rem; margin: 0 auto; }
+.tile { position: relative; display: block; padding: 0; border-radius: 0.375rem; background: var(--ink); text-align: center; overflow: hidden; }
+.tile > :is(img, .unknown) { display: block; width: 100%; height: min(15vh, 8.5vw); object-fit: cover; background: var(--tint, var(--ube-mid)); }
+.tile .unknown { display: grid; place-items: center; font: 400 4rem/1 var(--display); color: var(--mango); }
+.tile-name { display: grid; place-items: center; min-height: 2.6em; padding: 0.125rem 0.25rem; font-weight: 700; font-size: 1.05rem; line-height: 1.05; }
+button.tile:hover { filter: brightness(1.12); }
+.levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; width: 100%; max-width: 70rem; margin: 0 auto; }
+.level { display: grid; gap: 0.25rem; padding: 1.125rem 1.25rem 1.375rem; border-radius: 0.375rem; background: rgb(30 17 56 / 0.94); line-height: 1.2; }
+.level strong { font: 400 2.4rem/1.1 var(--display); }
+.level.on { background: var(--calamansi); color: var(--ink); }
+
+/* Every move of one fighter. */
+.moves { background: rgb(30 17 56 / 0.95); padding-inline: clamp(1rem, 5vw, 5rem); gap: 3vh; }
+.moves header { justify-content: space-between; flex-wrap: wrap; }
+.moves header h2 { color: var(--calamansi); }
+.basics { display: flex; flex-wrap: wrap; gap: 0.625rem 1.25rem; padding: 0; list-style: none; }
+.basics li { display: flex; align-items: center; gap: 0.5rem; }
+.book { flex: 1; min-height: 0; padding: 0; list-style: none; display: grid; grid-auto-flow: column; grid-template: repeat(7, minmax(0, 1fr)) / 1fr 1fr; column-gap: clamp(1.5rem, 4vw, 4rem); }
+.book li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-top: 0.125rem solid var(--ube-mid); line-height: 1.2; }
+.book strong { font: 400 1.35rem/1.15 var(--display); letter-spacing: 0.025em; }
+.book p { color: var(--lilac); font-size: 1.05rem; }
+.book .caps { flex: none; }
+
+/* A fight that somebody has stopped. */
+.paused { background: rgb(30 17 56 / 0.35); }
+.drills { position: absolute; top: 4vh; bottom: calc(3vh + 3.75rem); right: clamp(1rem, 2.6vw, 2.5rem); width: min(33rem, 50vw); display: grid; align-content: stretch; padding: 1rem; border-radius: 0.375rem; background: rgb(30 17 56 / 0.95); }
+.drills header { display: flex; justify-content: space-between; align-items: baseline; padding: 0 0.625rem 0.375rem; }
+.drills header h2 { font: 400 1.7rem/1.1 var(--display); }
+.drills header span { color: var(--lilac); }
+.drill { display: flex; align-items: center; gap: 0.625rem; padding: 0 0.625rem; border-radius: 0.25rem; text-align: left; font-weight: 700; }
+.drill.on { background: var(--ube-mid); }
+#ui .drill:focus { background: var(--calamansi); color: var(--ink); outline: none; box-shadow: none; }
+.drill:focus .tick { color: var(--ink); }
+.drill .caps { margin-left: auto; flex: none; }
+.drill kbd { font-size: 0.85rem; min-width: 1.5rem; padding: 0.25rem 0.375rem; box-shadow: 0 0.125rem 0 #a995d6; }
+.tick { width: 1em; flex: none; color: var(--calamansi); }
+
+.big-code { font: 400 6.5rem/1 var(--display); color: var(--calamansi); letter-spacing: 0.06em; -webkit-user-select: text; user-select: text; pointer-events: auto; }
 
 /* Two players at one computer: each has a side of the screen, and fighters are chosen along the bottom. */
-.lobby header h2 { font: 400 2.2rem/1.1 var(--display); color: var(--calamansi); padding: 0.4375rem 0.875rem 0.5rem; border-radius: 0.5625rem; background: rgb(30 17 56 / 0.9); }
-.lobby header .notice { max-width: 34rem; padding: 0.375rem 0.75rem; border-radius: 0.5625rem; background: rgb(30 17 56 / 0.9); }
-.lobby header .notice:empty { display: none; }
-.lobby header .mute { margin-left: auto; display: flex; align-items: center; gap: 0.625rem; }
-.lobby header kbd { font-size: 0.85rem; }
 .lobby .middle { gap: 1rem; }
 .seat { --mine: var(--calamansi); width: min(17.75rem, 28vw); padding: 0.875rem 1rem 1rem; border-radius: 0.75rem; background: rgb(30 17 56 / 0.9); border: 0.25rem solid var(--mine); }
 .seat:last-child { --mine: var(--gulaman); }
@@ -106,8 +155,8 @@ button.tile:not(.on):hover { background: #6239ad; }
 .seat h2 { font: 400 1.7rem/1.1 var(--display); color: var(--mine); }
 .seat h3 { font: 400 1.45rem/1.1 var(--display); margin-top: 0.5rem; }
 .seat .caps { flex-wrap: wrap; row-gap: 0.5rem; }
-.seat .controls { margin-top: 0.625rem; gap: 0.375rem; font-size: 1rem; }
-.seat .controls li { grid-template-columns: 6.25rem 1fr; gap: 0.5rem; }
+.controls { list-style: none; padding: 0; display: grid; margin-top: 0.625rem; gap: 0.3125rem; font-size: 1rem; line-height: 1.15; }
+.controls li { display: grid; grid-template-columns: 6.25rem 1fr; align-items: center; gap: 0.5rem; }
 .seat .controls .caps { flex-wrap: nowrap; }
 .seat .controls kbd { font-size: 0.9rem; padding-block: 0.3125rem; }
 .holding { color: var(--lilac); font-weight: 700; }
@@ -116,16 +165,15 @@ button.tile:not(.on):hover { background: #6239ad; }
 .ready .ask { color: var(--mine); font: 400 1.6rem/1.2 var(--display); }
 .ghosting { align-self: flex-end; max-width: 24rem; margin-bottom: 0.75rem; padding: 0.5rem 0.875rem; border-radius: 0.5625rem; background: rgb(30 17 56 / 0.9); text-align: center; text-wrap: balance; }
 .ghosting:empty { visibility: hidden; }
-.lobby .tile { position: relative; }
 .p1, .p2 { box-shadow: 0 0 0 0.3125rem var(--calamansi); z-index: 1; }
 .p2 { box-shadow: 0 0 0 0.3125rem var(--gulaman); }
 .p1.p2 { box-shadow: 0 0 0 0.3125rem var(--calamansi), inset 0 0 0 0.25rem var(--gulaman); }
-.tags { display: flex; gap: 0.25rem; margin-left: auto; }
+.tags { position: absolute; inset: 0.25rem 0.25rem auto; display: flex; justify-content: space-between; }
 .tags b { min-width: 1.75rem; padding: 0.25rem 0; text-align: center; line-height: 1.1; border-radius: 0.375rem; background: var(--calamansi); color: var(--ink); }
 .tags .tag2 { background: var(--gulaman); }
 
 /* Settings: keys on the left, everything else on the right. */
-.settings { position: absolute; inset: 0; place-items: center; padding: 1rem; background: rgb(30 17 56 / 0.45); overflow: auto; pointer-events: auto; }
+.settings { position: absolute; inset: 0; place-items: center; padding: 1rem 1rem calc(3vh + 3.75rem); background: rgb(30 17 56 / 0.45); overflow: auto; pointer-events: auto; }
 .settings-panel { width: min(57rem, 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem 2.25rem; padding: 1.25rem 1.625rem 1.5rem; border-radius: 0.875rem; background: rgb(30 17 56 / 0.96); }
 .settings h2 { font: 400 1.7rem/1.1 var(--display); color: var(--calamansi); grid-column: 1 / -1; }
 .settings h3 { font: 400 1.2rem/1.1 var(--display); margin-bottom: 0.25rem; }
@@ -181,6 +229,10 @@ button.tile:not(.on):hover { background: #6239ad; }
 .guarding .guard { opacity: 1; }
 .guard-fill { background: #8fe3ff; }
 .clock { font: 400 clamp(2rem, 4.4vw, 3.6rem)/1 var(--display); min-width: 2.1em; text-align: center; padding: 0.625rem 0.5rem; border-radius: 0.75rem; background: var(--ink); }
+.center { display: grid; justify-items: center; gap: 0.5rem; }
+.stop-hint { display: flex; align-items: center; gap: 0.4375rem; font-weight: 700; font-size: 1rem; }
+.stop-hint kbd { font-size: 0.8rem; min-width: 1.375rem; padding: 0.25rem 0.375rem; }
+[data-demo="true"] .stop-hint { display: none; }
 .clock.late { background: var(--gulaman); animation: pulse 1s ease-out infinite; }
 .charged .meter { box-shadow: 0 0 0 0.1875rem var(--mango); }
 .hurt :is(.portrait, .hp) { animation: jolt 0.16s linear; }
@@ -215,24 +267,16 @@ button.tile:not(.on):hover { background: #6239ad; }
 @keyframes pulse { from { scale: 1.08; } 40% { scale: 1; } }
 @keyframes pop { from { transform: scale(1.35); } }
 
-/* Training: the move list on the right, and the keys for the current move along the bottom. */
-[data-training="true"] { --coach: min(20.625rem, 31vw); }
-.coach { position: absolute; right: clamp(0.625rem, 2vw, 2.125rem); top: clamp(6.5rem, 18vh, 9.375rem); width: var(--coach); gap: 0.5rem; padding: 0.75rem; border-radius: 0.75rem; background: rgb(30 17 56 / 0.9); font-size: 1.05rem; line-height: 1.15; }
-.coach header { display: flex; justify-content: space-between; align-items: baseline; padding: 0 0.375rem; }
-.coach h2 { font: 400 1.3rem/1.1 var(--display); }
-.coach header span, .last { color: var(--lilac); }
-.coach ol { list-style: none; padding: 0; display: grid; gap: 0.1875rem; }
-.coach kbd { font-size: 0.8rem; min-width: 1.375rem; padding: 0.25rem 0.3125rem; box-shadow: 0 0.125rem 0 #a995d6; }
-.coach button { width: 100%; display: flex; align-items: center; gap: 0.5rem; padding: 0.3125rem 0.375rem; border-radius: 0.4375rem; text-align: left; }
-.coach button:not(.on):hover { background: rgb(75 42 140 / 0.45); }
-.drill .caps { margin-left: auto; flex: none; }
-.drill.on { background: var(--ube-mid); box-shadow: inset 0 0 0 0.1875rem var(--calamansi); }
-.tick { width: 1em; flex: none; color: var(--calamansi); font-weight: 700; }
-.last { padding: 0 0.375rem; }
+/* Training: only what is needed while moving. Everything else is on the pause screen. */
+[data-training="true"] .clock { display: none; }
+.coach { position: absolute; inset: clamp(6.75rem, 19vh, 10rem) clamp(0.625rem, 2vw, 2.125rem) auto; justify-content: space-between; align-items: flex-start; }
+.coach p { display: flex; align-items: center; gap: 0.5rem; padding: 0.4375rem 0.875rem; border-radius: 0.375rem; background: rgb(30 17 56 / 0.88); font-weight: 700; }
+.coach strong { font: 400 1.7rem/1 var(--display); color: var(--mango); }
+.coach kbd { font-size: 0.85rem; min-width: 1.5rem; padding: 0.3125rem 0.375rem; }
 .step { display: inline-flex; align-items: center; gap: 0.1875rem; font-weight: 700; }
-.prompt { position: absolute; bottom: 3vh; left: calc((100% - var(--coach)) / 2); translate: -50% 0; justify-items: center; gap: 0.625rem; padding: 0.75rem 1.375rem 0.875rem; border-radius: 0.75rem; background: rgb(30 17 56 / 0.9); white-space: nowrap; }
+.prompt { position: absolute; bottom: 2.5vh; left: 50%; translate: -50% 0; align-items: center; gap: 1.5rem; padding: 0.625rem 1.25rem 0.75rem; border-radius: 0.375rem; background: rgb(30 17 56 / 0.9); white-space: nowrap; }
 .prompt-top { display: flex; align-items: center; gap: 0.875rem; }
-.prompt-top strong { font: 400 1.35rem/1.1 var(--display); min-width: 11em; text-align: center; }
+.prompt-top strong { font: 400 1.35rem/1.1 var(--display); min-width: 9em; text-align: center; }
 .prompt-top kbd { font-size: 0.85rem; background: var(--ube-mid); color: #fff; box-shadow: none; }
 .steps { display: flex; gap: 0.75rem; }
 .steps kbd { font-size: 1.3rem; padding: 0.625rem 0.875rem; }
@@ -261,11 +305,16 @@ button.tile:not(.on):hover { background: #6239ad; }
 .speed:empty { display: none; }
 
 /* Results: a receipt that prints itself. */
+/* How the two of them stand since they first met. */
+.tally { position: absolute; top: 4vh; left: clamp(1rem, 2.6vw, 2.5rem); display: flex; align-items: center; gap: 1rem; padding: 0.375rem 1.25rem 0.5rem; border-radius: 0.375rem; background: rgb(30 17 56 / 0.94); font-size: 1.35rem; font-weight: 700; }
+.tally strong { font: 400 clamp(2.6rem, 8vh, 4.25rem)/1 var(--display); color: var(--mango); font-variant-numeric: tabular-nums; }
+.printed .receipt { animation: none; }
 .results { position: absolute; inset: 0; justify-content: space-between; align-items: stretch; gap: 2rem; padding: 0 clamp(1rem, 7vw, 7.5rem) 0 clamp(1rem, 2.6vw, 2.5rem); }
 .actions { align-self: flex-end; display: grid; gap: 0.75rem; justify-items: start; padding-bottom: 5vh; }
 .rematch-note { font: 400 1.5rem/1.15 var(--display); max-width: 17ch; padding: 0.75rem 1rem; border-radius: 0.75rem; background: rgb(30 17 56 / 0.94); overflow-wrap: anywhere; }
 .rematch-note:empty { display: none; }
 .actions .back { background: var(--ink); }
+.actions :is(.go, .back) { font-size: 1.45rem; padding: 0.75rem 1.5rem; min-width: 15rem; text-align: left; }
 .printer { width: min(26.25rem, 90vw); overflow: hidden; }
 .receipt { background: #fff; color: var(--ink); padding: 1.625rem 1.75rem 2.75rem; --tooth: 0.875rem; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--tooth) 100%; animation: print 0.8s steps(11) both; }
 .receipt-top { text-align: center; font: 400 1.05rem/1 var(--display); }
@@ -283,21 +332,16 @@ button.tile:not(.on):hover { background: #6239ad; }
 @keyframes print { from { transform: translateY(-100%); } }
 
 @media (max-width: 1150px) {
-  [data-training="true"] { --coach: 13.25rem; }
-  .drill .caps { display: none; }
   .tip { font-size: 1rem; padding-inline: 0.875rem; }
   .tip li { gap: 0.4375rem; }
   .tip kbd { font-size: 0.9rem; min-width: 1.6rem; padding-inline: 0.4375rem; }
+  .prompt p { display: none; }
 }
-@media (max-height: 700px) {
-  .controls { gap: 0.3125rem; margin-top: 0.5rem; }
-  .play { gap: 0.375rem; }
-}
-@media (max-height: 750px) {
-  .coach { font-size: 0.95rem; gap: 0.3125rem; padding: 0.5rem; }
-  .coach button { padding-block: 0.1875rem; }
+/* Too narrow for the fighter to stand beside the board. */
+@media (max-width: 760px) {
+  .menu > .me { top: auto; bottom: calc(3vh + 3.75rem); right: 1rem; }
+  .drills { display: none; }
+  .tile-name { font-size: 0.8rem; }
 }
 [data-calm="true"] :is(.receipt, .call.on, .word.on, .feast.on, .combo.on, .clock.late, :is(.hurt, .hurt-more) :is(.portrait, .hp)) { animation: none; }
-@media (max-height: 640px) {
-  .coach button { padding-block: 0.125rem; }
-}
+[data-calm="true"] .stats i { transition: none; }
