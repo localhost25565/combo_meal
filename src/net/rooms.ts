@@ -1,6 +1,7 @@
 import { fighters } from "../data/fighters.ts";
 import { createMatch, noInput, step } from "../game/sim.ts";
 import type { GameEvent, Input, Match, Side } from "../game/types.ts";
+import { isVisitor } from "./presence.ts";
 import { type ClientMessage, type ServerMessage, cleanName, fromBits, pack, toBits } from "./protocol.ts";
 
 const MAX_ROOMS = 250;
@@ -18,6 +19,8 @@ export type Player = {
   name: string;
   fighter: string;
   room: Room | null;
+  /** Their browser's id, only for counting who is online. */
+  visitor: string | null;
 };
 
 type Seat = {
@@ -35,7 +38,7 @@ type Seat = {
 type Room = { code: string; seats: Seat[]; match: Match | null; steps: number; events: GameEvent[]; over: boolean; overSteps: number };
 
 export function makePlayer(send: Player["send"]): Player {
-  return { send, name: "Guest", fighter: fighters[0]!.id, room: null };
+  return { send, name: "Guest", fighter: fighters[0]!.id, room: null, visitor: null };
 }
 
 /** Pairs players up and runs their matches. The server's copy of a match is the real one. */
@@ -61,6 +64,7 @@ export class Rooms {
       case "join":
         this.leave(player);
         player.name = cleanName(message.name);
+        if (isVisitor(message.me)) player.visitor = message.me;
         if (!fighters.some((f) => f.id === message.fighter)) return player.send({ t: "error", message: "That fighter is not on the menu. Refresh the page." });
         player.fighter = message.fighter;
         if (message.t === "find") this.find(player);

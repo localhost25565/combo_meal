@@ -1,10 +1,11 @@
 import type { Fighter, GameEvent, Input, Match, Side } from "../game/types.ts";
 
-/** What a player's browser sends. */
+/** Asks for a match: with anyone, with whoever is given the code, or with the friend who gave it. */
+export type Hello = { name: string; fighter: string } & ({ t: "find" } | { t: "create" } | { t: "join"; code: string });
+
+/** What a player's browser sends. `me` is its id, which is only used to count people. */
 export type ClientMessage =
-  | { t: "find"; name: string; fighter: string }
-  | { t: "create"; name: string; fighter: string }
-  | { t: "join"; name: string; fighter: string; code: string }
+  | (Hello & { me: string })
   | { t: "input"; bits: number }
   | { t: "rematch" }
   /** Asks for a pong straight back, to time the trip. */

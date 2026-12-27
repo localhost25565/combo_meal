@@ -11,7 +11,9 @@ import type { GameEvent, Input, Match, Side } from "./game/types.ts";
 import { isTyping, readInput, setFighting } from "./input.ts";
 import { Meter, describeSpeed } from "./meter.ts";
 import { Online } from "./net/client.ts";
+import { describeCrowd } from "./net/presence.ts";
 import { type ServerMessage, cleanName, fromBits, unpack } from "./net/protocol.ts";
+import { Crowd } from "./net/visitor.ts";
 import { botLevels, isBound, isCalm, saveSettings, settings } from "./settings.ts";
 import { Alerts, soundsFor } from "./sounds.ts";
 import { type Screen, UI } from "./ui.ts";
@@ -100,6 +102,7 @@ let slow = 0;
 let entered = -1;
 const alerts = new Alerts();
 const meter = new Meter();
+const crowd = new Crowd((online) => ui.setCrowd(describeCrowd(online)));
 let resultsIn = 0;
 let resultsAge = 0;
 /** What the rematch line says. News can arrive before the receipt has printed. */
@@ -462,6 +465,7 @@ function frame(time: number): void {
     online.measure();
     ui.drawSpeed(describeSpeed(fps, online.ping));
   }
+  crowd.update(screen === "menu" || screen === "waiting");
   const now = readInput();
   if (now.x || now.y || now.punch || now.kick || now.block) {
     idle = 0;

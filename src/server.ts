@@ -1,10 +1,12 @@
 import type { ServerWebSocket } from "bun";
 import index from "./index.html";
+import { Presence, isVisitor } from "./net/presence.ts";
 import { encode } from "./net/protocol.ts";
 import { type Player, Rooms, makePlayer } from "./net/rooms.ts";
 
 const production = process.env.NODE_ENV === "production";
 const rooms = new Rooms();
+const presence = new Presence();
 
 /** Seconds without a sign of life before a player counts as gone. */
 const SILENCE = 15;
@@ -21,6 +23,13 @@ const server = Bun.serve({
   routes: {
     "/": index,
     "/healthz": new Response("ok"),
+    "/online": (req) => {
+      const visitor = req.headers.get("x-visitor");
+      if (!isVisitor(visitor)) return new Response("Who is asking?", { status: 400 });
+      const now = performance.now();
+      presence.see(visitor, now);
+      return Response.json({ online: presence.count(now, [...sockets].map((ws) => ws.data.player?.visitor ?? null)) }, { headers: { "cache-control": "no-store" } });
+    },
     "/play": (req, server) =>
       server.upgrade(req, { data: { player: null, heard: performance.now() } }) ? undefined : new Response("Open the game in a browser to play.", { status: 426 }),
   },

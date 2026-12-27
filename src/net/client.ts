@@ -1,7 +1,6 @@
 import type { Input } from "../game/types.ts";
-import { type ClientMessage, type ServerMessage, toBits } from "./protocol.ts";
-
-type Hello = Extract<ClientMessage, { t: "find" | "create" | "join" }>;
+import { type ClientMessage, type Hello, type ServerMessage, toBits } from "./protocol.ts";
+import { visitor } from "./visitor.ts";
 
 /** One player's connection to the server. */
 export class Online {
@@ -22,7 +21,7 @@ export class Online {
     const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/play`);
     this.socket = socket;
     this.lastBits = -1;
-    socket.onopen = () => socket.send(JSON.stringify(hello));
+    socket.onopen = () => socket.send(JSON.stringify({ ...hello, me: visitor }));
     socket.onmessage = (e) => {
       if (this.socket !== socket) return;
       const message = JSON.parse(String(e.data)) as ServerMessage;

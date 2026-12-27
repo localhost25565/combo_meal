@@ -91,6 +91,8 @@ export class UI {
   private demoNote = el("p", "demo-note", "Press any key to play");
   private notice = el("p", "notice");
   private speed = el("p", "speed");
+  /** How many people are online, on the menu and while finding an opponent. */
+  private crowds = [el("p", "crowd"), el("p", "crowd")] as const;
   private tiles: HTMLButtonElement[] = [];
   private card = el("div", "card");
   private name = el("input");
@@ -155,6 +157,7 @@ export class UI {
     this.usual = [
       nameLabel, this.name,
       find,
+      this.crowds[0],
       el("div", "solo",
         button("bot", "Practice", () => handlers.bot()),
         button("create", "Training", () => handlers.train())),
@@ -283,6 +286,11 @@ export class UI {
     this.notice.textContent = text;
   }
 
+  /** An empty text hides it. */
+  setCrowd(text: string): void {
+    for (const line of this.crowds) line.textContent = text;
+  }
+
   drawMenu(cursor: number): void {
     this.tiles.forEach((tile, i) => {
       tile.classList.toggle("on", i === cursor);
@@ -317,7 +325,7 @@ export class UI {
     this.waiting.replaceChildren(el("div", "ticket",
       ...(code
         ? [el("p", "", "Give your friend this code"), el("strong", "big-code", code), copy]
-        : [el("h2", "", "Finding an opponent"), el("p", "", "You will start as soon as someone else joins.")]),
+        : [el("h2", "", "Finding an opponent"), el("p", "", "You will start as soon as someone else joins."), this.crowds[1]]),
       button("bot", "Practice instead", () => this.handlers.bot()),
       button("back", "Cancel", () => this.handlers.cancel())));
     this.show("waiting");

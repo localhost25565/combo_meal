@@ -74,6 +74,8 @@ kbd { font: 700 1rem/1 var(--body); min-width: 1.8125rem; padding: 0.375rem 0.5r
 .join { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; }
 .code { text-transform: uppercase; }
 .code::placeholder { text-transform: none; }
+.crowd { color: var(--lilac); font-size: 1.05rem; line-height: 1.2; text-align: center; }
+.crowd:empty { display: none; }
 .notice { color: var(--mango); font-weight: 700; line-height: 1.2; }
 .notice:empty { display: none; }
 
