@@ -244,6 +244,28 @@ describe("fighting", () => {
     expect(m.fighters[1].guard).toBeGreaterThan(90);
   });
 
+  test("every blow stopped counts as one block: held, parried or breaking the guard, but never a throw", () => {
+    const stopped = (seen: GameEvent[]) => seen.filter((e) => e.type === "block" || e.type === "parry" || e.type === "guardbreak").length;
+    const held = ready("stack", "frank", 1);
+    const seen = run(held, 420, (f) => ({ ...noInput, x: 1, punch: f % 14 === 0 }), () => ({ ...noInput, block: true }));
+    expect(seen.some((e) => e.type === "guardbreak")).toBe(true);
+    expect(held.fighters[1].stats.blocks).toBe(stopped(seen));
+    expect(held.fighters[0].stats.blocks).toBe(0);
+
+    // Blocks are kept for the receipt when the next round starts, like every other number on it.
+    run(held, 60);
+    const before = held.fighters[1].stats.blocks;
+    held.fighters[1].hp = 0;
+    run(held, 200);
+    expect(held.round).toBe(2);
+    expect(held.fighters[1].stats.blocks).toBe(before);
+
+    const thrown = ready("stack", "frank", 1);
+    const grabbed = run(thrown, 60, (f) => ({ ...noInput, block: f >= 2 && f < 6, punch: f >= 3 && f < 6 }), () => ({ ...noInput, block: true }));
+    expect(grabbed.some((e) => e.type === "throw")).toBe(true);
+    expect(thrown.fighters[1].stats.blocks).toBe(0);
+  });
+
   test("a finisher stings through a block, but never heals someone who is nearly out", () => {
     const m = ready("crinkle", "frank", 1);
     m.fighters[0].meter = 100;

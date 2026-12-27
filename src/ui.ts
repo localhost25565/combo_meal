@@ -604,7 +604,8 @@ export class UI {
       line("Rounds won", (s) => match.wins[s]),
       line("Hits landed", (s) => stats(s).hits),
       line("Biggest combo", (s) => stats(s).bestCombo),
-      line("Damage served", (s) => stats(s).damage.toFixed(0)));
+      line("Damage served", (s) => stats(s).damage.toFixed(0)),
+      line("Blocks", (s) => stats(s).blocks));
 
     this.rematchNote.textContent = "";
     this.rematchButton = button("go", "Rematch", () => this.handlers.rematch());
