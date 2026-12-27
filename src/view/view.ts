@@ -620,7 +620,6 @@ export class View {
 
   /** `real` is how much time has passed for the camera, which goes on shaking while the bits hold still. */
   private render(match: Match | null, time: number, dt: number, real = dt): void {
-    this.stage.update(time);
     this.quake = Math.max(0, this.quake - real * 2.4);
     const q = this.calm ? 0 : this.quake * this.quake * 0.22;
     this.camera.position.set(

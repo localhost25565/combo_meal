@@ -6,8 +6,10 @@ import { INK, bake, ball, box, lathe, mesh, pill, softLathe, toon, tube } from "
 /** The flat part of the plate, which holds the whole arena, and how far its rim spreads and rises. */
 const PLATE = { flat: 6.1, edge: 7.5, height: 0.42 };
 const GLAZE = "#fff3e2";
+/** The dark behind everything. */
+const NIGHT = "#2b1763";
+
 export type Stage = {
-  update(time: number): void;
   /** Hides everything but the light, for frames drawn on a blank page. */
   show(on: boolean): void;
   /** Turns the plate and the main light to this player's side, so both see the same picture. */
@@ -16,8 +18,8 @@ export type Stage = {
 
 /** A dinner table at night, with a plate as the ring and condiments towering around it. */
 export function makeStage(scene: THREE.Scene): Stage {
-  scene.background = new THREE.Color("#2b1763");
-  scene.fog = new THREE.Fog("#2b1763", 16, 38);
+  scene.background = new THREE.Color(NIGHT);
+  scene.fog = new THREE.Fog(NIGHT, 16, 38);
 
   scene.add(new THREE.HemisphereLight("#cbbcff", "#5a3a86", 1.7));
   const key = new THREE.DirectionalLight("#fff0d0", 2.6);
@@ -47,7 +49,7 @@ export function makeStage(scene: THREE.Scene): Stage {
 
   const scenery = new THREE.Group();
   addCondiments(scenery);
-  const update = addLights(scenery);
+  addLights(scenery);
   scene.add(scenery);
 
   const face = (side: Side) => {
@@ -59,7 +61,7 @@ export function makeStage(scene: THREE.Scene): Stage {
   const show = (on: boolean) => {
     for (const part of [ground, under, rim, middle, scenery]) part.visible = on;
   };
-  return { update, show, face };
+  return { show, face };
 }
 
 /** Like lathe, but with enough sides for something this big to look round. */
@@ -293,58 +295,34 @@ function label(item: THREE.Group, radius: number, y: number, tall: number, text:
   item.add(mesh(new THREE.CylinderGeometry(radius, radius, tall, 24, 1, true, -reach / 2, reach), material, [0, y, 0], { inked: false, shadow: false }));
 }
 
-/** Strings of bulbs between star lanterns, without the two strings and the lantern above the camera. */
-function addLights(scenery: THREE.Group): (time: number) => void {
-  const colors = ["#ffd15c", "#ff5c8a", "#d4ec4a", "#8fe3ff"];
-  const strings = 8;
-  const hung = strings - 2;
-  const perString = 13;
-  const bulbs = new THREE.InstancedMesh(dot(0.085), new THREE.MeshBasicMaterial(), hung * perString);
+/** Restaurant lights far behind the table, out of focus. They stay low and dim, so that the fighters and health bars stand out. */
+function addLights(scenery: THREE.Group): void {
+  const { canvas, g } = canvas2d(128, 128);
+  // Nearly even across the middle with a soft edge, like a light seen through a lens.
+  const glow = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [at, alpha] of [[0, 0.75], [0.7, 0.9], [0.82, 1], [1, 0]] as const) glow.addColorStop(at, `rgb(255 255 255 / ${alpha})`);
+  g.fillStyle = glow;
+  g.fillRect(0, 0, 128, 128);
+
+  const colors = ["#ffb238", "#ff8a2c", "#ffd15c", "#ff6a3c"].map((color) => new THREE.Color(color));
+  const night = new THREE.Color(NIGHT);
+  const count = 44;
+  const lights = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
+    map: texture(canvas), transparent: true, depthWrite: false, fog: false,
+  }), count);
+  // Scattered, but the same way for everyone.
+  const scatter = (i: number, step: number) => (i * step) % 1;
   const spot = new THREE.Object3D();
-  for (let s = 0; s < hung; s++) {
-    const a = ((s + 1) / strings) * Math.PI * 2;
-    const b = a + (Math.PI * 2) / strings;
-    for (let i = 0; i < perString; i++) {
-      const t = i / perString;
-      const sag = Math.sin(t * Math.PI) * 0.9;
-      const x = Math.sin(a) * (1 - t) + Math.sin(b) * t;
-      const z = Math.cos(a) * (1 - t) + Math.cos(b) * t;
-      spot.position.set(x * 10.6, 4.9 - sag, z * 10.6);
-      spot.updateMatrix();
-      bulbs.setMatrixAt(s * perString + i, spot.matrix);
-      bulbs.setColorAt(s * perString + i, new THREE.Color(colors[i % colors.length]));
-    }
+  for (let i = 0; i < count; i++) {
+    const angle = ((FIRST_SPOT + ((i + scatter(i, 0.618)) / count) * (LAST_SPOT - FIRST_SPOT)) / SPOTS) * Math.PI * 2;
+    spot.position.set(Math.sin(angle) * 32, 1 + scatter(i, 0.755) * 4.5, Math.cos(angle) * 32);
+    spot.rotation.y = angle + Math.PI;
+    spot.scale.setScalar(1.3 + scatter(i, 0.57) * 2);
+    spot.updateMatrix();
+    lights.setMatrixAt(i, spot.matrix);
+    lights.setColorAt(i, night.clone().lerp(colors[i % colors.length]!, 0.14 + scatter(i, 0.347) * 0.22));
   }
-  scenery.add(bulbs);
-
-  const lanterns: THREE.Group[] = [];
-  for (let i = 1; i < strings; i++) {
-    const a = (i / strings) * Math.PI * 2;
-    const lantern = starLantern(colors[i % colors.length]!);
-    lantern.position.set(Math.sin(a) * 10.6, 4.55, Math.cos(a) * 10.6);
-    lantern.rotation.y = a + Math.PI;
-    scenery.add(lantern);
-    lanterns.push(lantern);
-  }
-  return (time) => {
-    lanterns.forEach((l, i) => { l.rotation.z = Math.sin(time * 1.1 + i) * 0.09; });
-  };
-}
-
-/** A five-pointed paper star lantern with two tassels. */
-function starLantern(color: string): THREE.Group {
-  const shape = new THREE.Shape();
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2;
-    const r = i % 2 ? 0.27 : 0.62;
-    if (i === 0) shape.moveTo(Math.sin(a) * r, Math.cos(a) * r);
-    else shape.lineTo(Math.sin(a) * r, Math.cos(a) * r);
-  }
-  const group = new THREE.Group();
-  const star = new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.08, bevelSegments: 1 });
-  group.add(mesh(star, toon(color, { glow: 0.5 }), [0, 0, 0], { shadow: false }));
-  for (const s of [-1, 1]) group.add(mesh(tube(0.02, 0.07, 0.4, 8), toon("#ffffff", { glow: 0.3 }), [s * 0.37, -0.72, 0.05], { shadow: false }));
-  return group;
+  scenery.add(lights);
 }
 
 function canvas2d(w: number, h: number): { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D } {
