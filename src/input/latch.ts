@@ -4,7 +4,7 @@ import type { Action } from "../app/settings.ts";
 /** Everything there is a button for. Only controllers have one for throwing. */
 export type Press = Action | "throw";
 /** The buttons that stand for each action, on whatever this is. */
-export type Codes = (action: Press) => readonly string[];
+type Codes = (action: Press) => readonly string[];
 /** What one device says is down. `throw` is only true for the frame it was pressed in. */
 export type Reading = Input & { throw: boolean };
 

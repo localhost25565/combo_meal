@@ -3,7 +3,7 @@ import { toon } from "./toon.ts";
 
 type Spot = { x: number; y: number; z: number };
 
-export type Bit = Spot & {
+type Bit = Spot & {
   vx: number;
   vy: number;
   vz: number;

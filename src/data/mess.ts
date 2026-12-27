@@ -2,7 +2,7 @@ import type { FighterId, Match, Side } from "../game/types.ts";
 import { skinFor } from "./skins.ts";
 
 /** What comes off a fighter when they are hit. */
-export type Mess = {
+type Mess = {
   crumbs: string[];
   /** Width, height and depth of one crumb. Fries break into sticks and lettuce into flat bits. */
   shape: [number, number, number];

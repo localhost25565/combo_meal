@@ -212,7 +212,7 @@ export class View {
     this.zoom = 0;
     this.spotlight = null;
     this.effects.wipe();
-    this.render(null, time, dt);
+    this.render(null, dt);
   }
 
   /** Keeps the action in the middle of what is left free by things on the right, or on the left when `width` is negative,
@@ -285,11 +285,11 @@ export class View {
     }
     this.eye.lerp(new THREE.Vector3(cx + side.x * close, 1.55 + lift - this.zoom * 0.35, cz + side.z * close), cut ? 1 : damp(this.spotlight && this.spotlight.left > 0 ? 12 : 6, dt));
     this.target.lerp(new THREE.Vector3(cx, 1.12 + lift, cz), cut ? 1 : damp(9, dt));
-    this.render(match, time, dt);
+    this.render(match, dt);
   }
 
   /** The scene that ends a match. `dt` is in real seconds, though the story sometimes stops for a moment. */
-  drawFatality(match: Match, film: Fatality, time: number, dt: number): void {
+  drawFatality(match: Match, film: Fatality, dt: number): void {
     const { winner, loser, shot } = film.act();
     if (!this.filming) for (const actor of this.actors) if (actor) this.clearServing(actor);
     this.filming = true;
@@ -358,7 +358,7 @@ export class View {
     this.zoom = 1;
     this.draftInk(film.ink, messOf(match, film.loser).sauce);
     // Even while time stands still, the bits creep.
-    this.render(null, time, film.frozen ? dt * 0.12 : dt, dt);
+    this.render(null, film.frozen ? dt * 0.12 : dt, dt);
   }
 
   /** 1 when the winner stands on the left of this screen, and -1 on the right. */
@@ -638,7 +638,7 @@ export class View {
   }
 
   /** `real` is how much time has passed for the camera, which goes on shaking while the bits hold still. */
-  private render(match: Match | null, time: number, dt: number, real = dt): void {
+  private render(match: Match | null, dt: number, real = dt): void {
     this.quake = Math.max(0, this.quake - real * 2.4);
     const q = this.calm ? 0 : this.quake * this.quake * 0.22;
     this.camera.position.set(

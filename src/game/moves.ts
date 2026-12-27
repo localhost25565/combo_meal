@@ -1,4 +1,5 @@
-import type { FighterId, FighterSpec, Finisher, MoveId } from "./types.ts";
+import { finisherLength } from "./finishers.ts";
+import type { FighterId, FighterSpec, MoveId } from "./types.ts";
 
 export type Anim =
   | "jab" | "cross" | "hook" | "kick" | "uppercut" | "palm" | "elbow" | "overhead" | "headbutt" | "backhand"
@@ -26,7 +27,7 @@ export type Move = {
   spin: boolean;
 };
 
-export type Kit = {
+type Kit = {
   comboName: string;
   /** Pressing punch repeatedly walks through these in order. */
   combo: Move[];
@@ -175,36 +176,8 @@ export function nextMove(spec: FighterSpec, id: MoveId, button: "punch" | "kick"
   return button === "kick" ? "launcher" : (`p${at + 1}` as MoveId);
 }
 
-/** When the donut starts to roll, and for how many frames. */
-export const ROLL_START = 16;
-export const ROLL_FRAMES = 44;
-
-/** Frames between hits of the swirl finisher, which is also one full turn. */
-export const SWIRL_BEAT = 8;
-
-/** Slow finishers skip this many frames of wind-up after a launcher that hit, so they land before the target does.
- * On their own they keep the full wind-up, which is what makes them dodgeable. */
-export const comboStart: Partial<Record<Finisher["kind"], number>> = { slam: 12, bounce: 14, lob: 18 };
-
-/** How long a finisher takes from press to being able to act again. */
-export function finisherLength(spec: FighterSpec): number {
-  const s = spec.finisher;
-  switch (s.kind) {
-    case "slam": return 68;
-    case "bounce": return 78;
-    case "rush": return 58;
-    case "fries": return 20 + s.count * 6 + 16;
-    case "beats": return 18 + s.count * 14 + 14;
-    case "lob": return 48;
-    case "swirl": return 18 + s.hits * SWIRL_BEAT + 18;
-    case "boomerang": return 64;
-    case "stream": return 18 + s.count * 4 + 16;
-    case "roll": return ROLL_START + ROLL_FRAMES + 14;
-  }
-}
-
 export function moveLength(spec: FighterSpec, id: MoveId): number {
-  if (id === "finisher") return finisherLength(spec);
+  if (id === "finisher") return finisherLength(spec.finisher);
   const m = moveFor(spec, id);
   return scaled(m.startup, spec) + m.active + scaled(m.recovery, spec);
 }

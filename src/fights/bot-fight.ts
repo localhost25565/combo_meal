@@ -7,7 +7,7 @@ import { createMatch } from "../game/sim.ts";
 import { LocalFight } from "./local-fight.ts";
 
 /** Who the bot turned out to be, if it was to be a surprise. */
-export type Rival = { index: number; second: boolean };
+type Rival = { index: number; second: boolean };
 
 /** Practice against a bot that learns what you repeat. It may be your own fighter, in the other flavor. */
 export class BotFight extends LocalFight {

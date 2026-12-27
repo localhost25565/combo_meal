@@ -9,6 +9,8 @@ import { discard } from "./toon.ts";
 
 /** Milliseconds between photographs that nobody is waiting for. */
 const REST = 200;
+/** Milliseconds before trying again after one has failed. */
+const RETRY = 1000;
 /** Pixels along each side. */
 const SIZE = 220;
 
@@ -72,10 +74,13 @@ export class Portraits {
     const [next] = this.left.values();
     const now = performance.now();
     const shot = wanted ?? (idle && now - this.takenAt > REST ? next : undefined);
-    if (!shot) return;
+    if (!shot || now < this.takenAt) return;
     this.takenAt = now;
     this.busy = true;
-    void this.take(shot).then((url) => this.hang(shot, url)).finally(() => { this.busy = false; });
+    void this.take(shot).then((url) => this.hang(shot, url), () => {
+      // Phones can take the graphics card away for a while.
+      this.takenAt = performance.now() + RETRY;
+    }).finally(() => { this.busy = false; });
   }
 
   /** Puts a photograph up everywhere it is wanted. */
@@ -108,9 +113,11 @@ export class Portraits {
     renderer.setClearAlpha(alpha);
     discard(rig.root);
     // Waiting for the graphics card here would hold up the game.
-    const pixels = await renderer.readRenderTargetPixelsAsync(film, 0, 0, SIZE, SIZE, new Uint8Array(SIZE * SIZE * 4));
-    film.dispose();
-    return develop(pixels as Uint8Array);
+    try {
+      return develop(await renderer.readRenderTargetPixelsAsync(film, 0, 0, SIZE, SIZE, new Uint8Array(SIZE * SIZE * 4)) as Uint8Array);
+    } finally {
+      film.dispose();
+    }
   }
 }
 

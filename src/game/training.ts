@@ -5,7 +5,7 @@ import type { FighterSpec, Input, Match, MoveId } from "./types.ts";
 
 /** One part of a drill, and the keys that throw it. Keys in the same step are held together. */
 export type DrillStep = { move: MoveId | "parry" | "dash" | "backdash"; keys: Action[]; /** Tap the key twice. */ twice?: true };
-export type Drill = {
+type Drill = {
   name: string;
   hint: string;
   steps: DrillStep[];
@@ -14,7 +14,7 @@ export type Drill = {
 };
 
 export const dummyModes = ["Stands still", "Ducks", "Jumps", "Blocks", "Attacks"] as const;
-export type DummyMode = (typeof dummyModes)[number];
+type DummyMode = (typeof dummyModes)[number];
 
 export type Training = {
   drills: Drill[];

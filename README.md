@@ -4,7 +4,7 @@ A short 3D fighting game, online or for two at one computer. Rounds last 30 seco
 food mascots.
 
 Built with Bun, Three.js and TypeScript (types only: no enums, namespaces or other TS-only runtime code).
-Made for desktop browsers, with a keyboard or a controller.
+Made for computers and phones, with a keyboard, a controller or a touch screen. It can be installed, and works offline.
 
 ## Run it
 
@@ -17,7 +17,7 @@ Then open http://localhost:3000.
 | --- | --- |
 | `bun run dev` | Local server that reloads as you edit |
 | `bun run start` | Production server |
-| `bun test` | Fight engine, balance, online play, controller, two player, sound and fighter personality tests |
+| `bun test` | Fight engine, balance, online play, controller, touch, two player, offline, sound and fighter personality tests |
 | `bun run typecheck` | Type check |
 
 ## Controls
@@ -41,6 +41,10 @@ Then open http://localhost:3000.
 | LB | L1 | Throw | |
 | Start | Options | Pause, or leave when online | Back |
 | B | Circle | Next move, in training | Back |
+
+**On a touch screen** a pad and four buttons appear in a fight: slide a thumb on the pad to walk, jump and duck, and tap a side twice to
+dash. The buttons are Throw, Block, Punch and Kick, and Kick glows once it is the finisher. Menus are tapped. Either way up works, with more room for the fight
+when the phone is held sideways. The phone's own back button goes back a screen, and pauses a fight.
 
 Plug a controller in and press any button. The hints on screen follow whatever you used last, and name the buttons for Xbox, PlayStation or
 Nintendo controllers. Its buttons cannot be changed yet. Only typing a name or a code, and choosing new keys, need a keyboard.
@@ -128,6 +132,16 @@ still. A Foodality then freezes on one flat color, without the switches between 
 
 After 45 idle seconds on the menu, two bots play a demo.
 
+## Playing offline, and on a phone's home screen
+
+After the first visit the whole game is kept in the browser, so it opens without a connection. Practice, Training and
+Two players work as usual, and the menu says so if you choose to play online without one. The browser's **Install** or **Add to Home Screen**
+gives it an icon and the full screen.
+
+A new version is fetched in the background and used from the next time the page opens, or right away with the button that then shows
+up on the menu. Both players of an online match need the same version, so a browser with an older one fetches the new one before
+it joins. Browsers only allow all this over HTTPS or on localhost, and it is off in `bun run dev` so that edits show at once.
+
 ## How online play works
 
 The server runs every match and sends both browsers 30 updates a second over a WebSocket at `/play`.
@@ -150,24 +164,50 @@ the menu leaves the number out.
 
 Matches live in memory on one server, so a restart or new deploy ends them.
 
+## How the code is laid out
+
+| Folder | What is in it |
+| --- | --- |
+| `src/game` | The rules, with no graphics, sound or browser in them. The server and the browser run the same ones |
+| `src/data` | Fighters, flavors, music, sounds and lines |
+| `src/app` | `Game` holds everything together and runs the loop. Also settings, the player's profile and the link to the server |
+| `src/screens` | One class for each screen, all of them a `Screen` |
+| `src/fights` | One class for each way to play, all of them a `Fight` |
+| `src/ui` | Parts that screens share, such as the health bars and the touch buttons |
+| `src/input` | Keyboard, controllers and touch, which all end up as the same `Input` |
+| `src/view`, `src/audio` | Everything seen and heard |
+| `src/net` | Online play, both ends of it |
+| `src/offline` | Keeping the game in the browser |
+| `src/server.ts`, `src/site.ts` | The server, and the files it builds and sends |
+
+To add:
+
+- **A screen**: extend `Screen`, add its name to `ScreenName`, and create it in `Game`'s constructor. `src/style.css` shows it by `data-screen`.
+- **A way to play**: extend `Fight`, or `LocalFight` if nothing goes over the network, and start it with `game.play(...)`.
+- **A finisher**: add its type to `Finisher` in `src/game/types.ts` and its style to `src/game/finishers.ts`, then give it to somebody
+  in `src/data/fighters.ts`. The type checker then points out what else it needs.
+- **A fighter**: start in `src/data/fighters.ts` with a new id. The type checker points out every table that needs an entry.
+
 ## Change things
 
 | To change | Edit |
 | --- | --- |
-| Fighter foods, stats, finishers | `src/data/fighters.ts` |
+| Fighter foods, stats, and the numbers of their finishers | `src/data/fighters.ts` |
+| What each kind of finisher does | `src/game/finishers.ts` |
+| What happens when a blow lands, is blocked or parried | `src/game/combat.ts` |
 | Combos, kicks, jump and duck attacks | `src/game/moves.ts` |
 | Training drills and dummy | `src/game/training.ts` |
 | Foodalities: blow, lettering and name for each fighter | `src/data/fatalities.ts` |
 | What each fighter does with the loser, and with what | `src/view/trips.ts` and `src/view/props.ts` |
 | Foodality timing, and the parts they all share | `src/view/fatality.ts` |
-| The logo: the badge and the lettering | `src/logo.ts` |
+| The logo: the badge and the lettering | `src/ui/logo.ts` |
 | How fighters look | `src/view/looks.ts` |
 | Expressions, and when each shows | `src/view/face.ts` |
 | Soft shapes that melt together | `src/view/melt.ts` |
 | Second flavors | `src/data/skins.ts` |
 | Entrances | `src/view/intros.ts` |
 | Sounds: hits for each food, finishers, menus | `src/data/sounds.ts` |
-| Which sound an event plays, and the clock and full bar alerts | `src/sounds.ts` |
+| Which sound an event plays, and the clock and full bar alerts | `src/audio/sounds.ts` |
 | Crumbs and sauce of each fighter | `src/data/mess.ts` |
 | Hit flashes, dust, steam and confetti | `react` in `src/view/view.ts`, and `src/view/fx.ts` |
 | Streaks behind punches and kicks | top of `src/view/swoosh.ts` |
@@ -177,14 +217,17 @@ Matches live in memory on one server, so a restart or new deploy ends them.
 | What losers are served in | `src/view/servings.ts` |
 | How far your fighter may run ahead online, and how corrections glide | top of `src/net/predict.ts` |
 | How long a match waits for a lost player | top of `src/net/rooms.ts` |
-| Controller buttons, how far the stick has to move, and training buttons | top of `src/pads.ts` |
-| What buttons are called on screen | `src/prompts.ts` |
+| Controller buttons, how far the stick has to move, and training buttons | top of `src/input/pads.ts` |
+| What buttons are called on screen | `src/input/prompts.ts` |
 | Which choices each way to play asks for | `src/game/choice.ts` |
-| What is on each screen, and how it looks | `src/ui.ts` and `src/style.css` |
-| How screens lead to each other | `goBack` and `confirm` in `src/main.ts` |
+| What is on each screen, and how it looks | `src/screens` and `src/style.css` |
+| Touch buttons and how far a thumb has to move | `src/ui/touch-controls.ts` and `src/input/touch.ts` |
+| When a slow computer gets a less sharp picture | `src/view/sharpness.ts` |
+| How screens lead to each other | `back` in each of `src/screens`, and `src/app/game.ts` |
 | Joining and choosing for two players | `src/game/lobby.ts` |
-| Round length, rounds to win, dash speed and length | top of `src/game/sim.ts` |
-| How hard each practice bot is, and the keys and options to begin with | top of `src/settings.ts` |
+| Round length, rounds to win, health | `src/game/rules.ts` |
+| Walking, dashing, jumping and parrying | top of `src/game/sim.ts` |
+| How hard each practice bot is, and the keys and options to begin with | top of `src/app/settings.ts` |
 
 ## Deploy to Render
 

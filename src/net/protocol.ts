@@ -46,9 +46,9 @@ export type ServerMessage =
   | { t: "error"; message: string; dropped?: true; stale?: true };
 
 /** What a fighter is about to do. Showing it to their rival would give it away. */
-export type Memory = Pick<Fighter, "buffer" | "bufferAge" | "tap" | "tapAge" | "dash" | "dashAge">;
+type Memory = Pick<Fighter, "buffer" | "bufferAge" | "tap" | "tapAge" | "dash" | "dashAge">;
 type PackedFighter = Omit<Fighter, "spec" | "prev" | keyof Memory>;
-export type Snapshot = Omit<Match, "fighters" | "events" | "seconds"> & { fighters: [PackedFighter, PackedFighter] };
+type Snapshot = Omit<Match, "fighters" | "events" | "seconds"> & { fighters: [PackedFighter, PackedFighter] };
 
 export const NAME_LENGTH = 14;
 

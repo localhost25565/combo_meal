@@ -9,7 +9,7 @@ import { INK, ball, mesh, pill, ribbon, toon } from "./toon.ts";
 type Eyes = "open" | "happy" | "squeeze" | "cross" | "swirl";
 
 /** One expression. Numbers slide from one to the next, and `eyes` switches at once. */
-export type Mood = {
+type Mood = {
   eyes: Eyes;
   /** Brow slant: above 0 is angry, below is worried. */
   brow: number;

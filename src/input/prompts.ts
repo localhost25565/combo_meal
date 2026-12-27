@@ -4,7 +4,7 @@ import type { Side } from "../game/types.ts";
 import { type PadCode, BACK, LEAVE, PRESS, trainingButtons } from "./pads.ts";
 import { type Action, isBound, keyLabel } from "../app/settings.ts";
 
-export type Brand = "xbox" | "playstation" | "nintendo";
+type Brand = "xbox" | "playstation" | "nintendo";
 /** `set` is for the second player on one keyboard, who has their own keys. */
 export type Device = { kind: "keys"; set?: Side } | { kind: "pad"; brand: Brand } | { kind: "touch" };
 export type Shortcut = keyof typeof trainingButtons;

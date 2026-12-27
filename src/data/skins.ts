@@ -1,6 +1,6 @@
 import type { FighterId, FighterSpec, Match, Side } from "../game/types.ts";
 
-export type Paint = Record<string, string>;
+type Paint = Record<string, string>;
 
 export type Skin = {
   /** Shown over the health bar of whoever wears it. */

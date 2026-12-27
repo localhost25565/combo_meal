@@ -39,7 +39,7 @@ export type PadState = {
 export type PadNews = { pad: number; code: PadCode | null };
 
 /** Which of everything is down, given what was down before. */
-export function padCodes(pad: PadState, before: ReadonlySet<PadCode>): Set<PadCode> {
+function padCodes(pad: PadState, before: ReadonlySet<PadCode>): Set<PadCode> {
   const down = new Set<PadCode>();
   const check = (code: PadCode, value: number, { on, off }: typeof TRIGGER) => {
     if (value > (before.has(code) ? off : on)) down.add(code);

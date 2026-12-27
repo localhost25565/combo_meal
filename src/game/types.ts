@@ -60,7 +60,7 @@ export type FighterSpec = {
   finisher: Finisher;
 };
 
-export type Stats = { hits: number; bestCombo: number; damage: number; blocks: number };
+type Stats = { hits: number; bestCombo: number; damage: number; blocks: number };
 
 export type Fighter = {
   side: Side;
@@ -110,7 +110,7 @@ export type MoveButton = "punch" | "kick" | "throw";
 
 export type ShotKind = "fry" | "egg" | "pizza" | "pearl";
 
-export type Projectile = {
+type Projectile = {
   id: number;
   owner: Side;
   kind: ShotKind;
@@ -160,7 +160,7 @@ export type GameEvent =
   | { type: "roundEnd"; winner: Side | null }
   | { type: "matchEnd"; winner: Side | null };
 
-export type Phase = "intro" | "fight" | "roundEnd" | "matchEnd";
+type Phase = "intro" | "fight" | "roundEnd" | "matchEnd";
 
 export type Match = {
   fighters: [Fighter, Fighter];

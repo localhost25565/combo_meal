@@ -5,7 +5,7 @@ import type { Pose } from "./pose.ts";
 import { live } from "./fuse.ts";
 import { mesh, toon } from "./toon.ts";
 
-export type Build = {
+type Build = {
   /** Hip height; sets leg length. */
   hip: number;
   legRadius: number;

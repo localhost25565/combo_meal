@@ -145,7 +145,7 @@ export abstract class Fight {
 
   draw(time: number, dt: number): void {
     const { view } = this.game;
-    if (this.film) view.drawFatality(this.match, this.film, time, dt);
+    if (this.film) view.drawFatality(this.match, this.film, dt);
     else view.drawMatch(this.match, time, dt);
   }
 

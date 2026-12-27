@@ -1,8 +1,9 @@
 import type { Fighter } from "../game/types.ts";
-import { ROLL_FRAMES, ROLL_START, SWIRL_BEAT, type Anim, moveFor, scaled } from "../game/moves.ts";
+import { ROLL_FRAMES, ROLL_START, SWIRL_BEAT } from "../game/finishers.ts";
+import { type Anim, moveFor, scaled } from "../game/moves.ts";
 
 /** [forward swing, outward swing, bend] in radians. */
-export type LimbPose = [number, number, number];
+type LimbPose = [number, number, number];
 
 export type Pose = {
   /** Hip height as a share of standing height. */

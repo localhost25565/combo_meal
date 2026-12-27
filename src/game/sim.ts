@@ -1,17 +1,11 @@
-import type {
-  Fighter, FighterSpec, Input, Match, MoveButton, MoveId, Side, ShotKind, StateName, Wave,
-} from "./types.ts";
-import { rivalOf } from "./sides.ts";
-import { ROLL_FRAMES, ROLL_START, SWIRL_BEAT, type Move, comboStart, moveFor, moveLength, nextMove, scaled } from "./moves.ts";
+import type { Fighter, FighterSpec, Input, Match, MoveButton, MoveId, Side, StateName } from "./types.ts";
+import { canAct, ducking, face, forget, inReach, other, setState, strike } from "./combat.ts";
+import { headStart, stepFinisher, stepShots, stepWaves } from "./finishers.ts";
+import { type Move, moveFor, moveLength, nextMove, scaled } from "./moves.ts";
+import { ARENA_RADIUS, BODY_RADIUS, FPS, MAX_GUARD, MAX_HP, MAX_METER, MAX_ROUNDS, ROUND_SECONDS, WINS_NEEDED, noInput } from "./rules.ts";
 
-export const FPS = 60;
-export const ROUND_SECONDS = 30;
-export const WINS_NEEDED = 2;
-export const MAX_ROUNDS = 4;
-export const ARENA_RADIUS = 5.6;
-export const MAX_HP = 100;
-export const MAX_METER = 100;
-export const MAX_GUARD = 100;
+export { canAct, ducking } from "./combat.ts";
+export * from "./rules.ts";
 
 /** Round one starts with both fighters making an entrance. Later rounds skip its first ENTRANCE_FRAMES. */
 export const INTRO_FRAMES = 114;
@@ -19,7 +13,6 @@ export const FIGHT_CALL_FRAME = 90;
 export const ENTRANCE_FRAMES = 30;
 const ROUND_END_FRAMES = 140;
 
-const BODY_RADIUS = 0.42;
 const WALK_SPEED = 0.052;
 const BACK_SPEED = 0.044;
 /** Two taps the same way this close together are a dash. Anything pressed in between, the other way above all, calls it off. */
@@ -39,15 +32,8 @@ const BUFFER_FRAMES = 10;
 /** How long after tapping block a hit is parried, and how long before another tap can parry again. */
 const PARRY_FRAMES = 6;
 const PARRY_REST = 24;
-/** How long an attacker staggers after being parried. */
-const PARRY_STAGGER = 30;
-const MAX_JUGGLE = 5;
-/** The two biggest finishers do this much of their damage to someone already in the air, as it is a sure hit. */
-const JUGGLE_SLAM = 0.65;
 /** The world holds its breath while a finisher is announced. */
 const FINISHER_PAUSE = 22;
-
-export const noInput: Input = { x: 0, y: 0, block: false, punch: false, kick: false };
 
 function makeFighter(side: Side, spec: FighterSpec): Fighter {
   const f: Fighter = {
@@ -89,25 +75,6 @@ export function createMatch(a: FighterSpec, b: FighterSpec, seconds: [boolean, b
   };
 }
 
-function setState(f: Fighter, state: StateName, stun = 0): void {
-  f.state = state;
-  f.t = 0;
-  f.stun = stun;
-  if (state !== "attack") f.move = null;
-}
-
-function other(m: Match, side: Side): Fighter {
-  return m.fighters[rivalOf(side)];
-}
-
-export function canAct(f: Fighter): boolean {
-  return f.state === "idle" || f.state === "walk" || f.state === "guard" || f.state === "crouch";
-}
-
-export function ducking(f: Fighter): boolean {
-  return f.state === "crouch" || (f.state === "attack" && f.move === "low");
-}
-
 /** Advances the match by one 60th of a second. Fills match.events with what happened. */
 export function step(m: Match, inputs: readonly [Input, Input]): void {
   m.events = [];
@@ -137,8 +104,8 @@ export function step(m: Match, inputs: readonly [Input, Input]): void {
   // Whoever moves first wins a tie, so the fighters take turns at it.
   const [a, b] = m.fighters;
   for (const f of m.t % 2 ? [b, a] : [a, b]) updateFighter(m, f, live ? inputs[f.side] : noInput, live);
-  updateProjectiles(m);
-  updateWaves(m);
+  stepShots(m);
+  stepWaves(m);
   separate(m);
   remember(m, inputs);
 
@@ -158,12 +125,6 @@ function remember(m: Match, inputs: readonly [Input, Input]): void {
 function enterPhase(m: Match, phase: Match["phase"]): void {
   m.phase = phase;
   m.t = 0;
-}
-
-/** Drops everything pressed ahead of time. */
-function forget(f: Fighter): void {
-  f.buffer = null;
-  f.tap = f.dash = 0;
 }
 
 /** 1 is toward the opponent, -1 is away. */
@@ -203,15 +164,6 @@ function readButtons(f: Fighter, input: Input): void {
     f.buffer = pressed;
     f.bufferAge = 0;
   }
-}
-
-function face(m: Match, f: Fighter): void {
-  const o = other(m, f.side);
-  const dx = o.x - f.x;
-  const dz = o.z - f.z;
-  const d = Math.hypot(dx, dz) || 1;
-  f.hx = dx / d;
-  f.hz = dz / d;
 }
 
 function updateFighter(m: Match, f: Fighter, input: Input, live: boolean): void {
@@ -373,7 +325,7 @@ function startMove(m: Match, f: Fighter, id: MoveId): void {
   f.buffer = null;
   if (id === "finisher") {
     f.meter = 0;
-    if (launched) f.t = comboStart[f.spec.finisher.kind] ?? 0;
+    if (launched) f.t = headStart(f.spec.finisher);
     m.hitstop = FINISHER_PAUSE;
     m.events.push({ type: "finisher", side: f.side });
   }
@@ -382,7 +334,7 @@ function startMove(m: Match, f: Fighter, id: MoveId): void {
 function updateAttack(m: Match, f: Fighter): void {
   if (!f.move) return setState(f, "idle");
   if (f.move === "finisher") {
-    updateFinisher(m, f);
+    stepFinisher(m, f);
   } else if (f.move === "air") {
     const move = moveFor(f.spec, "air");
     // Once landed, stun holds the frame the recovery ends on.
@@ -450,331 +402,6 @@ function tryThrow(m: Match, f: Fighter, o: Fighter, move: Move): void {
   }
   m.events.push({ type: "throw", side: f.side });
   strike(m, f, { damage: move.damage, hitstun: move.hitstun, push: move.push, launch: move.launch, heavy: true, grab: true });
-}
-
-function inReach(m: Match, f: Fighter, range: number, width: number): boolean {
-  const o = other(m, f.side);
-  const dx = o.x - f.x;
-  const dz = o.z - f.z;
-  const ahead = dx * f.hx + dz * f.hz;
-  const aside = Math.abs(dx * f.hz - dz * f.hx);
-  return ahead > -0.2 && ahead <= range + BODY_RADIUS * 0.5 && aside <= width && o.y < 2.1;
-}
-
-function updateFinisher(m: Match, f: Fighter): void {
-  const s = f.spec.finisher;
-  const o = other(m, f.side);
-  switch (s.kind) {
-    case "slam": {
-      // Jump straight up, land, send a ring outward.
-      if (f.t > 12 && f.t < 34) f.y = Math.sin(((f.t - 12) / 22) * Math.PI) * 1.5;
-      if (f.t === 34) {
-        f.y = 0;
-        m.events.push({ type: "slam", x: f.x, z: f.z });
-        ring(m, f, s.radius, s.damage * (o.state === "launched" ? JUGGLE_SLAM : 1), 0.14);
-        m.hitstop = 5;
-      }
-      break;
-    }
-    case "bounce": {
-      if (f.t <= 24) face(m, f);
-      if (f.t > 14 && f.t < 46) {
-        f.y = Math.sin(((f.t - 14) / 32) * Math.PI) * 2.1;
-        const d = Math.hypot(o.x - f.x, o.z - f.z);
-        // Steers on the way up, commits on the way down.
-        const pace = f.t < 30 ? Math.min(0.17, d * 0.09) : 0.02;
-        f.x += f.hx * pace;
-        f.z += f.hz * pace;
-      }
-      if (f.t === 46) {
-        f.y = 0;
-        m.events.push({ type: "slam", x: f.x, z: f.z });
-        if (Math.hypot(o.x - f.x, o.z - f.z) <= s.radius) {
-          face(m, f);
-          strike(m, f, { damage: s.damage * (o.state === "launched" ? JUGGLE_SLAM : 1), hitstun: 40, push: 0.09, launch: 0.13, heavy: true, finisher: true });
-        }
-        m.hitstop = Math.max(m.hitstop, 5);
-      }
-      break;
-    }
-    case "rush": {
-      if (f.t <= 12) face(m, f);
-      if (f.t > 14 && f.t < 36 && f.moveHits === 0) {
-        f.x += f.hx * 0.2;
-        f.z += f.hz * 0.2;
-        if (inReach(m, f, 0.95, 0.6)) {
-          f.moveHits = 1;
-          strike(m, f, { damage: s.damage, hitstun: 40, push: 0.2, launch: 0.11, heavy: true, finisher: true });
-        }
-      }
-      break;
-    }
-    case "fries": {
-      const since = f.t - 18;
-      if (f.t <= 16) face(m, f);
-      if (since >= 0 && since % 6 === 0 && since / 6 < s.count) {
-        const spread = (((since / 6) * 2) % s.count) - (s.count - 1) / 2;
-        shoot(m, f, "fry", 0.21, spread * 0.035, s.damage);
-      }
-      break;
-    }
-    case "beats": {
-      if (f.t <= 16) face(m, f);
-      const since = f.t - 18;
-      if (since >= 0 && since % 14 === 0 && since / 14 < s.count) {
-        const last = since / 14 === s.count - 1;
-        m.events.push({ type: "slam", x: f.x, z: f.z });
-        ring(m, f, s.radius, s.damage, last ? 0.14 : 0);
-      }
-      break;
-    }
-    case "lob": {
-      if (f.t <= 18) face(m, f);
-      if (f.t === 20) {
-        // Aim at where the target is standing now. Walking away beats it.
-        const distance = Math.max(0.9, Math.min(5, Math.hypot(o.x - f.x, o.z - f.z)));
-        shoot(m, f, "egg", (distance - 0.6) / LOB_FRAMES, 0, s.damage);
-      }
-      break;
-    }
-    case "boomerang":
-      if (f.t <= 16) face(m, f);
-      if (f.t === 20) shoot(m, f, "pizza", PIZZA_SPEED, 0, s.damage);
-      break;
-    case "stream": {
-      if (f.t <= 16) face(m, f);
-      const since = f.t - 18;
-      if (since >= 0 && since % 4 === 0 && since / 4 < s.count) shoot(m, f, "pearl", 0.25, 0, s.damage);
-      break;
-    }
-    case "roll": {
-      // Runs up to the target and grinds away. Jumping lets it pass underneath.
-      if (f.t <= ROLL_START) face(m, f);
-      const since = f.t - ROLL_START;
-      if (since < 0 || since >= ROLL_FRAMES) break;
-      const d = Math.hypot(o.x - f.x, o.z - f.z);
-      if (d > 1) {
-        f.x += f.hx * 0.12;
-        f.z += f.hz * 0.12;
-      }
-      if (since % 7 === 0 && d <= 1.35 && o.y < 0.9 && f.moveHits < s.hits) {
-        const last = ++f.moveHits === s.hits;
-        strike(m, f, { damage: s.damage, hitstun: 18, push: last ? 0.14 : 0.03, launch: last ? 0.14 : 0, heavy: last, finisher: true });
-      }
-      break;
-    }
-    case "swirl": {
-      // Spins toward the target, hitting everything close by. Backing away beats it.
-      face(m, f);
-      const since = f.t - 18;
-      const end = (s.hits - 1) * SWIRL_BEAT;
-      if (since >= 0 && since <= end) {
-        f.x += f.hx * 0.03;
-        f.z += f.hz * 0.03;
-        if (since % SWIRL_BEAT === 0) {
-          const last = since === end;
-          m.events.push({ type: "whiff", side: f.side, heavy: last });
-          if (Math.hypot(o.x - f.x, o.z - f.z) <= s.radius && o.y < 2.1) {
-            f.moveHits++;
-            strike(m, f, { damage: s.damage, hitstun: 18, push: last ? 0.12 : 0.03, launch: last ? 0.14 : 0, heavy: last, finisher: true });
-          }
-        }
-      }
-      break;
-    }
-  }
-}
-
-const LOB_FRAMES = 34;
-const LOB_GRAVITY = 0.0085;
-/** The pizza slows by a steady amount, stops, then flies home. */
-const PIZZA_SPEED = 0.25;
-const PIZZA_DRAG = 0.0095;
-
-function ring(m: Match, f: Fighter, max: number, damage: number, launch: number): void {
-  const wave: Wave = { id: m.nextId++, owner: f.side, x: f.x, z: f.z, r: 0.3, max, damage, launch, hit: false };
-  m.waves.push(wave);
-}
-
-function shoot(m: Match, f: Fighter, kind: ShotKind, speed: number, angle: number, damage: number): void {
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
-  const dx = f.hx * c - f.hz * s;
-  const dz = f.hx * s + f.hz * c;
-  m.projectiles.push({
-    id: m.nextId++, owner: f.side, kind, x: f.x + dx * 0.6, y: 1.15, z: f.z + dz * 0.6,
-    vx: dx * speed, vz: dz * speed, vy: (LOB_GRAVITY * LOB_FRAMES) / 2 - 1.05 / LOB_FRAMES, life: kind === "egg" ? LOB_FRAMES : 60, damage, spent: false,
-  });
-  m.events.push({ type: "shoot", side: f.side, kind });
-}
-
-function updateProjectiles(m: Match): void {
-  m.projectiles = m.projectiles.filter((p) => {
-    p.x += p.vx;
-    p.z += p.vz;
-    p.life--;
-    const target = other(m, p.owner);
-    if (p.kind === "egg") {
-      p.y += p.vy;
-      p.vy -= LOB_GRAVITY;
-      if (p.life > 0) return true;
-      const s = m.fighters[p.owner].spec.finisher;
-      m.events.push({ type: "slam", x: p.x, z: p.z });
-      if (s.kind === "lob" && Math.hypot(target.x - p.x, target.z - p.z) <= s.radius) {
-        strike(m, m.fighters[p.owner], { damage: p.damage, hitstun: 40, push: 0.1, launch: 0.15, heavy: true, finisher: true, from: p });
-      }
-      return false;
-    }
-    const owner = m.fighters[p.owner];
-    if (p.kind === "pizza") {
-      const before = p.vx * owner.hx + p.vz * owner.hz;
-      p.vx -= owner.hx * PIZZA_DRAG;
-      p.vz -= owner.hz * PIZZA_DRAG;
-      const home = before <= PIZZA_DRAG;
-      if (before > 0 && home) p.spent = false;
-      if (home && Math.hypot(owner.x - p.x, owner.z - p.z) < 0.6) return false;
-    }
-    // Thrown food flies at chest height: duck under it or jump over it.
-    if (!p.spent && Math.hypot(target.x - p.x, target.z - p.z) < 0.48 && !ducking(target) && (target.y < 0.9 || target.state === "launched")) {
-      const landed = strike(m, owner, {
-        damage: p.damage, hitstun: 22, push: 0.05, launch: 0, heavy: p.kind === "pizza", finisher: true, from: p,
-      });
-      if (landed || (isOpen(target) && !m.guessing)) {
-        if (p.kind !== "pizza") return false;
-        p.spent = true;
-      }
-    }
-    return p.life > 0 && Math.hypot(p.x, p.z) < ARENA_RADIUS + 3;
-  });
-}
-
-function updateWaves(m: Match): void {
-  m.waves = m.waves.filter((w) => {
-    w.r += 0.13;
-    const target = other(m, w.owner);
-    const d = Math.hypot(target.x - w.x, target.z - w.z);
-    // Jumping clears a shockwave, but being thrown into the air does not.
-    if (!w.hit && d <= w.r && (target.y < 0.4 || target.state === "launched")) {
-      w.hit = true;
-      strike(m, m.fighters[w.owner], { damage: w.damage, hitstun: 26, push: w.launch ? 0.1 : 0.02, launch: w.launch, heavy: true, finisher: true, from: w });
-    }
-    return w.r < w.max;
-  });
-}
-
-type Blow = {
-  damage: number;
-  hitstun: number;
-  push: number;
-  launch: number;
-  heavy: boolean;
-  finisher?: boolean;
-  /** Blocking does not help against a throw. */
-  grab?: boolean;
-  /** Where the blow came from, when it is not the attacker's own body. */
-  from?: { x: number; z: number };
-};
-
-function isOpen(f: Fighter): boolean {
-  return f.state !== "down" && f.state !== "getup" && f.state !== "ko" && f.state !== "win";
-}
-
-/** Applies a blow to the other fighter. Returns true if it landed unblocked. */
-function strike(m: Match, attacker: Fighter, blow: Blow): boolean {
-  if (m.guessing) return false;
-  const target = other(m, attacker.side);
-  if (!isOpen(target) || m.phase !== "fight") return false;
-  if (target.state === "launched" && target.juggle >= MAX_JUGGLE) return false;
-
-  let px = target.x - (blow.from?.x ?? attacker.x);
-  let pz = target.z - (blow.from?.z ?? attacker.z);
-  const pd = Math.hypot(px, pz);
-  px = pd > 0.01 ? px / pd : attacker.hx;
-  pz = pd > 0.01 ? pz / pd : attacker.hz;
-  const at = { x: target.x - px * 0.3, y: target.y + (blow.heavy ? 1.05 : 1.3), z: target.z - pz * 0.3 };
-
-  // Holding block always works, including on the single idle frame between two blocked hits.
-  const guarding = !blow.grab && (target.state === "guard" || target.state === "blockstun" || (canAct(target) && (target.prev.block || target.parry > 0)));
-  if (guarding && target.parry > 0) {
-    parried(m, attacker, target, blow, at);
-    return false;
-  }
-  if (guarding) {
-    target.guard -= blow.damage * 3.4;
-    target.stats.blocks++;
-    target.meter = Math.min(MAX_METER, target.meter + 5);
-    target.vx = px * (0.05 + blow.push * 0.6);
-    target.vz = pz * (0.05 + blow.push * 0.6);
-    m.hitstop = 3;
-    if (target.guard <= 0) {
-      setState(target, "dizzy", 75);
-      m.events.push({ type: "guardbreak", side: target.side });
-    } else {
-      // Finishers sting a little through a block, but cannot finish a round.
-      if (blow.finisher) target.hp = Math.max(Math.min(1, target.hp), target.hp - blow.damage * 0.15);
-      setState(target, "blockstun", blow.heavy ? 17 : 13);
-      m.events.push({ type: "block", side: target.side, ...at });
-    }
-    return false;
-  }
-
-  // Being hit ends the dizzy spell, so the guard comes back just as it does when the spell wears off.
-  if (target.state === "dizzy") target.guard = MAX_GUARD;
-  attacker.combo++;
-  // Long combos hurt less per hit so one mistake never costs the whole round.
-  const scale = Math.max(0.35, 1 - (attacker.combo - 1) * 0.1);
-  // Throws cost the same whoever does them.
-  const damage = Math.min(target.hp, blow.damage * (blow.grab ? 1 : attacker.spec.power) * scale);
-  target.hp -= damage;
-  if (target.hp < 0.01) target.hp = 0;
-  attacker.meter = Math.min(MAX_METER, attacker.meter + (blow.finisher ? 0 : damage * 1.5));
-  target.meter = Math.min(MAX_METER, target.meter + damage * 1.1);
-  attacker.stats.hits++;
-  attacker.stats.damage += damage;
-  attacker.stats.bestCombo = Math.max(attacker.stats.bestCombo, attacker.combo);
-  target.hurtHigh = !target.hurtHigh;
-
-  const finished = target.hp <= 0;
-  if (finished && blow.finisher) target.servedBy = attacker.spec.id;
-  const airborne = target.y > 0 || target.state === "launched";
-  target.vx = px * blow.push;
-  target.vz = pz * blow.push;
-  forget(target);
-  if (airborne || blow.launch > 0 || finished) {
-    target.juggle++;
-    const lift = airborne ? Math.max(0.075, 0.105 - target.juggle * 0.008) : Math.max(blow.launch, finished ? 0.12 : 0);
-    target.vy = lift;
-    target.y = Math.max(target.y, 0.02);
-    if (finished) {
-      target.vx = px * 0.09;
-      target.vz = pz * 0.09;
-    }
-    setState(target, "launched");
-  } else {
-    setState(target, "hitstun", blow.hitstun);
-  }
-
-  m.hitstop = finished ? 16 : blow.heavy ? 7 : 4;
-  m.events.push({ type: "hit", side: target.side, ...at, damage, heavy: blow.heavy, combo: attacker.combo });
-  return true;
-}
-
-/** A block timed to the hit costs nothing. It also staggers the attacker, unless they threw something or it is a finisher. */
-function parried(m: Match, attacker: Fighter, target: Fighter, blow: Blow, at: { x: number; y: number; z: number }): void {
-  target.meter = Math.min(MAX_METER, target.meter + 10);
-  target.stats.blocks++;
-  target.vx = target.vz = 0;
-  setState(target, "guard");
-  m.hitstop = 10;
-  m.events.push({ type: "parry", side: target.side, ...at });
-  if (blow.finisher) return;
-  forget(attacker);
-  attacker.vx = attacker.vz = 0;
-  if (attacker.y > 0) {
-    // Knocked out of a jump attack.
-    attacker.vy = 0.05;
-    setState(attacker, "launched");
-  } else setState(attacker, "hitstun", PARRY_STAGGER);
 }
 
 /** How close two fighters can get. One in the air can come closer. */

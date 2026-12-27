@@ -13,7 +13,7 @@ import { type Act, type Cue, DROP, type Placed, SPOT, STRUCK, type Shot, type Sp
 /** Seconds into the story. Time stops for a moment at each of the holds, so the scene itself lasts longer. */
 const WIND = 1.05;
 const SWING = 1.85;
-export const HIT = 1.98;
+const HIT = 1.98;
 /** From landing to looking up, to the dish, to its name, to the end. */
 const LOOK = 0.4;
 const DISH = 0.95;
@@ -27,7 +27,7 @@ type Hold = { at: number; length: number; inks: Ink[] };
 
 /** The moments every scene has. The rest are cues of the winner's own. */
 export type Beat = "wind" | "hit" | "fall" | "land" | "look" | "dish" | "title";
-export type Moment = { at: number; beat: Beat } | { at: number; cue: Cue };
+type Moment = { at: number; beat: Beat } | { at: number; cue: Cue };
 
 const lookUp = pose({ hip: 0.9, lean: -0.25, twist: 0, nod: -0.55, armL: [0.3, 0.5, 0.5], armR: [0.3, 0.5, 0.5], legL: [0.1, 0.2, 0.3], legR: [0, 0.2, 0.3] });
 /** Flat out, with only the head up. */

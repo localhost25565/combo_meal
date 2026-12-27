@@ -34,7 +34,7 @@ export type Shot = {
 /** Where a prop is. Props that are not mentioned are out of sight. */
 export type Placed = { at: Spot; turn?: Spot; size?: Spot };
 /** What flies about: bits or sauce of the loser, the winner's sauce, or things of no one in particular. */
-export type Burst = "crumbs" | "sauce" | "dressing" | "smoke" | "sparks" | "salt" | "ice" | "flour" | "twinkle" | "ring";
+type Burst = "crumbs" | "sauce" | "dressing" | "smoke" | "sparks" | "salt" | "ice" | "flour" | "twinkle" | "ring";
 export type Cue = { at: number; sound?: SoundName; burst?: Burst; from?: Spot; shake?: number };
 
 export type Trip = {
@@ -97,7 +97,7 @@ const STRIKES = Array.from({ length: 9 }, (_, i) => 0.1 + i * 0.13);
 const GLASS = 3.4;
 const STUCK = 0.25;
 /** How far off the twinkle is. */
-export const FAR: Spot = [7, 9, -20];
+const FAR: Spot = [7, 9, -20];
 
 export const trips: Record<FighterId, Trip> = {
   // Flips them like a patty, once for each side.
