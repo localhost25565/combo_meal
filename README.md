@@ -17,7 +17,7 @@ Then open http://localhost:3000.
 | --- | --- |
 | `bun run dev` | Local server that reloads as you edit |
 | `bun run start` | Production server |
-| `bun test` | Fight engine, balance, online room, sound and fighter personality tests |
+| `bun test` | Fight engine, balance, online play, sound and fighter personality tests |
 | `bun run typecheck` | Type check |
 
 ## Controls
@@ -50,11 +50,12 @@ You are always on the left of your own screen, so D is always toward your oppone
 - Throw people who keep blocking. Jumping beats a throw, and so does throwing back at the same moment.
 - A parry costs nothing and leaves them open. Hammering block never parries.
 - Blocking too long breaks your guard.
-- Esc leaves a match. On the menu it leaves the name or code box, so W and S move between buttons again.
+- Esc leaves a match at once, online too. On the menu it leaves the name or code box, so W and S move between buttons again.
 
 ## Ways to play
 
 - **Mix & Match** pairs you with the next person who presses it.
+  The menu and the wait for an opponent both say how many people are online.
 - **Get a code** gives you four letters and a link to send to a friend. The link asks them for a name and
   fighter before they join.
 - **Practice** starts a fight against a bot straight away. It learns what you repeat, so mix up your attacks.
@@ -84,7 +85,23 @@ After 45 idle seconds on the menu, two bots play a demo.
 ## How online play works
 
 The server runs every match and sends both browsers 30 updates a second over a WebSocket at `/play`.
-If a player loses their connection, their opponent is told within about 20 seconds.
+
+**Your own moves show at once.** Your browser runs your fighter ahead of the server, and with every update it goes back to what the
+server says and replays what the server had not seen yet. The server still decides everything that counts: hits, blocks, health,
+K.O.s and rounds, along with their sounds, only ever come from it. Your browser runs at most a quarter of a second ahead, so with a ping
+above about 250 milliseconds you feel the rest as delay. Your rival is always shown as the server last saw them.
+
+**A dropped connection pauses the match.** The other player sees a countdown of 10 seconds while the lost browser reconnects by itself.
+It gets its seat back with a token that only it was given, and the match goes on a second later with all keys let go. If
+time runs out, it ends as if they had left. A connection that dies without a word is noticed within about 5 seconds, and until then the fight
+goes on. The same wait covers the receipt, so a rematch can still be agreed. After three drops in one match, the next ends it. Pressing
+Esc, reloading and closing the tab are leaving, and end the match straight away.
+
+**People online** are browsers with the menu open, waiting for an opponent or in an online match. Someone with
+several tabs open counts once, as each browser has a random id of its own. People in practice or training are not counted.
+Pages ask at `/online` every 15 seconds, and whoever closes the game is forgotten within 40. If the server gives no answer,
+the menu leaves the number out.
+
 Matches live in memory on one server, so a restart or new deploy ends them.
 
 ## Change things
@@ -111,6 +128,8 @@ Matches live in memory on one server, so a restart or new deploy ends them.
 | Fighter music | `src/data/themes.ts` |
 | Win lines on the receipt | `src/data/lines.ts` |
 | What losers are served in | `src/view/servings.ts` |
+| How far your fighter may run ahead online, and how corrections glide | top of `src/net/predict.ts` |
+| How long a match waits for a lost player | top of `src/net/rooms.ts` |
 | Round length, rounds to win, dash speed and length | top of `src/game/sim.ts` |
 | Practice bot difficulty, and the keys and options to begin with | top of `src/settings.ts` |
 

@@ -39,5 +39,5 @@ export class Presence {
 export function describeCrowd(online: number | null): string {
   if (online === null) return "";
   if (online <= 1) return "Nobody else is around just now. Warm up in Practice!";
-  return `${online} people online, with you`;
+  return `${online} people online, counting you`;
 }

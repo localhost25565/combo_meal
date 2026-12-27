@@ -40,6 +40,6 @@ describe("who is online", () => {
   test("the menu says it kindly, or says nothing", () => {
     expect(describeCrowd(null)).toBe("");
     expect(describeCrowd(1)).toContain("Practice");
-    expect(describeCrowd(3)).toBe("3 people online, with you");
+    expect(describeCrowd(3)).toBe("3 people online, counting you");
   });
 });
