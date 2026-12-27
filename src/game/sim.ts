@@ -143,8 +143,9 @@ export function step(m: Match, inputs: readonly [Input, Input]): void {
 
   if (live) {
     m.clock--;
-    checkRoundOver(m);
-  } else if (m.phase === "roundEnd" && m.t >= ROUND_END_FRAMES) {
+    if (m.guessing) m.clock = Math.max(0, m.clock);
+    else checkRoundOver(m);
+  } else if (m.phase === "roundEnd" && m.t >= ROUND_END_FRAMES && !m.guessing) {
     nextRound(m);
   }
 }
@@ -421,7 +422,7 @@ function updateAttack(m: Match, f: Fighter): void {
 }
 
 function tryHit(m: Match, f: Fighter, move: Move): void {
-  if (f.moveHits > 0 || !inReach(m, f, move.range * f.spec.reach, 0.5)) return;
+  if (m.guessing || f.moveHits > 0 || !inReach(m, f, move.range * f.spec.reach, 0.5)) return;
   const o = other(m, f.side);
   if (f.move === "throw") return tryThrow(m, f, o, move);
   if (move.height === "high" && ducking(o)) return;
@@ -637,7 +638,7 @@ function updateProjectiles(m: Match): void {
       const landed = strike(m, owner, {
         damage: p.damage, hitstun: 22, push: 0.05, launch: 0, heavy: p.kind === "pizza", finisher: true, from: p,
       });
-      if (landed || isOpen(target)) {
+      if (landed || (isOpen(target) && !m.guessing)) {
         if (p.kind !== "pizza") return false;
         p.spent = true;
       }
@@ -679,6 +680,7 @@ function isOpen(f: Fighter): boolean {
 
 /** Applies a blow to the other fighter. Returns true if it landed unblocked. */
 function strike(m: Match, attacker: Fighter, blow: Blow): boolean {
+  if (m.guessing) return false;
   const target = other(m, attacker.side);
   if (!isOpen(target) || m.phase !== "fight") return false;
   if (target.state === "launched" && target.juggle >= MAX_JUGGLE) return false;
@@ -774,10 +776,15 @@ function parried(m: Match, attacker: Fighter, target: Fighter, blow: Blow, at: {
   } else setState(attacker, "hitstun", PARRY_STAGGER);
 }
 
+/** How close two fighters can get. One in the air can come closer. */
+export function elbowRoom(a: Fighter, b: Fighter): number {
+  return Math.abs(a.y - b.y) > 0.9 ? BODY_RADIUS : BODY_RADIUS * 2;
+}
+
 /** Keeps fighters apart, on the plate, and always on their own sides. */
 function separate(m: Match): void {
   const [a, b] = m.fighters;
-  const apart = Math.abs(a.y - b.y) > 0.9 ? BODY_RADIUS : BODY_RADIUS * 2;
+  const apart = elbowRoom(a, b);
   const overlap = apart - (b.x - a.x);
   if (overlap > 0) {
     a.x -= overlap / 2;

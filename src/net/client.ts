@@ -9,6 +9,9 @@ const KEEP_TRYING = 18;
 /** Milliseconds between tries. */
 const RETRY = 1000;
 
+/** Milliseconds after which keys are sent again even if they are the same, so both sides keep agreeing on how far apart they are. */
+const SAY_AGAIN = 500;
+
 /** `lost` is not from the server: the connection dropped in a match, and this is trying to get it back. */
 export type News = ServerMessage | { t: "lost" };
 
@@ -16,6 +19,9 @@ export type News = ServerMessage | { t: "lost" };
 export class Online {
   private socket: WebSocket | null = null;
   private lastBits = -1;
+  private saidAt = 0;
+  /** Counts messages about keys, and never starts over. */
+  private seq = 0;
   /** Proves to the server that a new connection is the same player. */
   private token: string | null = null;
   /** When the connection to a match dropped, until it is back. */
@@ -98,12 +104,15 @@ export class Online {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(message));
   }
 
-  /** Only sends when something changed. */
-  input(input: Input): void {
+  /** Sends which keys are down when that has changed, or has not been said for a while. Returns the number of the message, if there was one. */
+  input(input: Input): number | null {
     const bits = toBits(input);
-    if (bits === this.lastBits) return;
+    const now = performance.now();
+    if (this.socket?.readyState !== WebSocket.OPEN || (bits === this.lastBits && now - this.saidAt < SAY_AGAIN)) return null;
     this.lastBits = bits;
-    this.say({ t: "input", bits });
+    this.saidAt = now;
+    this.say({ t: "input", bits, seq: ++this.seq });
+    return this.seq;
   }
 
   /** Times a trip to the server, unless one is already being timed. */

@@ -1,8 +1,9 @@
 import { fighters } from "../data/fighters.ts";
-import { createMatch, noInput, step } from "../game/sim.ts";
+import { createMatch, step } from "../game/sim.ts";
 import type { GameEvent, Input, Match, Side } from "../game/types.ts";
+import { type Keys, noKeys, press, takeInput } from "./held.ts";
 import { isVisitor } from "./presence.ts";
-import { type ClientMessage, type ServerMessage, cleanName, fromBits, pack, toBits } from "./protocol.ts";
+import { type ClientMessage, type ServerMessage, cleanName, fromBits, pack, packMemory, toBits } from "./protocol.ts";
 
 const MAX_ROOMS = 250;
 /** Sending every second step gives 30 updates a second. */
@@ -15,8 +16,6 @@ export const WAIT_SECONDS = 10;
 export const READY_STEPS = 60;
 /** Each player gets this many drops in a match. After that it would only be stalling. */
 export const MAX_DROPS = 3;
-/** More changes of direction than this in one clump are not from a person. */
-const MAX_TURNS = 6;
 // No vowels, so codes never spell anything, and no letters that look like digits.
 const CODE_LETTERS = "BCDFGHJKMNPQRTVWXZ";
 
@@ -33,13 +32,7 @@ export type Player = {
 
 type Seat = {
   player: Player;
-  held: Input;
-  /** Buttons pressed since the last step, so quick taps are never missed. */
-  tapped: Input;
-  /** Changes of direction the fight has not seen yet, oldest first. Each gets a step of its own, so double taps count. */
-  turns: number[];
-  /** What the last step was given. */
-  last: Input;
+  keys: Keys;
   rematch: boolean;
   /** Proves that somebody coming back is who left. */
   token: string;
@@ -91,18 +84,7 @@ export class Rooms {
         const seat = room?.seats.find((s) => s.player === player);
         // Keys do nothing in a pause, and their browser sends them again when it ends.
         if (!room || !seat || paused(room) || !Number.isInteger(message.bits)) return;
-        const now = fromBits(message.bits);
-        if (now.x !== seat.held.x) seat.turns.push(now.x);
-        let pressed = false;
-        for (const key of ["punch", "kick", "block"] as const) if (now[key] && !seat.held[key]) pressed = seat.tapped[key] = true;
-        if (now.y !== 0 && now.y !== seat.held.y) {
-          seat.tapped.y = now.y;
-          pressed = true;
-        }
-        // A jump or an attack goes the way that was held when it was pressed, not the way of an earlier turn.
-        if (pressed) seat.turns = [now.x];
-        if (seat.turns.length > MAX_TURNS) seat.turns.shift();
-        seat.held = now;
+        press(seat.keys, fromBits(message.bits), Number.isSafeInteger(message.seq) ? message.seq : 0);
         break;
       }
       case "rematch":
@@ -151,10 +133,10 @@ export class Rooms {
     if (room.over) {
       this.others(room, seat, { t: "ready" });
       if (this.restart(room)) return;
-      player.send(this.state(room, []));
+      player.send(this.state(room, seat, []));
       player.send({ t: "over" });
       if (room.seats.some((s) => s !== seat && s.rematch)) player.send({ t: "rematchWanted" });
-    } else player.send(this.state(room, []));
+    } else player.send(this.state(room, seat, []));
     const missing = room.seats.find((s) => s.gone !== null);
     if (missing) player.send({ t: "paused", seconds: WAIT_SECONDS - missing.gone! / 60 });
     else if (!room.over) {
@@ -167,9 +149,11 @@ export class Rooms {
     for (const s of room.seats) if (s !== seat && s.gone === null) s.player.send(message);
   }
 
-  private state(room: Room, events: GameEvent[]): ServerMessage {
+  private state(room: Room, seat: Seat, events: GameEvent[]): ServerMessage {
     const [a, b] = room.seats as [Seat, Seat];
-    return { t: "state", match: pack(room.match!), inputs: [toBits(a.last), toBits(b.last)], events };
+    const { ack, age } = seat.keys;
+    const mine = packMemory(room.match!.fighters[seat === a ? 0 : 1]);
+    return { t: "state", match: pack(room.match!), inputs: [toBits(a.keys.last), toBits(b.keys.last)], events, mine, ack, age };
   }
 
   leave(player: Player): void {
@@ -221,7 +205,7 @@ export class Rooms {
 
   private sit(room: Room, player: Player): void {
     // Drawn from a secure source, unlike the code, which is only for friends to share.
-    const seat: Seat = { player, held: noInput, tapped: { ...noInput }, turns: [], last: noInput, rematch: false, token: crypto.randomUUID(), gone: null, drops: 0 };
+    const seat: Seat = { player, keys: noKeys(), rematch: false, token: crypto.randomUUID(), gone: null, drops: 0 };
     room.seats.push(seat);
     this.seats.set(seat.token, { room, seat });
     player.room = room;
@@ -243,7 +227,7 @@ export class Rooms {
     room.seats.forEach((seat, side) => {
       seat.rematch = false;
       seat.drops = 0;
-      letGo(seat);
+      seat.keys = noKeys();
       seat.player.send({ t: "start", side: side as Side, names: [a.name, b.name], fighters: [a.fighter, b.fighter], token: seat.token });
     });
   }
@@ -285,18 +269,19 @@ export class Rooms {
         continue;
       }
       if (room.ready > 0 && --room.ready === 0) {
-        room.seats.forEach(letGo);
-        for (const seat of room.seats) seat.player.send({ t: "go" });
+        for (const seat of room.seats) {
+          seat.keys = noKeys();
+          seat.player.send({ t: "go" });
+        }
       }
       if (paused(room)) continue;
-      const inputs = room.seats.map(takeInput) as [Input, Input];
+      const inputs = room.seats.map((s) => takeInput(s.keys)) as [Input, Input];
       step(match, inputs);
       room.events.push(...match.events);
       room.steps++;
       const ended = match.events.some((e) => e.type === "matchEnd");
       if (room.steps % STEPS_PER_UPDATE === 0 || ended) {
-        const message = this.state(room, room.events);
-        for (const seat of room.seats) seat.player.send(message);
+        for (const seat of room.seats) seat.player.send(this.state(room, seat, room.events));
         room.events = [];
       }
       if (ended) {
@@ -319,30 +304,6 @@ export class Rooms {
 
 function paused(room: Room): boolean {
   return room.ready > 0 || room.seats.some((s) => s.gone !== null);
-}
-
-/** Forgets every key a player was holding or had pressed. */
-function letGo(seat: Seat): void {
-  seat.held = seat.last = noInput;
-  seat.tapped = { ...noInput };
-  seat.turns = [];
-}
-
-function takeInput(seat: Seat): Input {
-  const { held, tapped, last } = seat;
-  // Messages can arrive in clumps. A press that follows another one waits for a step with the button up,
-  // because the fight only counts a button going down.
-  const again = { punch: tapped.punch && last.punch, kick: tapped.kick && last.kick, block: tapped.block && last.block };
-  const input: Input = {
-    x: seat.turns.shift() ?? held.x,
-    y: tapped.y || held.y,
-    block: !again.block && (held.block || tapped.block),
-    punch: !again.punch && (held.punch || tapped.punch),
-    kick: !again.kick && (held.kick || tapped.kick),
-  };
-  seat.tapped = { ...noInput, ...again };
-  seat.last = input;
-  return input;
 }
 
 function parse(raw: unknown): ClientMessage | null {

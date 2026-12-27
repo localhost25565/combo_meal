@@ -12,7 +12,8 @@ import { isTyping, readInput, setFighting } from "./input.ts";
 import { Meter, describeSpeed } from "./meter.ts";
 import { type News, Online } from "./net/client.ts";
 import { describeCrowd } from "./net/presence.ts";
-import { cleanName, fromBits, unpack } from "./net/protocol.ts";
+import { Predictor } from "./net/predict.ts";
+import { cleanName } from "./net/protocol.ts";
 import { Crowd } from "./net/visitor.ts";
 import { botLevels, isBound, isCalm, saveSettings, settings } from "./settings.ts";
 import { Alerts, soundsFor } from "./sounds.ts";
@@ -23,8 +24,6 @@ import { portraits } from "./view/portraits.ts";
 import { View } from "./view/view.ts";
 
 const IDLE_SECONDS_BEFORE_DEMO = 45;
-/** How far to carry on by ourselves when the server's updates are late. */
-const MAX_GUESSED_STEPS = 6;
 /** Seconds from the K.O. that wins a match to the scene that shows it off. */
 const FATALITY_IN = 0.9;
 /** People are often still mashing when that scene starts, so it cannot be skipped straight away. */
@@ -93,8 +92,8 @@ let viewer: Side = 0;
 let names: [string, string] = ["", ""];
 let brains: [Brain, Brain] = [createBrain(), createBrain()];
 let last: Input = noInput;
-let remote: [Input, Input] = [noInput, noInput];
-let guessed = 0;
+/** Online, works out what to show between the server's updates. */
+let predictor: Predictor | null = null;
 let carry = 0;
 let idle = 0;
 let slow = 0;
@@ -131,7 +130,7 @@ function go(next: Screen): void {
 
 function openMenu(notice = ""): void {
   online.close();
-  match = null;
+  match = predictor = null;
   view.setCovered(0);
   training = null;
   clearFilm();
@@ -186,12 +185,11 @@ function receive(message: News): void {
       break;
     }
     case "state":
-      if (!match || mode !== "online") return;
-      unpack(message.match, match);
+      if (!match || !predictor) return;
+      predictor.receive(message);
+      predictor.tell(match);
       // The server knows nothing of the dish.
       if (filmed && !film) serveLoser(match);
-      remote = [fromBits(message.inputs[0]), fromBits(message.inputs[1])];
-      guessed = carry = 0;
       message.events.forEach(react);
       break;
     case "over":
@@ -217,6 +215,7 @@ function receive(message: News): void {
       if (!matchOver()) setPause({ title: "Get ready" });
       break;
     case "go":
+      predictor?.letGo();
       setPause(null);
       break;
     case "left":
@@ -271,8 +270,8 @@ function begin(next: Mode, fresh: Match, who: [string, string], side: Side): voi
   viewer = side;
   standing = noNews();
   setPause(null);
-  remote = [noInput, noInput];
-  guessed = carry = slow = resultsIn = 0;
+  predictor = next === "online" ? new Predictor(fresh, side) : null;
+  carry = slow = resultsIn = 0;
   entered = -1;
   alerts.clear();
   clearFilm();
@@ -429,6 +428,12 @@ function updateMenu(dt: number, now: Input): void {
   if (idle > IDLE_SECONDS_BEFORE_DEMO && !invite) startLocal("demo");
 }
 
+/** Your fighter acts on the same keys that the server is told of, without waiting for its answer. */
+function tellServer(input: Input): void {
+  const seq = online.input(input);
+  if (seq !== null) predictor?.press(input, seq);
+}
+
 function updateFight(dt: number, now: Input): void {
   if (!match) return;
   if (film) return updateFilm(dt, now);
@@ -438,21 +443,15 @@ function updateFight(dt: number, now: Input): void {
     ui.setFilm(true);
     return updateFilm(0, now);
   }
-  if (mode === "online" && pause) {
-    drawPause(dt);
-    carry = 0;
-  } else if (mode === "online") {
+  if (predictor) {
+    if (pause) drawPause(dt);
     // Player two sees the ring from the other side, so their left and right are swapped.
-    online.input(viewer === 0 ? now : { ...now, x: -now.x });
-    carry += dt;
-    while (carry >= 1 / FPS && guessed < MAX_GUESSED_STEPS && !resultsIn) {
-      carry -= 1 / FPS;
-      guessed++;
-      // Keeps motion smooth between updates. The server's next update replaces it.
-      for (const f of match.fighters) f.prev = remote[f.side];
-      step(match, remote);
-      match.events = [];
-    }
+    else tellServer(viewer === 0 ? now : { ...now, x: -now.x });
+    carry = pause || resultsIn ? 0 : carry + dt;
+    for (; carry >= 1 / FPS; carry -= 1 / FPS) predictor.step();
+    predictor.draw(match);
+    // The server knows nothing of the dish.
+    if (filmed) serveLoser(match);
   } else {
     slow = Math.max(0, slow - dt);
     carry = Math.min(carry + dt * (slow > 0 ? 0.35 : 1), 5 / FPS);
@@ -559,7 +558,7 @@ window.addEventListener("keydown", (e) => {
 });
 // A hidden tab stops drawing, so nothing else would tell the server that the keys were let go.
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && !pause) online.input(noInput);
+  if (document.hidden && !pause) tellServer(noInput);
 });
 // Closing the tab or reloading is leaving, so the rival need not wait.
 window.addEventListener("pagehide", () => online.close());

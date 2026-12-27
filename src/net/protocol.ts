@@ -6,7 +6,8 @@ export type Hello = { name: string; fighter: string } & ({ t: "find" } | { t: "c
 /** What a player's browser sends. `me` is its id, which is only used to count people. */
 export type ClientMessage =
   | (Hello & { me: string })
-  | { t: "input"; bits: number }
+  /** Which keys are down. `seq` goes up with every message, and comes back as `ack`. */
+  | { t: "input"; bits: number; seq: number }
   | { t: "rematch" }
   /** Asks for a pong straight back, to time the trip. */
   | { t: "ping" }
@@ -19,7 +20,11 @@ export type ServerMessage =
   | { t: "waiting"; code: string | null }
   /** `token` is the only way back into this seat after a dropped connection, so nobody else is ever shown it. */
   | { t: "start"; side: Side; names: [string, string]; fighters: [string, string]; token: string }
-  | { t: "state"; match: Snapshot; inputs: [number, number]; events: GameEvent[] }
+  /**
+   * The match now, and what has happened since the last update. `mine` is what only the player it is sent to may know.
+   * This is the match `age` steps after their message number `ack` came.
+   */
+  | { t: "state"; match: Snapshot; inputs: [number, number]; events: GameEvent[]; mine: Memory; ack: number; age: number }
   | { t: "over" }
   | { t: "rematchWanted" }
   | { t: "pong" }
@@ -35,8 +40,9 @@ export type ServerMessage =
   /** `dropped` means the connection failed, so the same request may well work next time. */
   | { t: "error"; message: string; dropped?: true };
 
-type Hidden = "spec" | "prev" | "buffer" | "bufferAge" | "tap" | "tapAge" | "dash" | "dashAge";
-type PackedFighter = Omit<Fighter, Hidden>;
+/** What a fighter is about to do. Showing it to their rival would give it away. */
+export type Memory = Pick<Fighter, "buffer" | "bufferAge" | "tap" | "tapAge" | "dash" | "dashAge">;
+type PackedFighter = Omit<Fighter, "spec" | "prev" | keyof Memory>;
 export type Snapshot = Omit<Match, "fighters" | "events"> & { fighters: [PackedFighter, PackedFighter] };
 
 export const NAME_LENGTH = 14;
@@ -46,11 +52,15 @@ export function cleanName(name: unknown): string {
   return [...text].slice(0, NAME_LENGTH).join("").trim() || "Guest";
 }
 
-/** Everything a browser needs to draw this moment of the match. */
+/** Everything a browser needs to draw this moment of the match, the same for both players. */
 export function pack(match: Match): Snapshot {
   const { events: _events, fighters, ...rest } = match;
   const slim = ({ spec: _s, prev: _p, buffer: _b, bufferAge: _a, tap: _t, tapAge: _ta, dash: _d, dashAge: _da, ...f }: Fighter): PackedFighter => f;
   return { ...rest, fighters: [slim(fighters[0]), slim(fighters[1])] };
+}
+
+export function packMemory({ buffer, bufferAge, tap, tapAge, dash, dashAge }: Fighter): Memory {
+  return { buffer, bufferAge, tap, tapAge, dash, dashAge };
 }
 
 /** Writes a snapshot over a local match that was created with the same fighters. */

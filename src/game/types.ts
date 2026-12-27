@@ -178,6 +178,8 @@ export type Match = {
   winner: Side | null;
   /** The two sides have traded flavors, so player one wears the second. Only training does this. */
   swapped?: boolean;
+  /** A browser's guess at what comes next online. Blows do not land and rounds do not end, because only the server decides those. */
+  guessing?: boolean;
   nextId: number;
   events: GameEvent[];
 };
