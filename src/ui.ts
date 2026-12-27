@@ -5,6 +5,7 @@ import { kits } from "./game/moves.ts";
 import { FPS, MAX_GUARD, MAX_METER, WINS_NEEDED } from "./game/sim.ts";
 import { type DrillStep, type Training, dummyDoing, progress } from "./game/training.ts";
 import type { FighterId, Match, Side } from "./game/types.ts";
+import { emblemSvg, wordmarkSvg } from "./logo.ts";
 import { NAME_LENGTH } from "./net/protocol.ts";
 import { type Action, actions, botLevels, type BotLevel, codeOf, defaults, isBound, isCalm, keyLabel, labelOf, rebind, settings } from "./settings.ts";
 import type { Portraits } from "./view/portraits.ts";
@@ -191,8 +192,11 @@ export class UI {
       tiles.append(tile);
     });
 
+    const logo = el("h1");
+    logo.setAttribute("aria-label", "Kombo Meal");
+    logo.innerHTML = emblemSvg + wordmarkSvg;
     this.menu.append(
-      el("header", "", el("h1", "", "Kombo Meal"),
+      el("header", "", logo,
         el("ul", "menu-keys", control("Fighter", "A", "D"), control("Buttons", "W", "S"), control("Press", "Space")),
         el("ul", "menu-keys typing", control("Leave the box", "Esc")),
         button("mute", "Settings", () => handlers.settings()),

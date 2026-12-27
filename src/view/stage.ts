@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Side } from "../game/types.ts";
+import { EMBLEM } from "../logo.ts";
 import { INK, bake, ball, box, lathe, mesh, pill, softLathe, toon, tube } from "./toon.ts";
 
 /** The flat part of the plate, which holds the whole arena, and how far its rim spreads and rises. */
@@ -66,7 +67,7 @@ function turned(points: [number, number][]): THREE.LatheGeometry {
   return new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), 96);
 }
 
-/** The flat of the plate: plain glaze, a few painted rings and the game's name. */
+/** The flat of the plate: plain glaze, a few painted rings and the game's badge. */
 function platePattern(): THREE.Texture {
   const size = 1024;
   const { canvas, g } = canvas2d(size, size);
@@ -97,13 +98,12 @@ function platePattern(): THREE.Texture {
     g.fill();
     g.restore();
   }
-  ring(178, 9, "#e0396c");
   g.fillStyle = "#e0396c";
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.font = "84px Chango, sans-serif";
-  g.fillText("Combo", size / 2, size / 2 - 42);
-  g.fillText("Meal", size / 2, size / 2 + 46);
+  g.save();
+  g.translate(size / 2 - 190, size / 2 - 190);
+  g.scale(1.9, 1.9);
+  g.fill(new Path2D(EMBLEM), "evenodd");
+  g.restore();
   return texture(canvas);
 }
 
@@ -284,7 +284,7 @@ function label(item: THREE.Group, radius: number, y: number, tall: number, text:
     g.textAlign = "center";
     g.textBaseline = "middle";
     let size = 150;
-    do g.font = `${size}px Chango, sans-serif`;
+    do g.font = `${size}px Impact, Haettenschweiler, sans-serif`;
     while (g.measureText(text).width > 470 && (size -= 4) > 20);
     g.fillText(text, 320, middle + size * 0.05);
     material = new THREE.MeshToonMaterial({ map: texture(canvas) });

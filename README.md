@@ -114,6 +114,7 @@ Matches live in memory on one server, so a restart or new deploy ends them.
 | Foodalities: blow, lettering and name for each fighter | `src/data/fatalities.ts` |
 | What each fighter does with the loser, and with what | `src/view/trips.ts` and `src/view/props.ts` |
 | Foodality timing, and the parts they all share | `src/view/fatality.ts` |
+| The logo: the badge and the lettering | `src/logo.ts` |
 | How fighters look | `src/view/looks.ts` |
 | Expressions, and when each shows | `src/view/face.ts` |
 | Soft shapes that melt together | `src/view/melt.ts` |

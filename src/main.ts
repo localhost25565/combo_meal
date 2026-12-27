@@ -9,6 +9,7 @@ import { FPS, createMatch, matchWinner, noInput, step } from "./game/sim.ts";
 import { type Training, chooseDrill, createTraining, createTrainingMatch, nextDummy, resetTraining, stepTraining, swapFlavors } from "./game/training.ts";
 import type { GameEvent, Input, Match, Side } from "./game/types.ts";
 import { isTyping, readInput, setFighting } from "./input.ts";
+import { emblemSvg } from "./logo.ts";
 import { Meter, describeSpeed } from "./meter.ts";
 import { type News, Online } from "./net/client.ts";
 import { describeCrowd } from "./net/presence.ts";
@@ -29,8 +30,7 @@ const FATALITY_IN = 0.9;
 /** People are often still mashing when that scene starts, so it cannot be skipped straight away. */
 const SKIP_AFTER = 1.6;
 
-// Canvas text needs the display font ready before the arena is drawn.
-await document.fonts.load("40px Chango").catch(() => []);
+document.querySelector<HTMLLinkElement>("link[rel=icon]")!.href = `data:image/svg+xml,${encodeURIComponent(emblemSvg)}`;
 
 type Mode = "bot" | "online" | "demo" | "training";
 
