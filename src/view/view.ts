@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { messOf } from "../data/mess.ts";
-import { isCalm } from "../settings.ts";
+import { isCalm } from "../app/settings.ts";
 import { type Skin, skinFor } from "../data/skins.ts";
 import { MAX_METER } from "../game/sim.ts";
 import type { Fighter, FighterId, GameEvent, Match, Side } from "../game/types.ts";
@@ -12,9 +12,11 @@ import { makeExpression, moodFor, moods } from "./face.ts";
 import { type Cue, entranceFor } from "./intros.ts";
 import { makeLook } from "./looks.ts";
 import { type Pose, blend, poseFor, restPose, rollFor, spinFor } from "./pose.ts";
+import { fuse } from "./fuse.ts";
 import { type Rig, applyPose } from "./rig.ts";
 import { type Serving, makeServing } from "./servings.ts";
 import { DONUT } from "./looks.ts";
+import { Sharpness } from "./sharpness.ts";
 import { type Stage, makeStage } from "./stage.ts";
 import { INK, discard, mesh, toon } from "./toon.ts";
 
@@ -74,8 +76,12 @@ function inkBurst(): THREE.BufferGeometry {
 const damp = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
 export class View {
-  private renderer: THREE.WebGLRenderer;
+  readonly renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
+  /** The most pixels to draw for each one on the page. Phones have many more than anybody can see. */
+  private sharpest = matchMedia("(pointer: coarse)").matches ? 1.5 : 2;
+  private sharpness = new Sharpness();
+  private fit: () => void;
   private covered = 0;
   private below = 0;
   private snapped = false;
@@ -116,8 +122,7 @@ export class View {
   onDish: () => void = () => {};
 
   constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia("(pointer: coarse)").matches ? 1.5 : 2));
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.shadowMap.enabled = true;
     this.stage = makeStage(this.scene);
     this.effects = new Effects(this.scene, this.calm);
@@ -125,12 +130,24 @@ export class View {
     this.burst.visible = this.shadow.visible = false;
     this.scene.add(this.burst, this.shadow);
     const fit = () => {
+      this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.sharpest) * this.sharpness.share);
       this.renderer.setSize(innerWidth, innerHeight, false);
       this.camera.aspect = innerWidth / innerHeight;
       this.frame();
     };
     addEventListener("resize", fit);
+    this.fit = fit;
     fit();
+  }
+
+  /** Takes how many frames were drawn in the last second or so, and gives up a little sharpness when that is too few. */
+  keepUp(fps: number): void {
+    if (this.sharpness.hear(fps)) this.fit();
+  }
+
+  /** Shows both fighters of a match in the flavors they are wearing. Either can be left out. */
+  dress(match: Match, shown: readonly [boolean, boolean] = [true, true]): void {
+    for (const { side, spec } of match.fighters) this.setFighter(side, shown[side] ? spec.id : null, skinFor(match, side));
   }
 
   /** With less motion nothing shakes or flashes, and less flies about. */
@@ -155,7 +172,7 @@ export class View {
       this.actors[side] = null;
     }
     if (!id) return;
-    const rig = makeLook(id, skin, side);
+    const rig = fuse(makeLook(id, skin, side));
     const stars = dizzyStars();
     const glow = mesh(new THREE.TorusGeometry(0.62, 0.05, 6, 40), toon("#ffb238", { opacity: 0.85, glow: 0.5 }), [0, 0.05, 0], { inked: false, shadow: false });
     glow.rotation.x = Math.PI / 2;
@@ -214,7 +231,8 @@ export class View {
 
   /** With things along the bottom, everyone has to fit in what is left above them. */
   private roomier(): number {
-    return 1 + 0.6 * (this.below / innerHeight);
+    const taken = this.below / innerHeight;
+    return Math.max(1 + 0.6 * taken, 0.6 / Math.max(0.2, 1 - taken));
   }
 
   /** Takes in more from the same spot. Backing away instead would put the camera behind the lights and condiments. */
@@ -253,9 +271,10 @@ export class View {
     if (match.phase === "matchEnd" && match.winner !== null) {
       const w = match.fighters[match.winner];
       if ((this.party += dt) < PARTY) this.effects.celebrate(w.x, w.z, dt);
-      // Frame the winner left of centre, leaving room for the receipt.
-      cx = w.x + side.z * 0.75;
-      cz = w.z - side.x * 0.75;
+      // Frame the winner left of centre, leaving room for the receipt. On an upright phone it is below them.
+      const aside = this.camera.aspect < 0.9 ? 0 : 0.75;
+      cx = w.x + side.z * aside;
+      cz = w.z - side.x * aside;
     }
     let close = distance;
     if (this.spotlight && (this.spotlight.left -= dt) > 0) {

@@ -6,6 +6,11 @@
   --calamansi: #d4ec4a;
   --gulaman: #ff5c8a;
   --mango: #ffb238;
+  /* Phones have rounded corners, and cut a notch out of one side. */
+  --notch: max(env(safe-area-inset-left), env(safe-area-inset-right));
+  --gutter: max(clamp(1rem, 2.6vw, 2.5rem), var(--notch));
+  --top: max(4vh, env(safe-area-inset-top));
+  --foot: max(3vh, env(safe-area-inset-bottom));
   /* Fonts that computers already have, so there is none to download. */
   --display: Impact, Haettenschweiler, "Anton", "Arial Narrow Bold", system-ui, sans-serif;
   --body: Bahnschrift, "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
@@ -15,9 +20,9 @@
 [hidden] { display: none !important; }
 /* Every size is in rem, so the whole UI grows and shrinks with the window. 1rem is 16px at 1280 by 720. */
 html { font-size: clamp(14px, min(1.25vw, 2.222vh), 40px); }
-html, body { height: 100%; overflow: hidden; background: var(--ube); }
-body { font: 500 semi-condensed 1.125rem/1.35 var(--body); color: #fff; -webkit-user-select: none; user-select: none; }
-#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+html, body { height: 100%; overflow: hidden; background: var(--ube); overscroll-behavior: none; }
+body { font: 500 semi-condensed 1.125rem/1.35 var(--body); color: #fff; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 #ui { position: fixed; inset: 0; pointer-events: none; }
 button, input { font: inherit; color: inherit; border: 0; background: none; pointer-events: auto; }
 button { cursor: pointer; }
@@ -25,9 +30,9 @@ button { cursor: pointer; }
 h2, h3, .prompt-top strong, .rematch-note, .receipt-line, .receipt-top { letter-spacing: 0.025em; }
 /* White with a dark edge, so it shows on the dark panels and on the pale plate. Browsers do not count a controller as
    needing to see the focus. */
-:is(button, input):focus-visible, [data-pad="true"] :is(button, input):focus { outline: 0.1875rem solid #fff; outline-offset: 0.125rem; box-shadow: 0 0 0 0.4375rem var(--ink); position: relative; z-index: 1; }
+:is(button, input):focus-visible, [data-device="pad"] :is(button, input):focus { outline: 0.1875rem solid #fff; outline-offset: 0.125rem; box-shadow: 0 0 0 0.4375rem var(--ink); position: relative; z-index: 1; }
 
-.menu, .friend, .select, .waiting, .settings, .moves, .paused, .lobby, .hud, .results, .demo-note, .film, .coach, .prompt { display: none; }
+.menu, .friend, .select, .waiting, .settings, .moves, .paused, .lobby, .hud, .results, .demo-note, .film, .coach, .prompt, .touch { display: none; }
 [data-screen="menu"] .menu, [data-screen="friend"] .friend, [data-screen="waiting"] .waiting, [data-screen="paused"] .paused { display: block; }
 [data-screen="select"] .select, [data-screen="lobby"] .lobby, [data-screen="moves"] .moves, [data-screen="results"] .results { display: flex; }
 [data-screen="settings"] .settings { display: flex; }
@@ -49,14 +54,14 @@ kbd { padding-block: var(--high); }
   kbd { text-box: trim-both cap alphabetic; padding-block: calc(var(--high) + 0.145em); }
 }
 /* What is written next to a key or a box stands on the same line as what is written in it. */
-:is(.me, .legend li, .way-back, .legend .go, .stop-hint, .tip li, .controls li, .basics li, .coach p, .ask, .prompt-top, .drill) { align-items: baseline; }
+:is(.me, .legend li, .way-back, .legend .go, .stop-hint, .tip li, .controls li, .basics li, .coach :is(p, .shortcut), .ask, .prompt-top, .drill) { align-items: baseline; }
 .caps { align-items: baseline; }
 .shape { display: block; scale: 1.6; }
 .caps { display: flex; gap: 0.25rem; }
 
 /* The board: a slanted panel on the left that holds a list of things to do, with the fighters in view beside it. */
 :is(.menu, .friend, .select, .waiting, .paused, .moves, .lobby) { position: absolute; inset: 0; }
-.board { --edge: clamp(1.5rem, 4.4vw, 4.5rem); --slant: 11vh; position: absolute; inset: 0 auto 0 0; width: clamp(21rem, 42vw, 40rem); display: flex; flex-direction: column; padding: 4vh calc(var(--slant) + 1rem) 3.5vh var(--edge); background: rgb(30 17 56 / 0.95); clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%); }
+.board { --edge: max(clamp(1.5rem, 4.4vw, 4.5rem), var(--notch)); --slant: 11vh; position: absolute; inset: 0 auto 0 0; width: clamp(21rem, 42vw, 40rem); display: flex; flex-direction: column; padding: var(--top) calc(var(--slant) + 1rem) 3.5vh var(--edge); background: rgb(30 17 56 / 0.95); clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%); }
 .board h1 { display: flex; align-items: center; gap: 0.5rem; margin-left: -0.5rem; }
 .board h1 svg { display: block; height: clamp(2.5rem, 8vh, 4.5rem); }
 .board h1 svg:first-child { height: clamp(3.5rem, 11vh, 6rem); }
@@ -76,29 +81,32 @@ kbd { padding-block: var(--high); }
 .crowd:empty, .notice:empty { display: none; }
 .notice { color: var(--mango); font-weight: 700; line-height: 1.2; }
 .me { display: flex; gap: 0.75rem; }
-.menu > .me { position: absolute; top: 4vh; right: 11rem; padding: 0.375rem 0.375rem 0.375rem 0.875rem; border-radius: 0.5625rem; background: rgb(30 17 56 / 0.9); }
+.corner { position: absolute; top: var(--top); right: var(--gutter); display: flex; justify-content: flex-end; align-items: center; gap: 1rem; }
+.corner .me { padding: 0.375rem 0.375rem 0.375rem 0.875rem; border-radius: 0.5625rem; background: rgb(30 17 56 / 0.9); }
 .me label { font-weight: 700; white-space: nowrap; }
 .me input { width: 11rem; }
 .friend .me { display: grid; gap: 0.375rem; }
 .friend .me input { width: 100%; }
 :is(.me, .join) input { min-width: 0; padding: 0.5rem 0.75rem; border-radius: 0.5rem; background: #fff; color: var(--ink); font-weight: 700; font-size: 1.15rem; -webkit-user-select: text; user-select: text; }
 :is(.me, .join) input::placeholder { color: #6a5b8f; font-weight: 500; }
-.mute { position: absolute; top: 4vh; right: clamp(1rem, 2.6vw, 2.5rem); min-width: 7rem; padding: 0.8125rem 0.875rem; border-radius: 0.5625rem; background: rgb(30 17 56 / 0.9); font-weight: 700; }
+.mute { min-width: 7rem; padding: 0.8125rem 0.875rem; border-radius: 0.5625rem; background: rgb(30 17 56 / 0.9); font-weight: 700; }
+.update { background: var(--calamansi); color: var(--ink); }
 .join { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; }
 .code { text-transform: uppercase; }
 .code::placeholder { text-transform: none; }
 
 /* What works on this screen, in the bottom right corner. */
-.legend { position: absolute; right: clamp(1rem, 2.6vw, 2.5rem); bottom: 3vh; z-index: 2; display: flex; align-items: center; gap: 0.875rem; white-space: nowrap; }
+.legend { position: absolute; right: var(--gutter); bottom: var(--foot); z-index: 2; display: flex; align-items: center; gap: 0.875rem; white-space: nowrap; }
 .legend ul, .way-back { display: flex; flex-wrap: wrap; align-content: center; gap: 1.125rem; min-height: 2.875rem; padding: 0 0.875rem; list-style: none; border-radius: 0.5625rem; background: rgb(30 17 56 / 0.92); font-weight: 700; }
 .legend li, .way-back { display: flex; gap: 0.5rem; }
 .legend kbd { font-size: 0.9rem; min-width: 1.5rem; --high: 0.3125rem; padding-inline: 0.4375rem; }
 :not([data-training="true"]) > .paused .hop { display: none; }
 .way-back:hover { background: var(--ube-mid); }
+.page { display: none; }
 .legend .go { display: flex; flex-wrap: wrap; align-content: center; gap: 0.75rem; min-height: 2.875rem; padding-block: 0; }
 
 /* Choosing fighters: names in big letters on both sides, everyone on the menu along the bottom. */
-:is(.select, .lobby, .moves) { flex-direction: column; padding: 4vh clamp(1rem, 2.6vw, 2.5rem) calc(3vh + 3.75rem); }
+:is(.select, .lobby, .moves) { flex-direction: column; padding: var(--top) var(--gutter) calc(var(--foot) + 3.75rem); }
 .choosing { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 :is(.select, .lobby, .moves) header { display: flex; align-items: center; gap: 1.25rem; }
 :is(.select, .lobby, .moves) header h2 { font: 400 clamp(1.8rem, 5vh, 2.8rem)/1.1 var(--display); }
@@ -138,7 +146,7 @@ button.tile:hover { filter: brightness(1.12); }
 .level.on { background: var(--calamansi); color: var(--ink); }
 
 /* Every move of one fighter. */
-.moves { background: rgb(30 17 56 / 0.95); padding-inline: clamp(1rem, 5vw, 5rem); gap: 3vh; }
+.moves { background: rgb(30 17 56 / 0.95); padding-inline: max(clamp(1rem, 5vw, 5rem), var(--notch)); gap: 3vh; }
 .moves header { justify-content: space-between; flex-wrap: wrap; }
 .moves header h2 { color: var(--calamansi); }
 .basics { display: flex; flex-wrap: wrap; gap: 0.625rem 1.25rem; padding: 0; list-style: none; }
@@ -151,7 +159,7 @@ button.tile:hover { filter: brightness(1.12); }
 
 /* A fight that somebody has stopped. */
 .paused { background: rgb(30 17 56 / 0.35); }
-.drills { position: absolute; top: 4vh; bottom: calc(3vh + 3.75rem); right: clamp(1rem, 2.6vw, 2.5rem); width: min(33rem, 50vw); display: grid; align-content: stretch; padding: 1rem; border-radius: 0.375rem; background: rgb(30 17 56 / 0.95); }
+.drills { position: absolute; top: var(--top); bottom: calc(var(--foot) + 3.75rem); right: var(--gutter); width: min(33rem, 50vw); display: grid; align-content: stretch; padding: 1rem; border-radius: 0.375rem; background: rgb(30 17 56 / 0.95); }
 .drills header { display: flex; justify-content: space-between; align-items: baseline; padding: 0 0.625rem 0.375rem; }
 .drills header h2 { font: 400 1.7rem/1.1 var(--display); }
 .drills header span { color: var(--lilac); }
@@ -191,7 +199,7 @@ button.tile:hover { filter: brightness(1.12); }
 .tags .tag2 { background: var(--gulaman); }
 
 /* Settings fill the screen: keys on the left, everything else on the right. */
-.settings { position: absolute; inset: 0; flex-direction: column; gap: 2.5vh; padding: 4vh clamp(1rem, 5vw, 5rem) calc(3vh + 3.75rem); background: rgb(30 17 56 / 0.95); }
+.settings { position: absolute; inset: 0; flex-direction: column; gap: 2.5vh; padding: var(--top) max(clamp(1rem, 5vw, 5rem), var(--notch)) calc(var(--foot) + 3.75rem); background: rgb(30 17 56 / 0.95); }
 .settings-panel { flex: 1; min-height: 0; overflow: auto; pointer-events: auto; display: grid; grid-template-columns: 1.15fr 1fr; gap: 1.5rem clamp(2rem, 6vw, 6rem); padding: 0.375rem; margin: -0.375rem; }
 .settings h2 { font: 400 clamp(1.8rem, 5vh, 2.8rem)/1.1 var(--display); color: var(--calamansi); }
 .settings h3 { font: 400 1.6rem/1.1 var(--display); }
@@ -208,14 +216,14 @@ button.tile:hover { filter: brightness(1.12); }
 .settings .row .key { background: #fff; color: var(--ink); box-shadow: 0 0.1875rem 0 #a995d6; }
 .settings .row .key.asking { background: var(--mango); box-shadow: 0 0.1875rem 0 #a8660a; }
 .settings input { width: 100%; accent-color: var(--calamansi); }
-.settings .foot { position: absolute; left: clamp(1rem, 5vw, 5rem); bottom: 3vh; display: flex; align-items: center; gap: 1.25rem; min-height: 2.875rem; }
+.settings .foot { position: absolute; left: max(clamp(1rem, 5vw, 5rem), var(--notch)); bottom: var(--foot); display: flex; align-items: center; gap: 1.25rem; min-height: 2.875rem; }
 .settings .note { max-width: 30rem; color: var(--mango); font-weight: 700; line-height: 1.2; }
 @media (max-width: 720px) {
   .settings-panel { grid-template-columns: 1fr; }
 }
 
 /* Fight: you are always on the left. */
-.hud { position: absolute; inset: 0 0 auto; background: linear-gradient(rgb(30 17 56 / 0.92) 55%, transparent); grid-template-columns: 1fr auto 1fr; gap: clamp(0.5rem, 1.6vw, 1.625rem); padding: clamp(0.625rem, 2vh, 1.375rem) clamp(0.625rem, 2vw, 2.125rem); align-items: start; }
+.hud { position: absolute; inset: 0 0 auto; background: linear-gradient(rgb(30 17 56 / 0.92) 55%, transparent); grid-template-columns: 1fr auto 1fr; gap: clamp(0.5rem, 1.6vw, 1.625rem); padding: clamp(0.625rem, 2vh, 1.375rem) max(clamp(0.625rem, 2vw, 2.125rem), var(--notch)); align-items: start; }
 .side { display: flex; gap: 0.75rem; position: relative; min-width: 0; }
 .theirs { flex-direction: row-reverse; }
 .portrait { flex: none; align-self: flex-start; width: clamp(3rem, 6vw, 5.25rem); aspect-ratio: 1; border-radius: 0.625rem; background: var(--ube-mid); border: 0.25rem solid var(--calamansi); }
@@ -260,17 +268,19 @@ button.tile:hover { filter: brightness(1.12); }
 .theirs .combo { left: auto; right: 0; text-align: right; }
 .combo strong { font-weight: 400; font-size: calc(3.8rem + var(--hits, 2) * 0.24rem); color: var(--mango); }
 .combo span { display: block; margin-top: 0.5rem; color: var(--calamansi); }
+.combo { transform-origin: left; }
+.theirs .combo { transform-origin: right; }
 .combo.on { opacity: 1; animation: pop 0.16s ease-out; }
 
 .call { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 4vw 12vh; text-align: center; font: 400 clamp(3rem, 11vw, 9.5rem)/1 var(--display); text-shadow: 0 0.07em 0 var(--gulaman), 0 0.13em 0 var(--ink); opacity: 0; transition: opacity 0.15s; }
 .call.long { font-size: clamp(2.4rem, 7vw, 6.4rem); }
 .call.high { place-items: start center; padding: 17vh 4vw 0; font-size: clamp(2rem, 5vw, 4.4rem); }
 .call.on { opacity: 1; animation: pop 0.2s ease-out; }
-.tip { position: absolute; width: max-content; max-width: calc(100vw - 1.5rem); flex-wrap: wrap; justify-content: center; row-gap: 0.625rem; bottom: 3vh; left: 50%; translate: -50% 0; display: flex; column-gap: clamp(0.75rem, 1.8vw, 1.625rem); list-style: none; padding: 0.75rem 1.375rem; border-radius: 0.75rem; background: rgb(30 17 56 / 0.9); white-space: nowrap; opacity: 0; transition: opacity 0.3s; }
+.tip { position: absolute; width: max-content; max-width: calc(100vw - 1.5rem); flex-wrap: wrap; justify-content: center; row-gap: 0.625rem; bottom: var(--foot); left: 50%; translate: -50% 0; display: flex; column-gap: clamp(0.75rem, 1.8vw, 1.625rem); list-style: none; padding: 0.75rem 1.375rem; border-radius: 0.75rem; background: rgb(30 17 56 / 0.9); white-space: nowrap; opacity: 0; transition: opacity 0.3s; }
 .tip.on { opacity: 1; }
 /* One each, for two players at one computer. */
-[data-versus="true"] .tip { left: clamp(0.625rem, 2vw, 2.125rem); translate: none; width: auto; max-width: min(47vw, 38rem); justify-content: flex-start; font-size: 1rem; column-gap: 0.875rem; row-gap: 0.4375rem; padding: 0.625rem 0.875rem 0.75rem; border-left: 0.25rem solid var(--calamansi); }
-[data-versus="true"] .tip.second { left: auto; right: clamp(0.625rem, 2vw, 2.125rem); border-left: 0; border-right: 0.25rem solid var(--gulaman); }
+[data-versus="true"] .tip { left: max(clamp(0.625rem, 2vw, 2.125rem), var(--notch)); translate: none; width: auto; max-width: min(47vw, 38rem); justify-content: flex-start; font-size: 1rem; column-gap: 0.875rem; row-gap: 0.4375rem; padding: 0.625rem 0.875rem 0.75rem; border-left: 0.25rem solid var(--calamansi); }
+[data-versus="true"] .tip.second { left: auto; right: max(clamp(0.625rem, 2vw, 2.125rem), var(--notch)); border-left: 0; border-right: 0.25rem solid var(--gulaman); }
 [data-versus="true"] .tip kbd { font-size: 0.85rem; min-width: 1.5rem; --high: 0.3125rem; padding-inline: 0.375rem; }
 .tip strong { font: 400 1.15rem/1.1 var(--display); }
 .tip li { display: flex; gap: 0.5625rem; }
@@ -288,8 +298,8 @@ button.tile:hover { filter: brightness(1.12); }
 
 /* Training: only what is needed while moving. Everything else is on the pause screen. */
 [data-training="true"] .clock { display: none; }
-.coach { position: absolute; inset: clamp(6.75rem, 19vh, 10rem) clamp(0.625rem, 2vw, 2.125rem) auto; justify-content: space-between; align-items: flex-start; }
-.coach p { display: flex; gap: 0.5rem; padding: 0.4375rem 0.875rem; border-radius: 0.375rem; background: rgb(30 17 56 / 0.88); font-weight: 700; }
+.coach { position: absolute; inset: clamp(6.75rem, 19vh, 10rem) max(clamp(0.625rem, 2vw, 2.125rem), var(--notch)) auto; justify-content: space-between; align-items: flex-start; }
+.coach :is(p, .shortcut) { display: flex; gap: 0.5rem; padding: 0.4375rem 0.875rem; border-radius: 0.375rem; background: rgb(30 17 56 / 0.88); font-weight: 700; }
 .coach strong { font: 400 1.7rem/1 var(--display); color: var(--mango); }
 .coach kbd { font-size: 0.85rem; min-width: 1.5rem; --high: 0.3125rem; padding-inline: 0.375rem; }
 .step { display: inline-flex; align-items: center; gap: 0.1875rem; font-weight: 700; }
@@ -307,7 +317,7 @@ button.tile:hover { filter: brightness(1.12); }
 [data-screen="fight"][data-film="true"] :is(.hud, .tip, .call) { display: none; }
 [data-screen="fight"][data-film="true"] .film { display: block; }
 .film { position: absolute; inset: 0; border-block: solid var(--ink); border-block-width: 9vh; }
-.film .skip { position: absolute; right: clamp(1rem, 2.6vw, 2.5rem); bottom: -9vh; height: 9vh; display: flex; align-items: center; gap: 0.625rem; opacity: 0; transition: opacity 0.3s; }
+.film .skip { position: absolute; right: var(--gutter); bottom: -9vh; height: 9vh; display: flex; align-items: center; gap: 0.625rem; opacity: 0; transition: opacity 0.3s; }
 .film.can-skip .skip { opacity: 1; }
 [data-demo="true"] .film .skip { visibility: hidden; }
 /* Low down, to leave the faces clear. */
@@ -325,10 +335,10 @@ button.tile:hover { filter: brightness(1.12); }
 
 /* Results: a receipt that prints itself. */
 /* How the two of them stand since they first met. */
-.tally { position: absolute; top: 4vh; left: clamp(1rem, 2.6vw, 2.5rem); display: flex; align-items: center; gap: 1rem; padding: 0.375rem 1.25rem 0.5rem; border-radius: 0.375rem; background: rgb(30 17 56 / 0.94); font-size: 1.35rem; font-weight: 700; }
+.tally { position: absolute; top: var(--top); left: var(--gutter); display: flex; align-items: center; gap: 1rem; padding: 0.375rem 1.25rem 0.5rem; border-radius: 0.375rem; background: rgb(30 17 56 / 0.94); font-size: 1.35rem; font-weight: 700; }
 .tally strong { font: 400 clamp(2.6rem, 8vh, 4.25rem)/1 var(--display); color: var(--mango); font-variant-numeric: tabular-nums; }
 .printed .receipt { animation: none; }
-.results { position: absolute; inset: 0; justify-content: space-between; align-items: stretch; gap: 2rem; padding: 0 clamp(1rem, 7vw, 7.5rem) 0 clamp(1rem, 2.6vw, 2.5rem); }
+.results { position: absolute; inset: 0; justify-content: space-between; align-items: stretch; gap: 2rem; padding: 0 clamp(1rem, 7vw, 7.5rem) 0 var(--gutter); }
 .actions { align-self: flex-end; display: grid; gap: 0.75rem; justify-items: start; padding-bottom: 5vh; }
 .rematch-note { font: 400 1.5rem/1.15 var(--display); max-width: 17ch; padding: 0.75rem 1rem; border-radius: 0.75rem; background: rgb(30 17 56 / 0.94); overflow-wrap: anywhere; }
 .rematch-note:empty { display: none; }
@@ -358,9 +368,165 @@ button.tile:hover { filter: brightness(1.12); }
 }
 /* Too narrow for the fighter to stand beside the board. */
 @media (max-width: 760px) {
-  .menu > .me { top: auto; bottom: calc(3vh + 3.75rem); right: 1rem; }
   .drills { display: none; }
   .tile-name { font-size: 0.8rem; }
 }
+/* A touch screen. Keys mean nothing here, and everything that can be pressed is big enough for a finger. */
+[data-device="touch"] :is(.legend ul, .legend kbd, .item kbd, .keys, .menu .about) { display: none; }
+[data-device="touch"] .settings-panel { grid-template-columns: minmax(0, 46rem); justify-content: center; }
+[data-device="touch"] .page { display: flex; min-width: 44px; justify-content: center; font-size: 1.6rem; }
+[data-device="touch"] :is(.legend, .foot) button, [data-device="touch"] :is(.mute, .go, .create, .back, .item, .drill, .flavor-name, .settings .row button) { min-height: 44px; }
+[data-device="touch"] .flavors { grid-auto-flow: column; justify-content: start; gap: 0.5rem; }
+[data-device="touch"] .plate2 .flavors { justify-content: end; }
+[data-device="touch"] .flavor-name:disabled:not(.on) { display: none; }
+[data-device="touch"] input { min-height: 44px; font-size: max(16px, 1.15rem); }
+[data-device="touch"] :is(.board, .settings-panel, .book, .drills) { overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; pointer-events: auto; }
+[data-device="touch"] .settings .row { min-height: 52px; }
+[data-device="touch"] .stop-hint { min-width: 44px; min-height: 44px; padding: 0.5rem 0.875rem; align-items: center; border-radius: 0.5625rem; background: rgb(30 17 56 / 0.8); }
+[data-device="touch"] .stop-hint kbd { display: none; }
+[data-device="touch"] .shortcut { min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
+[data-device="touch"] .prompt { flex-direction: column; gap: 0.25rem; }
+[data-device="touch"] .prompt-top { align-items: center; }
+[data-device="touch"] .prompt-top .shortcut { font-size: 1.8rem; }
+[data-device="touch"] .prompt p { display: none; }
+/* Thumbs cover the bottom of the screen. */
+[data-device="touch"] .tip { bottom: auto; top: 34vh; font-size: 1rem; }
+[data-screen="fight"][data-device="touch"]:not([data-demo="true"], [data-film="true"]) .touch { display: flex; }
+.full-screen { display: none; }
+[data-device="touch"] .full-screen { display: block; }
+
+/* The pad and buttons for a fight. */
+.touch { position: absolute; inset: auto 0 0; justify-content: space-between; align-items: flex-end; padding: 0 max(1.25rem, var(--notch)) max(1.25rem, env(safe-area-inset-bottom)); touch-action: none; }
+.touch-pad, .touch-button { pointer-events: auto; touch-action: none; }
+.touch-pad { position: relative; width: clamp(8.5rem, 42vh, 13rem); aspect-ratio: 1; border-radius: 50%; background: rgb(30 17 56 / 0.55); border: 0.1875rem solid rgb(255 255 255 / 0.35); }
+/* A thumb that lands just outside still counts. */
+.touch-pad::before { content: ""; position: absolute; inset: -1.25rem; border-radius: 50%; }
+.touch-pad i { position: absolute; width: 36%; height: 36%; display: grid; place-items: center; font: 700 1.7rem/1 var(--body); border-radius: 0.75rem; color: rgb(255 255 255 / 0.85); pointer-events: none; }
+.touch-pad .up { top: 1%; left: 32%; }
+.touch-pad .down { bottom: 1%; left: 32%; }
+.touch-pad .left { left: 1%; top: 32%; }
+.touch-pad .right { right: 1%; top: 32%; }
+.touch-pad i.held { background: var(--calamansi); color: var(--ink); }
+.touch-buttons { display: grid; grid-template-columns: auto auto; gap: 0.75rem; }
+.touch-button { display: grid; place-items: center; width: clamp(4.5rem, 19vh, 6rem); aspect-ratio: 1; border-radius: 50%; background: rgb(30 17 56 / 0.7); border: 0.1875rem solid rgb(255 255 255 / 0.45); font-weight: 700; font-size: 1.1rem; }
+.touch-button.punch { background: rgb(212 236 74 / 0.88); color: var(--ink); }
+.touch-button.kick { background: rgb(255 92 138 / 0.88); color: var(--ink); }
+.touch-button.ready { background: var(--mango); box-shadow: 0 0 0 0.375rem rgb(255 178 56 / 0.5); }
+.touch-button.held { scale: 0.92; filter: brightness(1.25); }
+.mashing button { pointer-events: none; }
+
+/* A phone on its side. */
+@media (max-height: 500px) and (min-aspect-ratio: 4/5) {
+  html { font-size: 12px; }
+  .board { --slant: 2.5rem; }
+  .under { min-height: 0; }
+  .board .items { margin-block: auto; }
+  .menu .item { font-size: 1.9rem; }
+  /* The way on and back moves up beside the heading. */
+  :is(.select, .moves, .settings, .lobby) .legend { bottom: auto; top: var(--top); }
+  :is(.select, .moves, .lobby, .settings) { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+  :is(.select, .lobby) .choosing > header, .lobby > header { min-height: 2.875rem; }
+  .settings .foot { left: calc(max(clamp(1rem, 5vw, 5rem), var(--notch)) + 10rem); top: var(--top); bottom: auto; }
+  .plate { padding: 0.625rem 0.875rem; gap: 0.375rem; }
+  .plate p:not(.clash) { display: none; }
+  .plate h3 { font-size: 2.2rem; }
+  .flavor-name { font-size: 1.05rem; }
+  .basics { display: none; }
+  .book { grid-auto-flow: row; grid-template: none / 1fr 1fr; grid-auto-rows: max-content; align-content: start; }
+  .book li { min-height: 3.75rem; padding-block: 0.375rem; }
+  :is(.settings > h2, .moves > header) { flex: none; min-height: 44px; }
+  .board h2 { margin-bottom: 0.5rem; }
+  .drills { bottom: calc(var(--foot) + 4.5rem); align-content: start; }
+  .actions { gap: 0.5rem; padding-bottom: var(--foot); }
+  .actions :is(.go, .back) { font-size: 1.25rem; padding-block: 0.5rem; }
+  .results .legend { display: none; }
+  .receipt { padding-block: 1rem 1.75rem; }
+  .receipt h2 { margin: 0.375rem 0 0.5rem; }
+  .ghosting { display: none; }
+  .seat .controls { font-size: 0.95rem; gap: 0.125rem; margin-top: 0.25rem; }
+}
+
+/* A phone held upright. The board becomes a sheet along the bottom, with the fighter above it. */
+@media (max-aspect-ratio: 4/5) {
+  html { font-size: clamp(12px, 3.6vw, 20px); }
+  .board { --edge: max(1.25rem, var(--notch)); --slant: 0rem; inset: auto 0 0; width: auto; max-height: 66%; padding-block: 1.25rem max(1.25rem, env(safe-area-inset-bottom)); clip-path: none; border-top: 0.25rem solid var(--calamansi); }
+  .board h1 { justify-content: center; margin-left: 0; }
+  .board h1 svg, .board h1 svg:first-child { height: 3.25rem; }
+  .board h1 svg:last-child { height: 2.5rem; }
+  .board h2 { font-size: 2.2rem; }
+  .board .items { margin-block: 0.75rem 0; }
+  .item { font-size: 1.8rem; }
+  .paused .item { font-size: 1.6rem; }
+  .under { min-height: 0; margin-top: 0.625rem; text-align: center; }
+  .stack { font-size: 1.15rem; }
+  :is(.friend, .paused) .board { padding-bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + 3.75rem); }
+  .waiting .legend { display: none; }
+  .corner { left: var(--gutter); gap: 0.5rem; flex-wrap: wrap; }
+  .corner .me { margin-right: auto; }
+  .corner .me label { display: none; }
+  .corner .me { padding-left: 0.375rem; }
+  .corner .me input { width: 10rem; }
+  .mute { min-width: 0; }
+  .legend { bottom: max(1rem, env(safe-area-inset-bottom)); }
+  :is(.select, .moves) .legend { left: var(--gutter); justify-content: flex-end; }
+  .legend .way-back:first-of-type { margin-right: auto; }
+  .legend .go { padding-inline: 2.5rem; }
+
+  .middle { align-items: flex-end; gap: 0.5rem; padding-bottom: 0.625rem; }
+  :is(.select, .lobby) header h2 { font-size: 1.7rem; }
+  .middle:has(.plate2) .plate:has(.flavors) p:not(.clash) { display: none; }
+  .plate { width: 100%; padding: 0.75rem 1rem; gap: 0.5rem; font-size: 1.1rem; }
+  .plate h3 { font-size: 2rem; }
+  .middle:has(.plate2) .plate { width: 50%; padding: 0.625rem 0.75rem; font-size: 1rem; }
+  .middle:has(.plate2) .flavors { grid-auto-flow: row; }
+  .flavor-name { padding-inline: 0.625rem; }
+  .middle:has(.plate2) .plate h3 { font-size: 1.6rem; }
+  .tiles { grid-auto-flow: row; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .tiles:has(.unknown) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .tile > :is(img, .unknown) { height: 8.5vh; }
+  .tile-name { font-size: 0.85rem; }
+  .levels { grid-template-columns: 1fr; }
+  .level { padding: 0.75rem 1rem; }
+  .level strong { font-size: 1.8rem; }
+  .book { grid-auto-flow: row; grid-template: none / 1fr; grid-auto-rows: max-content; align-content: start; }
+  .book li { min-height: 4rem; padding-block: 0.5rem; }
+  .settings .row { grid-template-columns: 1fr 8.5rem; }
+  .settings .row:has(.key), .settings .who { grid-template-columns: 1fr 6rem 6rem; }
+  .settings-panel { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .seat { width: 48%; padding: 0.75rem; }
+  .seat .controls li { grid-template-columns: 1fr; gap: 0.125rem; }
+  .seat .controls { font-size: 0.9rem; }
+  .ghosting { display: none; }
+
+  .hud { gap: 0.375rem; padding-top: max(0.625rem, env(safe-area-inset-top)); }
+  .side { gap: 0.375rem; }
+  .names { gap: 0.375rem; }
+  .names strong { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 1.1rem; }
+  .names > span:not(.wins) { display: none; }
+  .wins i { width: 0.8125rem; height: 0.8125rem; border-width: 0.125rem; }
+  .meter { width: 72%; height: 1.25rem; }
+  .meter span { font-size: 0.7rem; white-space: nowrap; }
+  .call { padding-bottom: 34vh; }
+  .combo { top: 9rem; }
+  .coach { inset-block-start: calc(max(0.625rem, env(safe-area-inset-top)) + 8rem); }
+  /* The controls get the bottom of the screen to themselves. */
+  .touch { height: calc(17rem + env(safe-area-inset-bottom)); align-items: center; background: var(--ink); border-top: 0.25rem solid var(--calamansi); padding-top: 1rem; }
+  .touch-pad { width: 12.5rem; }
+  .touch-button { width: 5.75rem; }
+  [data-device="touch"] :is(.prompt, .tip) { top: auto; bottom: calc(17.75rem + env(safe-area-inset-bottom)); }
+  .tip { width: calc(100vw - 1.5rem); }
+
+  .results { flex-direction: column; justify-content: flex-end; align-items: center; gap: 0.75rem; padding: 0 var(--gutter) max(1rem, env(safe-area-inset-bottom)); }
+  .tally { right: var(--gutter); justify-content: center; }
+  .printer { order: 1; flex: 0 1 auto; min-height: 0; }
+  .actions { order: 2; align-self: stretch; grid-template-columns: 1fr 1fr; padding-bottom: 0; }
+  .actions :is(.go, .back) { min-width: 0; width: 100%; text-align: center; font-size: 1.2rem; }
+  .actions > :is(.go, .rematch-note) { grid-column: 1 / -1; max-width: none; }
+  .results .legend { display: none; }
+  .receipt { padding: 1rem 1.25rem 1.75rem; }
+  .receipt h2 { margin: 0.375rem 0 0.625rem; font-size: 1.8rem; }
+  .receipt table { font-size: 1.05rem; }
+}
+
 [data-calm="true"] :is(.receipt, .call.on, .word.on, .feast.on, .combo.on, .clock.late, :is(.hurt, .hurt-more) :is(.portrait, .hp)) { animation: none; }
 [data-calm="true"] .stats i { transition: none; }

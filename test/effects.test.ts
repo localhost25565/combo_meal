@@ -5,7 +5,7 @@ import { messOf, messes } from "../src/data/mess.ts";
 import { type Layer, finisherCalls, foodHits, shotSounds, sounds } from "../src/data/sounds.ts";
 import { MAX_METER, createMatch, noInput, step } from "../src/game/sim.ts";
 import type { GameEvent, Match } from "../src/game/types.ts";
-import { Alerts, soundsFor } from "../src/sounds.ts";
+import { Alerts, soundsFor } from "../src/audio/sounds.ts";
 import { makeLook } from "../src/view/looks.ts";
 import { restPose } from "../src/view/pose.ts";
 import { applyPose } from "../src/view/rig.ts";

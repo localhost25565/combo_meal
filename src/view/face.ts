@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Fighter } from "../game/types.ts";
 import { moveFor, scaled } from "../game/moves.ts";
+import { live } from "./fuse.ts";
 import { once } from "./melt.ts";
 import { INK, ball, mesh, pill, ribbon, toon } from "./toon.ts";
 
@@ -78,7 +79,7 @@ const ROWS = 13;
 /** Eyes with lids and brows, and a mouth that can change shape. The slanted brows are what make a snack look ready to fight. */
 export function makeFace(parent: THREE.Object3D, at: [number, number, number], shape: FaceShape): Face {
   const { gap, size, skin, brow = INK, hole } = shape;
-  const face = new THREE.Group();
+  const face = live(new THREE.Group());
   face.position.set(...at);
   parent.add(face);
   const plain = { inked: false, shadow: false };

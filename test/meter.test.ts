@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { Meter, describeSpeed } from "../src/meter.ts";
+import { Meter, describeSpeed } from "../src/app/meter.ts";
 
 /** Draws frames this far apart, and returns every reading along the way. */
 function draw(meter: Meter, from: number, gap: number, frames: number): number[] {

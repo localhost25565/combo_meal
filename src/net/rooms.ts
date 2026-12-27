@@ -56,6 +56,12 @@ export class Rooms {
   private queue: Player | null = null;
   /** Every seat in a match, by its token. */
   private seats = new Map<string, { room: Room; seat: Seat }>();
+  private version: string | null;
+
+  /** `version` is the only build of the game that may play here, or null for any. */
+  constructor(version: string | null = null) {
+    this.version = version;
+  }
 
   get size(): number {
     return this.rooms.size;
@@ -74,6 +80,7 @@ export class Rooms {
       case "create":
       case "join":
         this.leave(player);
+        if (this.version && message.version && message.version !== this.version) return player.send({ t: "error", message: "The game has been updated. Refresh the page.", stale: true });
         player.name = cleanName(message.name);
         if (isVisitor(message.me)) player.visitor = message.me;
         if (!fighters.some((f) => f.id === message.fighter)) return player.send({ t: "error", message: "That fighter is not on the menu. Refresh the page." });

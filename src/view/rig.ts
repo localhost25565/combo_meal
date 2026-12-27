@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Face } from "./face.ts";
 import { type Field, type Point, egg, join, melt, once } from "./melt.ts";
 import type { Pose } from "./pose.ts";
+import { live } from "./fuse.ts";
 import { mesh, toon } from "./toon.ts";
 
 export type Build = {
@@ -185,7 +186,7 @@ function makeLimb(length: number, radius: number, color: string, flare = 0.5): L
     position.needsUpdate = normal.needsUpdate = true;
   };
   bend(0, 1);
-  top.add(mesh(g, toon(color)), joint);
+  top.add(live(mesh(g, toon(color))), joint);
   joint.add(end);
   return { top, joint, end, bend };
 }

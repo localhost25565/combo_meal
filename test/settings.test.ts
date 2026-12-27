@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { actions, codeOf, defaults, labelOf, parse, rebind, secondKeys, userOf } from "../src/settings.ts";
+import { actions, codeOf, defaults, labelOf, parse, rebind, secondKeys, userOf } from "../src/app/settings.ts";
 
 describe("settings", () => {
   test("each player starts with keys of their own, clear of the big keys that sit next to both", () => {

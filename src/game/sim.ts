@@ -1,6 +1,7 @@
 import type {
-  Fighter, FighterSpec, GameEvent, Input, Match, MoveButton, MoveId, Side, ShotKind, StateName, Wave,
+  Fighter, FighterSpec, Input, Match, MoveButton, MoveId, Side, ShotKind, StateName, Wave,
 } from "./types.ts";
+import { rivalOf } from "./sides.ts";
 import { ROLL_FRAMES, ROLL_START, SWIRL_BEAT, type Move, comboStart, moveFor, moveLength, nextMove, scaled } from "./moves.ts";
 
 export const FPS = 60;
@@ -96,7 +97,7 @@ function setState(f: Fighter, state: StateName, stun = 0): void {
 }
 
 function other(m: Match, side: Side): Fighter {
-  return m.fighters[side === 0 ? 1 : 0];
+  return m.fighters[rivalOf(side)];
 }
 
 export function canAct(f: Fighter): boolean {
@@ -847,5 +848,3 @@ function nextRound(m: Match): void {
   m.t = ENTRANCE_FRAMES;
   m.events.push({ type: "round", round: m.round });
 }
-
-export type { GameEvent };

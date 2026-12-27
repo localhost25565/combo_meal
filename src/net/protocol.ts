@@ -3,9 +3,9 @@ import type { Fighter, GameEvent, Input, Match, Side } from "../game/types.ts";
 /** Asks for a match: with anyone, with whoever is given the code, or with the friend who gave it. */
 export type Hello = { name: string; fighter: string; /** Wears the second flavor. */ second?: boolean } & ({ t: "find" } | { t: "create" } | { t: "join"; code: string });
 
-/** What a player's browser sends. `me` is its id, which is only used to count people. */
+/** What a player's browser sends. `me` is its id, which is only used to count people, and `version` is which build of the game it runs. */
 export type ClientMessage =
-  | (Hello & { me: string })
+  | (Hello & { me: string; version?: string })
   /** Which keys are down. `seq` goes up with every message, and comes back as `ack`. */
   | { t: "input"; bits: number; seq: number }
   /** Asks to go again, with another fighter if one is named. */
@@ -41,8 +41,9 @@ export type ServerMessage =
   /** The match moves on. Keys held before the pause are forgotten. */
   | { t: "go" }
   | { t: "left" }
-  /** `dropped` means the connection failed, so the same request may well work next time. */
-  | { t: "error"; message: string; dropped?: true };
+  /** `dropped` means the connection failed, so the same request may well work next time. `stale` means that the browser runs an
+   *  older version of the game than the server. */
+  | { t: "error"; message: string; dropped?: true; stale?: true };
 
 /** What a fighter is about to do. Showing it to their rival would give it away. */
 export type Memory = Pick<Fighter, "buffer" | "bufferAge" | "tap" | "tapAge" | "dash" | "dashAge">;

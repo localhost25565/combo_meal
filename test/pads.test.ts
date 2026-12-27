@@ -3,10 +3,10 @@ import { fighters } from "../src/data/fighters.ts";
 import { noInput, step } from "../src/game/sim.ts";
 import { createTrainingMatch } from "../src/game/training.ts";
 import type { GameEvent, Input } from "../src/game/types.ts";
-import { Latch, Throws, noReading } from "../src/latch.ts";
+import { Latch, Throws, noReading } from "../src/input/latch.ts";
 import { noKeys, press, takeInput } from "../src/net/held.ts";
-import { Pads, type PadState } from "../src/pads.ts";
-import { brandOf, capsFor, shortcutCap } from "../src/prompts.ts";
+import { Pads, type PadState } from "../src/input/pads.ts";
+import { brandOf, capsFor, shortcutCap } from "../src/input/prompts.ts";
 
 const [SOUTH, WEST, L1, R1, R2, START, PAD_RIGHT] = [0, 2, 4, 5, 7, 9, 15];
 

@@ -64,10 +64,10 @@ export function repaint<T extends THREE.Object3D>(object: T, paint: Record<strin
 }
 
 /** How thick the ink outline is. */
-const INK_WIDTH = 0.022;
+export const INK_WIDTH = 0.022;
 
 /** Ink outline: the same shape, turned inside out and pushed along its normals. */
-const outline = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
+export const outline = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
 outline.onBeforeCompile = (shader) => {
   shader.vertexShader = shader.vertexShader.replace(
     "#include <begin_vertex>",
@@ -88,7 +88,11 @@ export function mesh(
   return m;
 }
 
-export const ball = (r: number) => new THREE.SphereGeometry(r, 24, 18);
+/** Small ones need fewer sides to look just as round. */
+export function ball(r: number): THREE.SphereGeometry {
+  const [around, down] = r < 0.03 ? [10, 8] : r < 0.065 ? [16, 12] : [24, 18];
+  return new THREE.SphereGeometry(r, around, down);
+}
 export const pill = (r: number, length: number) => new THREE.CapsuleGeometry(r, length, 6, 18);
 export const box = (w: number, h: number, d: number, r = 0.04) => new RoundedBoxGeometry(w, h, d, 3, r);
 export const tube = (top: number, bottom: number, h: number, sides = 28) => new THREE.CylinderGeometry(top, bottom, h, sides);

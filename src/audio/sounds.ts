@@ -1,6 +1,6 @@
-import { type Layer, type SoundName, finisherCalls, foodHits, shotSounds, sounds } from "./data/sounds.ts";
-import { ARENA_RADIUS, FPS, MAX_METER } from "./game/sim.ts";
-import type { GameEvent, Match, Side } from "./game/types.ts";
+import { type Layer, type SoundName, finisherCalls, foodHits, shotSounds, sounds } from "../data/sounds.ts";
+import { ARENA_RADIUS, FPS, MAX_METER } from "../game/sim.ts";
+import type { GameEvent, Match, Side } from "../game/types.ts";
 
 /** Something to play now. */
 export type Sound = {

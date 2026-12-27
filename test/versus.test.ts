@@ -4,10 +4,10 @@ import { Lobby, type Seat } from "../src/game/lobby.ts";
 import { step } from "../src/game/sim.ts";
 import { createTrainingMatch } from "../src/game/training.ts";
 import type { GameEvent, Input, Side } from "../src/game/types.ts";
-import { Latch, Throws } from "../src/latch.ts";
+import { Latch, Throws } from "../src/input/latch.ts";
 import { noKeys, press, takeInput } from "../src/net/held.ts";
-import { type Bindings, defaults } from "../src/settings.ts";
-import { Alerts } from "../src/sounds.ts";
+import { type Bindings, defaults } from "../src/app/settings.ts";
+import { Alerts } from "../src/audio/sounds.ts";
 
 const pad = (index: number): Seat => ({ kind: "pad", index, id: `Controller ${index}` });
 const keys = (set: Side): Seat => ({ kind: "keys", set });

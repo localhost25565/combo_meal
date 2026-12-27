@@ -1,4 +1,5 @@
 import type { Input } from "../game/types.ts";
+import { version } from "../app/version.ts";
 import { type ClientMessage, type Hello, type ServerMessage, toBits } from "./protocol.ts";
 import { visitor } from "./visitor.ts";
 
@@ -41,7 +42,7 @@ export class Online {
   enter(hello: Hello): void {
     this.close();
     this.beat = setInterval(() => this.check(), 1000);
-    this.open({ ...hello, me: visitor });
+    this.open({ ...hello, me: visitor, version });
   }
 
   private open(first: ClientMessage): void {

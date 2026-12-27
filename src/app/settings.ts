@@ -1,6 +1,7 @@
 /** What the player has chosen, kept in this browser. */
 
-import type { Side } from "./game/types.ts";
+import type { Side } from "../game/types.ts";
+import { storage } from "./storage.ts";
 
 export const actions = ["left", "right", "up", "down", "block", "punch", "kick"] as const;
 export type Action = (typeof actions)[number];
@@ -129,10 +130,10 @@ export function parse(saved: string | null): Settings {
 }
 
 const STORE = "settings";
-export const settings: Settings = parse(typeof localStorage === "undefined" ? null : localStorage.getItem(STORE));
+export const settings: Settings = parse(storage.get(STORE));
 
 export function saveSettings(): void {
-  localStorage.setItem(STORE, JSON.stringify(settings));
+  storage.set(STORE, JSON.stringify(settings));
 }
 
 /** One player's keys. Alone, you are always the first. */

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Side } from "../game/types.ts";
-import { EMBLEM } from "../logo.ts";
+import { EMBLEM } from "../ui/logo.ts";
 import { INK, bake, ball, box, lathe, mesh, pill, softLathe, toon, tube } from "./toon.ts";
 
 /** The flat part of the plate, which holds the whole arena, and how far its rim spreads and rises. */

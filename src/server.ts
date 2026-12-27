@@ -3,9 +3,13 @@ import index from "./index.html";
 import { Presence, isVisitor } from "./net/presence.ts";
 import { encode } from "./net/protocol.ts";
 import { type Player, Rooms, makePlayer } from "./net/rooms.ts";
+import { type Route, buildSite, publicFiles } from "./site.ts";
 
 const production = process.env.NODE_ENV === "production";
-const rooms = new Rooms();
+/** While developing, the page is built again after every change instead. */
+const site = production ? await buildSite() : null;
+const pages: Record<string, typeof index | Route> = site?.routes ?? { "/": index, ...(await publicFiles()) };
+const rooms = new Rooms(site?.version);
 const presence = new Presence();
 
 /** Seconds without a sign of life before a player counts as gone. Someone in a match is missed sooner, as their rival is left
@@ -23,7 +27,7 @@ const server = Bun.serve({
   hostname: "0.0.0.0",
   development: production ? false : { hmr: true, console: false },
   routes: {
-    "/": index,
+    ...pages,
     "/healthz": new Response("ok"),
     "/online": (req) => {
       const visitor = req.headers.get("x-visitor");

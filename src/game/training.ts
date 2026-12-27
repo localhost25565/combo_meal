@@ -1,4 +1,4 @@
-import type { Action } from "../settings.ts";
+import type { Action } from "../app/settings.ts";
 import { kits } from "./moves.ts";
 import { FPS, MAX_HP, MAX_METER, ROUND_SECONDS, canAct, createMatch, noInput, step } from "./sim.ts";
 import type { FighterSpec, Input, Match, MoveId } from "./types.ts";

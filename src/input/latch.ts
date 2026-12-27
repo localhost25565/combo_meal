@@ -1,5 +1,5 @@
-import type { Input } from "./game/types.ts";
-import type { Action } from "./settings.ts";
+import type { Input } from "../game/types.ts";
+import type { Action } from "../app/settings.ts";
 
 /** Everything there is a button for. Only controllers have one for throwing. */
 export type Press = Action | "throw";

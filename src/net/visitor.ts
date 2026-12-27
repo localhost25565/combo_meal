@@ -1,3 +1,4 @@
+import { storage } from "../app/storage.ts";
 import { isVisitor } from "./presence.ts";
 
 /** Seconds between questions, and how long to wait for an answer. */
@@ -10,10 +11,10 @@ function makeId(): string {
 
 /** This browser's id, shared by all of its tabs so that nobody is counted twice. */
 export const visitor: string = (() => {
-  const saved = localStorage.getItem("visitor");
+  const saved = storage.get("visitor");
   if (isVisitor(saved)) return saved;
   const fresh = makeId();
-  localStorage.setItem("visitor", fresh);
+  storage.set("visitor", fresh);
   return fresh;
 })();
 
