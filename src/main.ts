@@ -1,4 +1,4 @@
-import { play, playMusic, playNamed, setVolumes, toggleMute, unlockAudio } from "./audio.ts";
+import { isSilenced, play, playMusic, playNamed, setVolumes, toggleMute, unlockAudio, unlockAudioIfAllowed } from "./audio.ts";
 import { fighterById, fighters } from "./data/fighters.ts";
 import { finisherCalls, foodHits, sounds } from "./data/sounds.ts";
 import { skinFor } from "./data/skins.ts";
@@ -8,14 +8,17 @@ import { kits } from "./game/moves.ts";
 import { FPS, createMatch, matchWinner, noInput, step } from "./game/sim.ts";
 import { type Training, chooseDrill, createTraining, createTrainingMatch, nextDummy, resetTraining, stepTraining, swapFlavors } from "./game/training.ts";
 import type { GameEvent, Input, Match, Side } from "./game/types.ts";
-import { isTyping, readInput, setFighting } from "./input.ts";
+import { deviceNow, isTyping, readInput, rumble, setFighting } from "./input.ts";
 import { emblemSvg } from "./logo.ts";
 import { Meter, describeSpeed } from "./meter.ts";
 import { type News, Online } from "./net/client.ts";
+import { type Keys, noKeys, press, takeInput } from "./net/held.ts";
 import { describeCrowd } from "./net/presence.ts";
 import { Predictor } from "./net/predict.ts";
 import { cleanName } from "./net/protocol.ts";
 import { Crowd } from "./net/visitor.ts";
+import { LEAVE, PRESS, type PadCode, trainingButtons } from "./pads.ts";
+import { type Shortcut, shortcutKeys } from "./prompts.ts";
 import { botLevels, isBound, isCalm, saveSettings, settings } from "./settings.ts";
 import { Alerts, soundsFor } from "./sounds.ts";
 import { type Screen, UI } from "./ui.ts";
@@ -29,6 +32,8 @@ const IDLE_SECONDS_BEFORE_DEMO = 45;
 const FATALITY_IN = 0.9;
 /** People are often still mashing when that scene starts, so it cannot be skipped straight away. */
 const SKIP_AFTER = 1.6;
+/** Seconds for mashing to stop after a fight, before the buttons on the receipt can be pressed. */
+const MASHING = 1.4;
 
 document.querySelector<HTMLLinkElement>("link[rel=icon]")!.href = `data:image/svg+xml,${encodeURIComponent(emblemSvg)}`;
 
@@ -53,9 +58,9 @@ const ui = new UI(document.querySelector<HTMLElement>("#ui")!, portraits(), play
   },
   train: () => startTraining(),
   drill: (index) => coach((t) => chooseDrill(t, index)),
-  dummy: () => coach(nextDummy),
-  recentre: () => coach(resetTraining),
-  flavor: () => coach(switchFlavor),
+  dummy: () => shortcuts.dummy(),
+  recentre: () => shortcuts.middle(),
+  flavor: () => shortcuts.flavor(),
   cancel: () => openMenu(),
   skipInvite: () => {
     closeInvite();
@@ -92,6 +97,8 @@ let viewer: Side = 0;
 let names: [string, string] = ["", ""];
 let brains: [Brain, Brain] = [createBrain(), createBrain()];
 let last: Input = noInput;
+/** Your input on its way to a fight in this browser, so that no press falls between two of its steps. */
+let hands: Keys = noKeys();
 /** Online, works out what to show between the server's updates. */
 let predictor: Predictor | null = null;
 let carry = 0;
@@ -271,6 +278,7 @@ function begin(next: Mode, fresh: Match, who: [string, string], side: Side): voi
   standing = noNews();
   setPause(null);
   predictor = next === "online" ? new Predictor(fresh, side) : null;
+  hands = noKeys();
   carry = slow = resultsIn = 0;
   entered = -1;
   alerts.clear();
@@ -315,6 +323,16 @@ function coach(change: (t: Training, m: Match) => void): void {
   ui.drawTraining(training);
   playNamed("move");
 }
+
+/** What the keys and buttons for training do. */
+const shortcuts: Record<Shortcut, () => void> = {
+  previous: () => coach((t) => chooseDrill(t, t.current - 1)),
+  next: () => coach((t) => chooseDrill(t, t.current + 1)),
+  dummy: () => coach(nextDummy),
+  middle: () => coach(resetTraining),
+  flavor: () => coach(switchFlavor),
+};
+const isShortcut = Object.keys(shortcuts) as Shortcut[];
 
 function switchFlavor(_: Training, m: Match): void {
   swapFlavors(m);
@@ -395,6 +413,8 @@ function react(e: GameEvent): void {
       const whole = e.heavy && e.combo >= kit.combo.length && attacker.move === `p${kit.combo.length - 1}`;
       ui.combo(attacker.side, e.combo, whole ? kit.comboName : null);
       ui.hurt(e.side, e.heavy);
+      // Harder for whoever takes it than for whoever lands it.
+      if (e.heavy && mode !== "demo") rumble(e.side === viewer ? 0.7 : 0.35);
       if (whole) playNamed("combo");
       break;
     }
@@ -428,6 +448,23 @@ function updateMenu(dt: number, now: Input): void {
   if (idle > IDLE_SECONDS_BEFORE_DEMO && !invite) startLocal("demo");
 }
 
+/** Seconds before a held stick moves a slider again, at first and then for each step. */
+const REPEAT = { first: 0.4, then: 0.08 };
+let nudgeIn = 0;
+
+/** `x` is what controllers say, as the browser already lets the arrow keys move sliders. */
+function updateSettings(dt: number, now: Input, x: number): void {
+  walkMenu(now);
+  if (x === 0) nudgeIn = 0;
+  else if (nudgeIn === 0) {
+    ui.nudge(x);
+    nudgeIn = REPEAT.first;
+  } else if ((nudgeIn -= dt) <= 0) {
+    ui.nudge(x);
+    nudgeIn = REPEAT.then;
+  }
+}
+
 /** Your fighter acts on the same keys that the server is told of, without waiting for its answer. */
 function tellServer(input: Input): void {
   const seq = online.input(input);
@@ -455,10 +492,12 @@ function updateFight(dt: number, now: Input): void {
   } else {
     slow = Math.max(0, slow - dt);
     carry = Math.min(carry + dt * (slow > 0 ? 0.35 : 1), 5 / FPS);
+    press(hands, now, 0);
     while (carry >= 1 / FPS) {
       carry -= 1 / FPS;
+      const mine = takeInput(hands);
       if (training) {
-        const landed = stepTraining(training, match, now, Math.random);
+        const landed = stepTraining(training, match, mine, Math.random);
         match.events.forEach(react);
         if (landed) {
           playNamed("pick");
@@ -466,7 +505,7 @@ function updateFight(dt: number, now: Input): void {
         }
         continue;
       }
-      const one = mode === "demo" ? think(match, 0, brains[0], Math.random) : now;
+      const one = mode === "demo" ? think(match, 0, brains[0], Math.random) : mine;
       step(match, [one, think(match, 1, brains[1], Math.random)]);
       match.events.forEach(react);
     }
@@ -496,9 +535,26 @@ function updateFight(dt: number, now: Input): void {
 function updateResults(dt: number, now: Input): void {
   const waited = resultsAge;
   resultsAge += dt;
-  // Leave time for mashing to stop before Space and Enter press buttons again.
-  if (waited < 1.4 && resultsAge >= 1.4) ui.focusMain();
-  if (resultsAge >= 1.4) walkMenu(now);
+  if (waited < MASHING && resultsAge >= MASHING) ui.focusMain();
+  if (resultsAge >= MASHING) walkMenu(now);
+}
+
+/** Controllers have no clicks or Escape of their own, so what those would do happens here. Returns true if that used up this frame's input. */
+function hearPad(code: PadCode | null): boolean {
+  idle = 0;
+  unlockAudioIfAllowed();
+  if (mode === "demo" && screen === "fight") {
+    openMenu();
+    return true;
+  }
+  const from = screen;
+  if (code === LEAVE) {
+    if (ui.stopKey()) return true;
+    if (screen === "menu") ui.focusMain();
+    else openMenu();
+  } else if (code === PRESS && screen !== "fight" && (screen !== "results" || resultsAge >= MASHING)) ui.press();
+  else for (const which of isShortcut) if (code === trainingButtons[which]) shortcuts[which]();
+  return screen !== from;
 }
 
 let before = performance.now();
@@ -512,7 +568,17 @@ function frame(time: number): void {
     ui.drawSpeed(describeSpeed(fps, online.ping));
   }
   crowd.update(screen === "menu" || screen === "waiting");
-  const now = readInput();
+  const heard = readInput();
+  let { now } = heard;
+  for (const { code } of heard.news) {
+    if (!hearPad(code)) continue;
+    // Whatever moved on to this screen must not also do something on it.
+    last = now;
+    now = { ...now, punch: false, kick: false };
+    break;
+  }
+  ui.setDevice(deviceNow(), isSilenced());
+  if (heard.odd && screen === "menu") ui.setNotice("This browser can't read your controller's buttons. Try Chrome or Edge, or use the keyboard.");
   if (now.x || now.y || now.punch || now.kick || now.block) {
     idle = 0;
     if (mode === "demo" && screen === "fight") openMenu();
@@ -521,6 +587,7 @@ function frame(time: number): void {
   if (screen === "menu") updateMenu(dt, now);
   else if (screen === "fight") updateFight(dt, now);
   else if (screen === "results") updateResults(dt, now);
+  else if (screen === "settings") updateSettings(dt, now, heard.pad.x);
   else walkMenu(now);
   last = now;
 
@@ -550,11 +617,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Escape" && screen !== "menu") return openMenu();
   // Keys chosen for fighting do nothing else.
   if (e.ctrlKey || e.metaKey || e.altKey || isBound(e.code)) return;
-  if (e.code === "KeyQ") coach((t) => chooseDrill(t, t.current - 1));
-  else if (e.code === "KeyE") coach((t) => chooseDrill(t, t.current + 1));
-  else if (e.code === "KeyF") coach(nextDummy);
-  else if (e.code === "KeyR") coach(resetTraining);
-  else if (e.code === "KeyC") coach(switchFlavor);
+  for (const which of isShortcut) if (e.code === shortcutKeys[which]) shortcuts[which]();
 });
 // A hidden tab stops drawing, so nothing else would tell the server that the keys were let go.
 document.addEventListener("visibilitychange", () => {

@@ -7,7 +7,8 @@ import { type DrillStep, type Training, dummyDoing, progress } from "./game/trai
 import type { FighterId, Match, Side } from "./game/types.ts";
 import { emblemSvg, wordmarkSvg } from "./logo.ts";
 import { NAME_LENGTH } from "./net/protocol.ts";
-import { type Action, actions, botLevels, type BotLevel, codeOf, defaults, isBound, isCalm, keyLabel, labelOf, rebind, settings } from "./settings.ts";
+import { type Device, type Shortcut, capsFor, menuCaps, shortcutCap } from "./prompts.ts";
+import { type Action, actions, botLevels, type BotLevel, codeOf, defaults, isCalm, keyLabel, labelOf, rebind, settings } from "./settings.ts";
 import type { Portraits } from "./view/portraits.ts";
 
 export type Screen = "menu" | "waiting" | "settings" | "fight" | "results";
@@ -49,23 +50,29 @@ function button(className: string, label: string, onClick: () => void): HTMLButt
   return b;
 }
 
-const keycap = (label: string) => el("kbd", "", label);
+/** PlayStation shapes are drawn smaller than letters. */
+const keycap = (label: string) => (/[□△○]/.test(label) ? el("kbd", "", el("span", "shape", label)) : el("kbd", "", label));
 const control = (label: string, ...caps: string[]) => el("li", "", el("span", "caps", ...caps.map(keycap)), label);
 
 /** Keys pressed together, joined with a plus, or one key tapped twice. */
-const stepKeys = ({ keys, twice }: DrillStep) =>
-  el("span", "step", ...(twice ? [...keys, ...keys].map((k) => keycap(keyLabel(k))) : keys.flatMap((k, i) => (i ? ["+", keycap(keyLabel(k))] : [keycap(keyLabel(k))]))));
+const stepKeys = (device: Device, { keys, twice }: DrillStep) => {
+  const caps = capsFor(device, keys);
+  return el("span", "step", ...(twice ? [...caps, ...caps].map(keycap) : caps.flatMap((cap, i) => (i ? ["+", keycap(cap)] : [keycap(cap)]))));
+};
 
-/** The keys for moves of the player's own. */
-const move = (label: string, ...use: Action[]) => control(label, ...use.map(keyLabel));
+/** The keys or buttons for moves of the player's own. */
+const move = (device: Device, label: string, ...use: Action[]) => control(label, ...capsFor(device, use));
 /** A shortcut on the training panel, unless the player fights with that key. */
-const shortcut = (key: string) => (isBound(`Key${key}`) ? "" : keycap(key));
+const shortcut = (device: Device, which: Shortcut) => {
+  const cap = shortcutCap(device, which);
+  return cap === null ? "" : keycap(cap);
+};
 
 const actionNames: Record<Action, string> = {
   left: "Back. Twice to dash", right: "Forward. Twice to dash", up: "Jump", down: "Duck", block: "Block and parry", punch: "Punch", kick: "Kick and finisher",
 };
 
-type Bars = { hp: HTMLElement; ghost: HTMLElement; meter: HTMLElement; guard: HTMLElement; wins: HTMLElement; combo: HTMLElement; side: HTMLElement; portrait: HTMLImageElement; dish: HTMLElement };
+type Bars = { hp: HTMLElement; ghost: HTMLElement; meter: HTMLElement; guard: HTMLElement; wins: HTMLElement; combo: HTMLElement; side: HTMLElement; portrait: HTMLImageElement; dish: HTMLElement; /** What the meter says once it is full. */ full: HTMLElement };
 
 export class UI {
   private root: HTMLElement;
@@ -76,6 +83,13 @@ export class UI {
   private options = el("section", "settings");
   /** Stops waiting for a key to be pressed, if that is what the settings are doing. */
   private stopAsking: (() => void) | null = null;
+  /** What the hints on every screen are written for. */
+  private device: Device = { kind: "keys" };
+  /** Sound cannot start until a key or the mouse is used. */
+  private silenced = false;
+  private menuKeys = el("ul", "menu-keys");
+  private typingKeys = el("ul", "menu-keys typing");
+  private cursor = 0;
   private hud = el("section", "hud");
   private results = el("section", "results");
   private call = el("div", "call");
@@ -93,11 +107,13 @@ export class UI {
   private pauseTitle = el("strong");
   private pauseNote = el("span");
   private pause = el("div", "pause", this.pauseTitle, this.pauseNote);
-  private demoNote = el("p", "demo-note", "Press any key to play");
+  private demoNote = el("p", "demo-note", "");
   private notice = el("p", "notice");
   private speed = el("p", "speed");
   /** How many people are online, on the menu and while finding an opponent. */
   private crowds = [el("p", "crowd"), el("p", "crowd")] as const;
+  /** Tells people who have only used a controller how to get sound. */
+  private quiet = el("p", "crowd");
   private tiles: HTMLButtonElement[] = [];
   private card = el("div", "card");
   private name = el("input");
@@ -109,6 +125,8 @@ export class UI {
   private rematchButton: HTMLButtonElement | null = null;
   private muteButton: HTMLButtonElement;
   private bars: Bars[] = [];
+  /** The side played from this screen, or null in the demo. */
+  private mine: Side | null = null;
   private clock = el("div", "clock");
   private comboTimers: [number, number] = [0, 0];
   private callTimer = 0;
@@ -162,7 +180,7 @@ export class UI {
     this.usual = [
       nameLabel, this.name,
       find,
-      this.crowds[0],
+      this.crowds[0], this.quiet,
       el("div", "solo",
         button("bot", "Practice", () => handlers.bot()),
         button("create", "Training", () => handlers.train())),
@@ -173,7 +191,7 @@ export class UI {
     this.invited = [
       el("h2", "", "A friend invited you"),
       nameLabel, this.name,
-      el("p", "", "Choose your fighter below."),
+      el("p", "", "Choose your fighter below."), this.quiet,
       button("go", "Join your friend", () => { if (this.invite) handlers.join(this.invite); }),
       button("create", "Other ways to play", () => handlers.skipInvite()),
       this.notice];
@@ -197,8 +215,7 @@ export class UI {
     logo.innerHTML = emblemSvg + wordmarkSvg;
     this.menu.append(
       el("header", "", logo,
-        el("ul", "menu-keys", control("Fighter", "A", "D"), control("Buttons", "W", "S"), control("Press", "Space")),
-        el("ul", "menu-keys typing", control("Leave the box", "Esc")),
+        this.menuKeys, this.typingKeys,
         button("mute", "Settings", () => handlers.settings()),
         this.muteButton),
       el("div", "middle", this.card, this.play),
@@ -206,6 +223,37 @@ export class UI {
     this.call.setAttribute("role", "status");
     this.pauseTitle.setAttribute("role", "status");
     root.append(this.menu, this.waiting, this.options, this.hud, this.coach, this.prompt, this.call, this.tip, this.film, this.pause, this.demoNote, this.results, this.speed);
+    this.drawHints();
+  }
+
+  /** Writes every hint for what the player is using now. */
+  setDevice(device: Device, silenced: boolean): void {
+    const same = device.kind === this.device.kind && (device.kind === "keys" || (this.device.kind === "pad" && device.brand === this.device.brand));
+    if (same && silenced === this.silenced) return;
+    this.device = device;
+    this.silenced = silenced;
+    this.drawHints();
+    this.drawMenu(this.cursor);
+    this.drawTip();
+    this.drawSkip();
+    this.drawFull();
+    // Drawn again on the next frame.
+    this.coached = "";
+  }
+
+  private drawHints(): void {
+    const { across, along, press, leave } = menuCaps(this.device);
+    const pad = this.device.kind === "pad";
+    this.root.dataset.pad = String(pad);
+    this.menuKeys.replaceChildren(
+      control("Fighter", ...across), control("Buttons", ...along), control("Press", press));
+    this.quiet.textContent = pad && this.silenced ? "Click once for sound" : "";
+    this.typingKeys.replaceChildren(control("Leave the box", pad ? press : leave));
+    this.demoNote.textContent = pad ? "Press any button to play" : "Press any key to play";
+  }
+
+  private drawSkip(): void {
+    this.skip.replaceChildren(...capsFor(this.device, ["punch"]).map(keycap), "Skip");
   }
 
   private portrait(id: FighterId, className = ""): HTMLImageElement {
@@ -246,8 +294,35 @@ export class UI {
     this.section().querySelector<HTMLElement>(".go:not([hidden]), .back")?.focus();
   }
 
+  /** What a controller does in place of Space and Enter. */
+  press(): void {
+    if (this.stopAsking) return this.stopAsking();
+    const at = document.activeElement;
+    if (at instanceof HTMLButtonElement && this.section().contains(at)) at.click();
+    // Out of a box for typing in, and back from nowhere at all.
+    else if (!(at instanceof HTMLInputElement && at.type === "range")) this.focusMain();
+  }
+
+  /** Stops waiting for a key. Returns false if that was not going on. */
+  stopKey(): boolean {
+    if (!this.stopAsking) return false;
+    this.stopAsking();
+    return true;
+  }
+
+  /** Moves the slider that has the focus. The browser already lets the arrow keys do this. */
+  nudge(by: number): void {
+    const at = document.activeElement;
+    if (!(at instanceof HTMLInputElement) || at.type !== "range") return;
+    const before = at.value;
+    if (by > 0) at.stepUp();
+    else at.stepDown();
+    if (at.value !== before) at.dispatchEvent(new Event("input"));
+  }
+
   /** W and S walk through the buttons and boxes on this screen. */
   moveFocus(by: number): void {
+    this.stopKey();
     const stops = [...this.section().querySelectorAll<HTMLElement>("button:not([hidden]):not([tabindex='-1']), input")];
     const at = stops.indexOf(document.activeElement as HTMLElement);
     stops[(at + by + stops.length) % stops.length]?.focus();
@@ -259,7 +334,7 @@ export class UI {
     this.root.dataset.film = String(on);
     this.drawFilm(null, null, false);
     if (on) {
-      this.skip.replaceChildren(keycap(keyLabel("punch")), "Skip");
+      this.drawSkip();
       this.call.classList.remove("on");
       this.tip.classList.remove("on");
     }
@@ -308,6 +383,8 @@ export class UI {
   }
 
   drawMenu(cursor: number): void {
+    this.cursor = cursor;
+    const { device } = this;
     this.tiles.forEach((tile, i) => {
       tile.classList.toggle("on", i === cursor);
       tile.setAttribute("aria-pressed", String(i === cursor));
@@ -318,13 +395,13 @@ export class UI {
       el("h2", "", f.name),
       el("p", "", f.blurb),
       el("ul", "controls",
-        move("Back and forward. Tap twice to dash", "left", "right"),
-        move("Jump and duck", "up", "down"),
-        move("Hold to block. Tap just before a hit to parry", "block"),
-        move("Throw. Beats blocking", "block", "punch"),
-        move(`Punch. Keep tapping for ${kit.comboName}`, "punch"),
-        move("Kick. Launches after a punch", "kick"),
-        move(`Full bar: ${f.finisherName}`, "kick")));
+        move(device, "Back and forward. Tap twice to dash", "left", "right"),
+        move(device, "Jump and duck", "up", "down"),
+        move(device, "Hold to block. Tap just before a hit to parry", "block"),
+        move(device, "Throw. Beats blocking", "block", "punch"),
+        move(device, `Punch. Keep tapping for ${kit.comboName}`, "punch"),
+        move(device, "Kick. Launches after a punch", "kick"),
+        move(device, `Full bar: ${f.finisherName}`, "kick")));
   }
 
   showWaiting(code: string | null): void {
@@ -394,7 +471,8 @@ export class UI {
         choice("Foodality after the last K.O.", "foodality", () => onOff(settings.foodality), () => { settings.foodality = !settings.foodality; }),
         choice("Less motion and flashing", "calm", () => onOff(isCalm()), () => { settings.calm = !isCalm(); }),
         choice("Show keys as a fight starts", "tips", () => onOff(settings.tips), () => { settings.tips = !settings.tips; }),
-        choice("Show FPS and ping", "speed", () => onOff(settings.speed), () => { settings.speed = !settings.speed; })),
+        choice("Show FPS and ping", "speed", () => onOff(settings.speed), () => { settings.speed = !settings.speed; }),
+        choice("Controller rumble", "rumble", () => onOff(settings.rumble), () => { settings.rumble = !settings.rumble; })),
       message,
       el("div", "buttons",
         button("create", "Reset everything", () => {
@@ -413,7 +491,7 @@ export class UI {
     const note = this.options.querySelector(".note")!;
     b.textContent = "Press a key";
     b.classList.add("asking");
-    note.textContent = "Esc keeps the key you had.";
+    note.textContent = this.device.kind === "pad" ? `This needs the keyboard. ${menuCaps(this.device).press} keeps the key you had.` : "Esc keeps the key you had.";
     const stop = () => {
       window.removeEventListener("keydown", hear, true);
       window.removeEventListener("pointerdown", stop, true);
@@ -462,6 +540,7 @@ export class UI {
     const now = [t.current, at, t.nextIn > 0, t.done.size, dummyDoing(t), t.last.hits, t.last.damage.toFixed(0)].join();
     if (now === this.coached) return;
     this.coached = now;
+    const { device } = this;
     // A button that kept the focus would be pressed again by Space, so none of them can take it.
     const press = (className: string, label: string, onClick: () => void) => {
       const b = button(className, label, onClick);
@@ -469,7 +548,7 @@ export class UI {
       b.addEventListener("pointerdown", (e) => e.preventDefault());
       return b;
     };
-    const keys = (index: number) => el("span", "caps", ...t.drills[index]!.steps.map(stepKeys));
+    const keys = (index: number) => el("span", "caps", ...t.drills[index]!.steps.map((s) => stepKeys(device, s)));
     this.coach.replaceChildren(
       el("header", "", el("h2", "", "Moves"), el("span", "", `${t.done.size} of ${t.drills.length} landed`)),
       el("ol", "", ...t.drills.map((drill, i) => {
@@ -486,20 +565,20 @@ export class UI {
         press("flavor", "", () => this.handlers.flavor()),
         press("recentre", "", () => this.handlers.recentre()),
         press("leave", "", () => this.handlers.cancel())));
-    this.coach.querySelector(".dummy")!.append(shortcut("F"), `Dummy: ${dummyDoing(t)}`);
-    this.coach.querySelector(".flavor")!.append(shortcut("C"), "Switch flavor");
-    this.coach.querySelector(".recentre")!.append(shortcut("R"), "Back to the middle");
-    this.coach.querySelector(".leave")!.append(keycap("Esc"), "Back to menu");
+    this.coach.querySelector(".dummy")!.append(shortcut(device, "dummy"), `Dummy: ${dummyDoing(t)}`);
+    this.coach.querySelector(".flavor")!.append(shortcut(device, "flavor"), "Switch flavor");
+    this.coach.querySelector(".recentre")!.append(shortcut(device, "middle"), "Back to the middle");
+    this.coach.querySelector(".leave")!.append(keycap(menuCaps(device).leave), "Back to menu");
 
     const drill = t.drills[t.current]!;
     const steps = drill.steps.map((s, i) => {
-      const step = stepKeys(s);
+      const step = stepKeys(device, s);
       step.classList.toggle("hit", i < at);
       step.classList.toggle("next", i === at);
       return step;
     });
     this.prompt.replaceChildren(
-      el("div", "prompt-top", shortcut("Q"), el("strong", "", drill.name), shortcut("E")),
+      el("div", "prompt-top", shortcut(device, "previous"), el("strong", "", drill.name), shortcut(device, "next")),
       el("div", "steps", ...steps),
       el("p", "", drill.hint));
     this.prompt.classList.toggle("landed", t.nextIn > 0);
@@ -524,30 +603,44 @@ export class UI {
       const combo = el("div", "combo");
       const portrait = this.portrait(f.spec.id, "portrait");
       const dish = el("span");
+      const full = el("span");
       const side = el("div", `side ${f.side === viewer ? "mine" : "theirs"}`,
         portrait,
         el("div", "bars",
           el("div", "names", el("strong", "", names[f.side]), dish, wins),
           el("div", "hp", ghost, hp),
-          el("div", "low", el("div", "meter", meter, el("span", "", f.side === viewer && !demo ? `Press ${keyLabel("kick")}` : "Finisher ready")), el("div", "guard", guard))),
+          el("div", "low", el("div", "meter", meter, full), el("div", "guard", guard))),
         combo);
-      this.bars.push({ hp, ghost, meter, guard, wins, combo, side, portrait, dish });
+      this.bars.push({ hp, ghost, meter, guard, wins, combo, side, portrait, dish, full });
     });
+    this.mine = demo ? null : viewer;
+    this.drawFull();
     this.drawFlavors(match);
     this.hud.replaceChildren(this.bars[viewer]!.side, this.clock, this.bars[viewer === 0 ? 1 : 0]!.side);
     this.comboTimers = [0, 0];
     this.show("fight", demo);
     this.tip.classList.remove("on");
     if (demo || training || !settings.tips) return;
-    this.tip.replaceChildren(
-      move("Move, tap twice to dash", "left", "right"),
-      move("Jump, duck", "up", "down"),
-      move("Block", "block"),
-      move("Throw", "block", "punch"),
-      move("Punch, keep tapping", "punch"),
-      move("Kick, or finisher on a full bar", "kick"));
+    this.drawTip();
     this.tip.classList.add("on");
     this.tipTimer = 9;
+  }
+
+  private drawTip(): void {
+    const { device } = this;
+    this.tip.replaceChildren(
+      move(device, "Move, tap twice to dash", "left", "right"),
+      move(device, "Jump, duck", "up", "down"),
+      move(device, "Block", "block"),
+      move(device, "Throw", "block", "punch"),
+      move(device, "Punch, keep tapping", "punch"),
+      move(device, "Kick, or finisher on a full bar", "kick"));
+  }
+
+  private drawFull(): void {
+    this.bars.forEach(({ full }, side) => {
+      full.textContent = side === this.mine ? `Press ${capsFor(this.device, ["kick"])[0]}` : "Finisher ready";
+    });
   }
 
   /** The picture and dish name by each health bar. */

@@ -4,7 +4,7 @@ A short online 3D fighting game. Rounds last 30 seconds and first to two wins. A
 food mascots.
 
 Built with Bun, Three.js and TypeScript (types only: no enums, namespaces or other TS-only runtime code).
-Made for desktop browsers and a keyboard.
+Made for desktop browsers, with a keyboard or a controller.
 
 ## Run it
 
@@ -17,7 +17,7 @@ Then open http://localhost:3000.
 | --- | --- |
 | `bun run dev` | Local server that reloads as you edit |
 | `bun run start` | Production server |
-| `bun test` | Fight engine, balance, online play, sound and fighter personality tests |
+| `bun test` | Fight engine, balance, online play, controller, sound and fighter personality tests |
 | `bun run typecheck` | Type check |
 
 ## Controls
@@ -31,9 +31,24 @@ Then open http://localhost:3000.
 | Shift | Hold to block. Tap just before a hit to parry | |
 | Shift + Space | Throw | |
 
+| Xbox | PlayStation | In a fight | On menus |
+| --- | --- | --- | --- |
+| Left stick or D-pad | Left stick or D-pad | Move, jump, duck. Tap twice to dash | Choose a fighter, move between buttons, move sliders |
+| X | Square | Punch | |
+| A | Cross | Kick. With a full bar, the finisher | Press the button |
+| RB or RT | R1 or R2 | Hold to block. Tap just before a hit to parry | |
+| LB | L1 | Throw | |
+| Start | Options | Leave the match | Back |
+
+Plug a controller in and press any button. The hints on screen follow whatever you used last, and name the buttons for Xbox, PlayStation or
+Nintendo controllers. Its buttons cannot be changed yet. Only typing a name or a code, and choosing new keys, need a keyboard.
+Controllers shake a little on heavy hits, where the browser and the controller can, and **Settings** turns that off. If there is no sound, click
+once or press any key, because browsers may not count a controller as permission to play it. A controller whose buttons the browser cannot
+tell apart is not used, and the menu says so.
+
 These are the keys the game comes with. **Settings** on the menu changes any of them, along with the volumes, how hard the
-practice bot is, less motion and flashing, whether matches end in a Foodality, and whether a corner of the screen shows the frames per
-second and, online, your ping in milliseconds. It is all saved in your browser. Menus
+practice bot is, less motion and flashing, whether matches end in a Foodality, whether a corner of the screen shows the frames per
+second and, online, your ping in milliseconds, and whether controllers shake. It is all saved in your browser. Menus
 always use the keys above or the arrow keys.
 
 You are always on the left of your own screen, so D is always toward your opponent.
@@ -63,6 +78,7 @@ You are always on the left of your own screen, so D is always toward your oppone
 - **Training** has no clock and no K.O. It lists your fighter's moves, shows the keys for one at a time and ticks each
   off as you land it. Q and E change move, F changes what the dummy does and R puts you both back in the middle.
   The dummy is a copy of your fighter in its second flavor. C switches flavors, so you wear the second one instead.
+  On a controller these are B and Y, LT, View and the right stick pressed in, or Circle and Triangle, L2, Share and R3.
 
 Each fighter makes a short entrance before round one, and has a win line for the receipt. Every fighter has their own music
 too. You hear yours and your opponent hears theirs.
@@ -131,6 +147,8 @@ Matches live in memory on one server, so a restart or new deploy ends them.
 | What losers are served in | `src/view/servings.ts` |
 | How far your fighter may run ahead online, and how corrections glide | top of `src/net/predict.ts` |
 | How long a match waits for a lost player | top of `src/net/rooms.ts` |
+| Controller buttons, how far the stick has to move, and training buttons | top of `src/pads.ts` |
+| What buttons are called on screen | `src/prompts.ts` |
 | Round length, rounds to win, dash speed and length | top of `src/game/sim.ts` |
 | Practice bot difficulty, and the keys and options to begin with | top of `src/settings.ts` |
 

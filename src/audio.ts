@@ -37,6 +37,15 @@ export function unlockAudio(): void {
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
 }
 
+/** Whether the browser is still waiting for a key or a click before it lets the game make a sound. */
+export const isSilenced = (): boolean => !ctx;
+
+/** Not every browser counts a controller's buttons as a reason to allow sound. Starting anyway would save up every sound
+ *  and then play them all at once, so this waits until it is allowed. */
+export function unlockAudioIfAllowed(): void {
+  if (navigator.userActivation?.hasBeenActive) unlockAudio();
+}
+
 export function toggleMute(): boolean {
   muted = !muted;
   if (ctx) master.gain.setTargetAtTime(muted ? 0 : 0.5, ctx.currentTime, 0.02);

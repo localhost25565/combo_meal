@@ -23,8 +23,9 @@ button, input { font: inherit; color: inherit; border: 0; background: none; poin
 button { cursor: pointer; }
 /* The lettering font is drawn tight, for big sizes. */
 h2, h3, .prompt-top strong, .rematch-note, .receipt-line, .receipt-top { letter-spacing: 0.025em; }
-/* White with a dark edge, so it shows on the dark panels and on the pale plate. */
-button:focus-visible, input:focus-visible { outline: 0.1875rem solid #fff; outline-offset: 0.125rem; box-shadow: 0 0 0 0.4375rem var(--ink); position: relative; z-index: 1; }
+/* White with a dark edge, so it shows on the dark panels and on the pale plate. Browsers do not count a controller as
+   needing to see the focus. */
+:is(button, input):focus-visible, [data-pad="true"] :is(button, input):focus { outline: 0.1875rem solid #fff; outline-offset: 0.125rem; box-shadow: 0 0 0 0.4375rem var(--ink); position: relative; z-index: 1; }
 
 .menu, .waiting, .settings, .hud, .results, .demo-note, .film, .coach, .prompt { display: none; }
 [data-screen="menu"] .menu, [data-screen="results"] .results { display: flex; }
@@ -42,6 +43,7 @@ button:focus-visible, input:focus-visible { outline: 0.1875rem solid #fff; outli
 .bot { background: var(--gulaman); color: var(--ink); }
 .create, .back, .join button { background: var(--ube-mid); }
 kbd { font: 700 semi-condensed 1rem/1 var(--body); min-width: 1.8125rem; padding: 0.375rem 0.5rem; text-align: center; border-radius: 0.375rem; background: #fff; color: var(--ink); box-shadow: 0 0.1875rem 0 #a995d6; }
+.shape { display: block; scale: 1.6; }
 .caps { display: flex; gap: 0.25rem; }
 
 /* Menu: your fighter stands on the plate, with moves to the left and ways to play to the right. */
