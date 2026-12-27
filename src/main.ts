@@ -283,8 +283,9 @@ function backToResults(): void {
 }
 
 function openMoves(): void {
+  if (!match) return;
   backTo = screen;
-  reading = match ? fighters.indexOf(match.fighters[viewer].spec) : cursor;
+  reading = fighters.indexOf(match.fighters[viewer].spec);
   ui.drawMoves(fighters[reading]!);
   ui.show("moves");
   go("moves");

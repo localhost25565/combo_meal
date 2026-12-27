@@ -116,6 +116,7 @@ export class UI {
   private lastItem: HTMLElement | null = null;
   private choosing = el("div", "choosing");
   private confirm = button("go", "", () => this.handlers.confirm());
+  private done = button("go", "", () => this.handlers.back());
   private confirmCap = el("kbd");
   private confirmText = el("span");
   private online = false;
@@ -233,8 +234,7 @@ export class UI {
           this.item("Play a friend", "Send them a code, and fight from two computers.", () => handlers.friend()),
           this.item("Two players", "Two people at this computer, on one keyboard or with controllers.", () => handlers.versus()),
           this.item("Practice", "Fight a bot. You choose who it is and how tough.", () => handlers.choose("bot")),
-          this.item("Training", "Learn every move, with no clock and no K.O.", () => handlers.choose("training")),
-          this.item("How to play", "Every fighter's moves, and the keys for them.", () => handlers.moves()),
+          this.item("Training", "Learn how to play and practice every move, with no clock and no K.O.", () => handlers.choose("training")),
           this.item("Settings", "Keys, sound and motion.", () => handlers.settings())),
         el("div", "under", this.about, this.crowds[0], this.quiet, this.notices[0])),
       this.muteButton, this.legend("menu"));
@@ -297,23 +297,24 @@ export class UI {
     const { across, along, press, leave, back } = menuCaps(this.device);
     const pad = this.device.kind === "pad";
     this.root.dataset.pad = String(pad);
+    const focused = [this.confirm, this.done].find((b) => b === document.activeElement);
     const line = (...hints: HTMLElement[]) => el("ul", "", ...hints);
     const walk = () => control("Move", ...along);
     const choose = () => control("Choose", press);
     const fill = (screen: Screen, ...parts: HTMLElement[]) => this.legend(screen).replaceChildren(...parts);
     fill("menu", line(walk(), choose()));
     for (const screen of ["friend", "waiting"] as const) fill(screen, line(walk(), choose()), this.wayBack("Back", back));
-    fill("settings", line(walk(), choose()), this.wayBack("Back", back));
+    fill("settings", line(walk(), choose()), this.done);
+    this.done.replaceChildren(keycap(back), "Done");
     fill("moves", line(control("Other fighters", ...across)), this.wayBack("Back", back));
     const hop = control("Between lists", ...across);
     hop.classList.add("hop");
     fill("paused", line(walk(), hop, choose()), this.wayBack("Resume", back));
     fill("results", line(walk(), choose()), this.wayBack("Main menu", back));
     fill("lobby", this.wayBack("Main menu", leave));
-    // Being moved takes the focus off it.
-    const focused = document.activeElement === this.confirm;
     fill("select", line(control("Look around", ...across)), this.wayBack("Back", back), this.confirm);
-    if (focused) this.confirm.focus();
+    // Being moved takes the focus off a button.
+    focused?.focus();
     this.confirmCap.textContent = press;
     this.quiet.textContent = pad && this.silenced ? "Click once for sound" : "";
     this.demoNote.textContent = pad ? "Press any button to play" : "Press any key to play";
@@ -540,7 +541,8 @@ export class UI {
         ...(!both ? [] : [theirs ? this.plate(theirs, 1) : el("div", "plate plate2", el("h3", "", "Surprise"), el("p", "", "Anyone on the menu could walk in."))])),
       row);
     const start = purpose === "training" ? "Start training" : "Fight";
-    this.confirmText.textContent = step === "level" ? start : step === "theirs" ? (purpose === "training" ? start : `Fight ${theirs?.name ?? "anyone"}`) : `Choose ${mine.name}`;
+    // Without the name of whoever is being looked at, so that the button keeps its size.
+    this.confirmText.textContent = step === "level" || (step === "theirs" && purpose === "training") ? start : "Choose";
   }
 
   /** Every move of one fighter, with its keys and what it is good for. */
@@ -563,11 +565,12 @@ export class UI {
     const choices = el("div", "column items",
       this.plain("item go-on", "Resume", () => handlers.resume()),
       ...(t ? [
+        this.plain("item", "How to play", () => handlers.moves()),
         this.plain("item", `Dummy: ${dummyDoing(t).toLowerCase()}`, () => { handlers.dummy(); this.redrawPaused(t); }, shortcut(device, "dummy")),
         this.plain("item", "Back to the middle", () => { handlers.recentre(); handlers.resume(); }, shortcut(device, "middle")),
         this.plain("item", "Switch flavor", () => { handlers.flavor(); handlers.resume(); }, shortcut(device, "flavor"))] : []),
       this.plain("item", "Change fighters", () => handlers.change()),
-      this.plain("item", "How to play", () => handlers.moves()),
+      ...(t ? [] : [this.plain("item", "Moves", () => handlers.moves())]),
       this.plain("item", "Settings", () => handlers.settings()),
       this.plain("item", "Main menu", () => handlers.menu()));
     const list = !t ? [] : [el("div", "column drills",
@@ -706,8 +709,7 @@ export class UI {
     const onOff = (on: boolean) => (on ? "On" : "Off");
     const message = el("p", "note", note);
     message.setAttribute("role", "status");
-    this.options.replaceChildren(el("div", "settings-panel",
-      el("h2", "", "Settings"),
+    this.options.replaceChildren(el("h2", "", "Settings"), el("div", "settings-panel",
       el("section", "", 
         el("div", "row who", el("h3", "", "Fight keys"), el("span", "", "Player one"), el("span", "", "Player two")),
         ...actions.map(key),
@@ -719,15 +721,15 @@ export class UI {
         choice("Less motion and flashing", "calm", () => onOff(isCalm()), () => { settings.calm = !isCalm(); }),
         choice("Show keys as a fight starts", "tips", () => onOff(settings.tips), () => { settings.tips = !settings.tips; }),
         choice("Show FPS and ping", "speed", () => onOff(settings.speed), () => { settings.speed = !settings.speed; }),
-        choice("Controller rumble", "rumble", () => onOff(settings.rumble), () => { settings.rumble = !settings.rumble; })),
-      message,
-      el("div", "buttons",
+        choice("Controller rumble", "rumble", () => onOff(settings.rumble), () => { settings.rumble = !settings.rumble; }))),
+      el("div", "foot",
         button("create", "Reset everything", () => {
           Object.assign(settings, defaults());
           changed();
           this.showSettings("Everything is back to how it came.");
         }),
-        button("go", "Done", () => this.handlers.back()))), this.legend("settings"));
+        message),
+      this.legend("settings"));
     this.show("settings");
     if (focus) document.getElementById(`set-${focus}`)?.focus();
   }

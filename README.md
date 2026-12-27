@@ -105,7 +105,7 @@ Each step has a screen of its own: the main menu, choosing fighters, the fight, 
   You choose who the dummy is, and it starts as a copy of your fighter. It wears the second flavor. C switches flavors, so you wear the second one instead.
   On a controller these are B and Y, LT, View and the right stick pressed in, or Circle and Triangle, L2, Share and R3.
 
-- **How to play** lists every move of every fighter, with its keys.
+  **How to play**, on the same screen, explains every move of every fighter. Pausing any other fight has the same list under **Moves**.
 
 The receipt keeps count of who has won how many matches since you met. **Rematch** in practice brings back the same bot. Online, **Change fighter** lets you
 come back as somebody else without leaving, and your rival sees that you are choosing. The count starts again once you go back to the main menu.
