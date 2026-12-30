@@ -44,6 +44,8 @@ export class Reactions {
           effects.flash(e, "#ffffff", 1.1 + might * 0.5, 0.24, "lines");
           effects.flash(e, sauce, 0.9 + might * 0.35, 0.22, "ring");
         }
+        if (e.softened) effects.flash(e, "#c9f3ff", 0.6, 0.2, "shield");
+        if (e.counter) effects.flash(e, "#ff6b4a", 1.2, 0.3, "ring");
         this.cast.on(e.side)?.squeeze(e.heavy);
         camera.shake(e.heavy ? 0.65 + might * 0.35 : 0.4);
         break;

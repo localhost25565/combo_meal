@@ -299,6 +299,7 @@ export abstract class Fight {
     const whole = e.heavy && e.combo >= kit.combo.length && attacker.move === `p${kit.combo.length - 1}`;
     this.ui.hud.combo(attacker.side, e.combo, whole ? kit.comboName : null);
     this.ui.hud.hurt(e.side, e.heavy);
+    if (e.counter) this.ui.hud.announce("Counter!", 0.45);
     // Harder for whoever takes it than for whoever lands it.
     if (e.heavy) this.rumble(e.side);
     if (whole) this.game.audio.playNamed("combo");

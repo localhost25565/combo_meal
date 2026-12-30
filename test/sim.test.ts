@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { fighterById, fighters } from "../src/data/fighters.ts";
 import { createBrain, think } from "../src/game/ai.ts";
+import { COUNTER_FLINCH, SOFT_DAMAGE, SOFT_FLINCH } from "../src/game/combat.ts";
 import { kits } from "../src/game/moves.ts";
 import { ARENA_RADIUS, BACKDASH_FRAMES, DASH_COMMIT, DASH_FRAMES, FPS, INTRO_FRAMES, MAX_HP, createMatch, noInput, step } from "../src/game/sim.ts";
 import type { GameEvent, Input, Match } from "../src/game/types.ts";
@@ -62,6 +63,49 @@ describe("fighting", () => {
     run(m, 60, (f) => ({ ...noInput, punch: f % 8 < 3 }), () => ({ ...noInput, block: true }));
     expect(m.fighters[1].hp).toBe(MAX_HP);
     expect(m.fighters[1].stats.blocks).toBeGreaterThanOrEqual(3);
+  });
+
+  /** The first hit player one lands, and how long player two flinches from it. */
+  function firstHit(m: Match, one: (f: number) => Input, two?: (f: number) => Input) {
+    for (let f = 0; f < 60; f++) {
+      const hit = run(m, 1, () => one(f), () => two?.(f) ?? noInput).find((e) => e.type === "hit" && e.side === 1);
+      if (hit?.type === "hit") return { ...hit, stun: m.fighters[1].stun };
+    }
+    throw new Error("Nothing landed");
+  }
+
+  test("being hit during your own attack makes you flinch for longer", () => {
+    const { hitstun } = kits.crinkle.combo[0]!;
+    const plain = firstHit(ready("crinkle", "frank", 1), tap("punch", 0));
+    expect(plain).toMatchObject({ counter: false, stun: hitstun });
+    // Starting up, and recovering from a kick that missed.
+    const early = firstHit(ready("crinkle", "frank", 1), tap("punch", 0), tap("kick", 0));
+    expect(early).toMatchObject({ counter: true, stun: hitstun + COUNTER_FLINCH, damage: plain.damage });
+    const late = ready("crinkle", "frank", 1);
+    Object.assign(late.fighters[1], { state: "attack", move: "kick", t: 20, moveHits: 1 });
+    expect(firstHit(late, tap("punch", 0))).toMatchObject({ counter: true, stun: hitstun + COUNTER_FLINCH });
+  });
+
+  test("a jump attack never counters", () => {
+    const m = ready("stack", "frank", 1.1);
+    Object.assign(m.fighters[0], { state: "attack", move: "air", t: 0, y: 0.6, vy: -0.01 });
+    Object.assign(m.fighters[1], { state: "attack", move: "kick", t: 20, moveHits: 1 });
+    expect(firstHit(m, () => noInput)).toMatchObject({ counter: false, stun: kits.stack.air.hitstun });
+  });
+
+  test("standing still softens middle attacks, but not high or low ones, and moving gives it up", () => {
+    const { hitstun } = kits.stack.kick;
+    const still = firstHit(ready(), tap("kick", 0));
+    const walking = firstHit(ready("stack", "frank", 1), tap("kick", 0), () => ({ ...noInput, x: -1 }));
+    expect(walking).toMatchObject({ softened: false, stun: hitstun });
+    expect(still).toMatchObject({ softened: true, stun: Math.round(hitstun * SOFT_FLINCH) });
+    expect(still.damage).toBeCloseTo(walking.damage * SOFT_DAMAGE);
+    expect(firstHit(ready(), tap("punch", 0)).softened).toBe(false);
+    expect(firstHit(ready(), (f) => ({ ...noInput, y: -1, kick: f === 4 })).softened).toBe(false);
+    // A launcher hurts less but still sends them up.
+    const up = ready();
+    expect(firstHit(up, (f) => ({ ...noInput, y: -1, punch: f === 4 })).softened).toBe(true);
+    expect(up.fighters[1].state).toBe("launched");
   });
 
   test("ducking beats punches but not kicks", () => {

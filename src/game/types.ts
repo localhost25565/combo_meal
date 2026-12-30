@@ -143,7 +143,8 @@ export type Wave = {
 export type GameEvent =
   | { type: "round"; round: number }
   | { type: "fight" }
-  | { type: "hit"; side: Side; x: number; y: number; z: number; damage: number; heavy: boolean; combo: number }
+  /** `counter` is a hit on someone in the middle of an attack, who flinches for longer. `softened` is a middle attack on someone standing still. */
+  | { type: "hit"; side: Side; x: number; y: number; z: number; damage: number; heavy: boolean; combo: number; counter: boolean; softened: boolean }
   | { type: "block"; side: Side; x: number; y: number; z: number }
   | { type: "parry"; side: Side; x: number; y: number; z: number }
   | { type: "throw"; side: Side }

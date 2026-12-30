@@ -381,7 +381,7 @@ function tryHit(m: Match, f: Fighter, move: Move): void {
   if (move.height === "high" && ducking(o)) return;
   if (o.state !== "launched" && o.y > (move.height === "low" ? 0.3 : 1.25)) return;
   f.moveHits = 1;
-  strike(m, f, { damage: move.damage, hitstun: move.hitstun, push: move.push, launch: move.launch, heavy: move.heavy });
+  strike(m, f, { damage: move.damage, hitstun: move.hitstun, push: move.push, launch: move.launch, heavy: move.heavy, height: move.height });
 }
 
 function tryThrow(m: Match, f: Fighter, o: Fighter, move: Move): void {

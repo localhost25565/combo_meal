@@ -86,6 +86,10 @@ held at once. Other keys may help, and a controller for one of you always does.
 - Duck under punches and thrown food. Jump over trips and shockwaves.
 - Throw people who keep blocking. Jumping beats a throw, and so does throwing back at the same moment.
 - A parry costs nothing and leaves them open. Hammering block never parries.
+- Hit someone during their own attack, even as they recover from it, and it is a counter: they flinch for longer. Jump attacks do not
+  get this.
+- Standing still partly guards against middle attacks such as kicks: they hurt less and you flinch for less time, but launchers still launch.
+  Walking, ducking and attacking give that up, and only block stops a hit completely.
 - Blocking too long breaks your guard.
 - Esc pauses a fight against the bot, in training or between two people here. From there you can change fighters, look up moves or change settings.
   Online nothing can be paused, so Esc leaves at once. In a box for typing, Esc leaves the box, so W and S move between buttons again.
@@ -229,6 +233,7 @@ To add:
 | How screens lead to each other | `back` in each of `src/screens`, and `src/app/game.ts` |
 | Joining and choosing for two players | `src/game/lobby.ts` |
 | Round length, rounds to win, health | `src/game/rules.ts` |
+| Counter flinch, and how much standing still softens middle attacks | top of `src/game/combat.ts` |
 | Walking, dashing, jumping and parrying | top of `src/game/sim.ts` |
 | How hard each practice bot is, and the keys and options to begin with | top of `src/app/settings.ts` |
 

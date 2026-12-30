@@ -13,7 +13,7 @@ import { Swooshes } from "../src/view/swoosh.ts";
 import { Stains, Swarm } from "../src/view/swarm.ts";
 
 const match = (a = "stack", b = "cone"): Match => createMatch(fighterById(a), fighterById(b));
-const hit = (change: Partial<Extract<GameEvent, { type: "hit" }>> = {}): GameEvent => ({ type: "hit", side: 1, x: 0, y: 1, z: 0, damage: 5, heavy: false, combo: 1, ...change });
+const hit = (change: Partial<Extract<GameEvent, { type: "hit" }>> = {}): GameEvent => ({ type: "hit", side: 1, x: 0, y: 1, z: 0, damage: 5, heavy: false, combo: 1, counter: false, softened: false, ...change });
 
 describe("sounds", () => {
   const all: [string, Layer[]][] = [sounds, foodHits, finisherCalls, shotSounds].flatMap((set) => Object.entries(set));

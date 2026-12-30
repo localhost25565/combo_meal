@@ -1,10 +1,16 @@
 import { BODY_RADIUS, MAX_GUARD, MAX_METER } from "./rules.ts";
 import { rivalOf } from "./sides.ts";
+import type { Height } from "./moves.ts";
 import type { Fighter, Match, Side, StateName } from "./types.ts";
 
 const MAX_JUGGLE = 5;
 /** How long an attacker staggers after being parried. */
 const PARRY_STAGGER = 30;
+/** Extra frames of flinching for anyone hit during an attack of their own, except by a jump attack. */
+export const COUNTER_FLINCH = 10;
+/** Standing still softens middle attacks without pressing block: the share of damage and of flinching that still gets through. */
+export const SOFT_DAMAGE = 0.6;
+export const SOFT_FLINCH = 0.7;
 
 export function setState(f: Fighter, state: StateName, stun = 0): void {
   f.state = state;
@@ -55,6 +61,8 @@ type Blow = {
   push: number;
   launch: number;
   heavy: boolean;
+  /** Only a fighter's ordinary attacks have one. */
+  height?: Height;
   finisher?: boolean;
   /** Blocking does not help against a throw. */
   grab?: boolean;
@@ -107,11 +115,15 @@ export function strike(m: Match, attacker: Fighter, blow: Blow): boolean {
 
   // Being hit ends the dizzy spell, so the guard comes back just as it does when the spell wears off.
   if (target.state === "dizzy") target.guard = MAX_GUARD;
+  // Read before the blow changes what they are doing.
+  // Jump attacks stun for long enough already. Any longer and jumping in over and over would win.
+  const countered = target.state === "attack" && attacker.move !== "air";
+  const softened = target.state === "idle" && blow.height === "mid";
   attacker.combo++;
   // Long combos hurt less per hit so one mistake never costs the whole round.
   const scale = Math.max(0.35, 1 - (attacker.combo - 1) * 0.1);
   // Throws cost the same whoever does them.
-  const damage = Math.min(target.hp, blow.damage * (blow.grab ? 1 : attacker.spec.power) * scale);
+  const damage = Math.min(target.hp, blow.damage * (blow.grab ? 1 : attacker.spec.power) * (softened ? SOFT_DAMAGE : 1) * scale);
   target.hp -= damage;
   if (target.hp < 0.01) target.hp = 0;
   attacker.meter = Math.min(MAX_METER, attacker.meter + (blow.finisher ? 0 : damage * 1.5));
@@ -138,11 +150,11 @@ export function strike(m: Match, attacker: Fighter, blow: Blow): boolean {
     }
     setState(target, "launched");
   } else {
-    setState(target, "hitstun", blow.hitstun);
+    setState(target, "hitstun", Math.round(blow.hitstun * (softened ? SOFT_FLINCH : 1)) + (countered ? COUNTER_FLINCH : 0));
   }
 
   m.hitstop = finished ? 16 : blow.heavy ? 7 : 4;
-  m.events.push({ type: "hit", side: target.side, ...at, damage, heavy: blow.heavy, combo: attacker.combo });
+  m.events.push({ type: "hit", side: target.side, ...at, damage, heavy: blow.heavy, combo: attacker.combo, counter: countered && target.state === "hitstun", softened });
   return true;
 }
 
